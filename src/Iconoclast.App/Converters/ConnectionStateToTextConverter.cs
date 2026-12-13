@@ -8,10 +8,10 @@ public sealed class ConnectionStateToTextConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
-        DeviceConnectionState.Online => "podłączony",
-        DeviceConnectionState.Unauthorized => "brak zgody na debugowanie",
+        DeviceConnectionState.Online => "connected",
+        DeviceConnectionState.Unauthorized => "USB debugging not authorized",
         DeviceConnectionState.Offline => "offline",
-        _ => "stan nieznany"
+        _ => "unknown state"
     };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

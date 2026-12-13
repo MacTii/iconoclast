@@ -73,16 +73,16 @@ internal sealed class AndroidDeviceService : IDeviceService
     }
 
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm uninstall -k --user 0 {packageName}", "Success", "Odinstalowanie", ct);
+        => RunExpectAsync(serial, $"pm uninstall -k --user 0 {packageName}", "Success", "Uninstall", ct);
 
     public Task ReinstallAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"cmd package install-existing {packageName}", "installed", "Przywrócenie", ct);
+        => RunExpectAsync(serial, $"cmd package install-existing {packageName}", "installed", "Reinstall", ct);
 
     public Task DisableAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm disable-user --user 0 {packageName}", "disabled", "Wyłączenie", ct);
+        => RunExpectAsync(serial, $"pm disable-user --user 0 {packageName}", "disabled", "Disable", ct);
 
     public Task EnableAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm enable {packageName}", "enabled", "Włączenie", ct);
+        => RunExpectAsync(serial, $"pm enable {packageName}", "enabled", "Enable", ct);
 
     public async Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => await _adb.ShellAsync(serial, "pm trim-caches 9999999999999", ct);
@@ -99,8 +99,8 @@ internal sealed class AndroidDeviceService : IDeviceService
         if (output.Contains(successMarker, StringComparison.OrdinalIgnoreCase))
             return;
 
-        var reason = string.IsNullOrWhiteSpace(output) ? "brak odpowiedzi od urządzenia" : output;
-        throw new AdbException($"{operation} nie powiodło się: {reason}");
+        var reason = string.IsNullOrWhiteSpace(output) ? "no response from device" : output;
+        throw new AdbException($"{operation} failed: {reason}");
     }
 
     private static DeviceConnectionState MapState(string adbState) => adbState switch

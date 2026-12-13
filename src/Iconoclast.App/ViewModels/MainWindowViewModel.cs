@@ -13,14 +13,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly DeviceManager _manager;
     private readonly List<AppRowViewModel> _allApps = [];
 
-    // Serializuje operacje na urządzeniu: wybór urządzenia ładuje aplikacje w trakcie
-    // RefreshDevices, więc zamiast gubić nakładające się wywołania ustawiamy je w kolejce.
+    // Serializes device operations: selecting a device loads apps while RefreshDevices
+    // is still running, so instead of dropping overlapping calls we queue them.
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public MainWindowViewModel(DeviceManager manager)
     {
         _manager = manager;
-        _statusMessage = "Podłącz telefon z włączonym debugowaniem USB i kliknij „Odśwież”.";
+        _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
     }
 
@@ -50,15 +50,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         foreach (var d in devices)
             Devices.Add(d);
 
-        // Ustawienie SelectedDevice wyzwala LoadSelectedDeviceAsync, które dołączy do kolejki.
+        // Setting SelectedDevice triggers LoadSelectedDeviceAsync, which joins the queue.
         SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
                          ?? Devices.FirstOrDefault();
 
         StatusMessage = Devices.Count switch
         {
-            0 => "Nie wykryto urządzeń. Sprawdź kabel i zgodę na debugowanie USB.",
-            1 => $"Wykryto urządzenie: {Devices[0].DisplayName}.",
-            _ => $"Wykryto {Devices.Count} urządzeń."
+            0 => "No devices detected. Check the cable and USB debugging authorization.",
+            1 => $"Device detected: {Devices[0].DisplayName}.",
+            _ => $"Detected {Devices.Count} devices."
         };
     });
 
@@ -75,20 +75,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (SelectedDevice is not { } device)
             return;
         await _manager.TrimCachesAsync(device.Serial);
-        StatusMessage = "Globalny cache został przycięty.";
+        StatusMessage = "Global cache trimmed.";
     });
 
     [RelayCommand]
-    private Task UninstallAsync() => ApplyToSelectedAsync(ChangeAction.UninstallForUser, "Odinstalowanie");
+    private Task UninstallAsync() => ApplyToSelectedAsync(ChangeAction.UninstallForUser, "Uninstall");
 
     [RelayCommand]
-    private Task ReinstallAsync() => ApplyToSelectedAsync(ChangeAction.Reinstall, "Przywrócenie");
+    private Task ReinstallAsync() => ApplyToSelectedAsync(ChangeAction.Reinstall, "Reinstall");
 
     [RelayCommand]
-    private Task DisableAsync() => ApplyToSelectedAsync(ChangeAction.Disable, "Wyłączenie");
+    private Task DisableAsync() => ApplyToSelectedAsync(ChangeAction.Disable, "Disable");
 
     [RelayCommand]
-    private Task EnableAsync() => ApplyToSelectedAsync(ChangeAction.Enable, "Włączenie");
+    private Task EnableAsync() => ApplyToSelectedAsync(ChangeAction.Enable, "Enable");
 
     [RelayCommand]
     private Task UndoLastAsync() => RunAsync(async () =>
@@ -100,25 +100,25 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var last = history.FirstOrDefault(r => r.Succeeded && !r.Reverted && IsReversible(r.Action));
         if (last is null)
         {
-            StatusMessage = "Brak zmian do cofnięcia.";
+            StatusMessage = "Nothing to undo.";
             return;
         }
 
         await _manager.UndoAsync(last);
         await LoadAppsCoreAsync(device.Serial);
-        StatusMessage = $"Cofnięto: {last.PackageName}.";
+        StatusMessage = $"Undone: {last.PackageName}.";
     });
 
     private Task ApplyToSelectedAsync(ChangeAction action, string verb) => RunAsync(async () =>
     {
         if (SelectedDevice is not { } device)
         {
-            StatusMessage = "Najpierw wybierz urządzenie.";
+            StatusMessage = "Select a device first.";
             return;
         }
         if (SelectedApp is not { } row)
         {
-            StatusMessage = "Najpierw wybierz aplikację z listy.";
+            StatusMessage = "Select an app from the list first.";
             return;
         }
 
@@ -130,7 +130,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         else
         {
-            StatusMessage = $"{verb}: {row.PackageName} — błąd: {record.Detail}";
+            StatusMessage = $"{verb}: {row.PackageName} — error: {record.Detail}";
         }
     });
 
@@ -149,14 +149,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         await LoadDiagnosticsCoreAsync(device.Serial);
     });
 
-    // *Core — bez semafora; wywoływane wyłącznie spod RunAsync, które już trzyma kolejkę.
+    // *Core — no semaphore; called only from within RunAsync, which already holds the queue.
     private async Task LoadAppsCoreAsync(string serial)
     {
         var apps = await _manager.GetAppsAsync(serial);
         _allApps.Clear();
         _allApps.AddRange(apps.Select(a => new AppRowViewModel(a)));
         ApplyFilter();
-        StatusMessage = $"Załadowano {_allApps.Count} pakietów.";
+        StatusMessage = $"Loaded {_allApps.Count} packages.";
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)
@@ -166,12 +166,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var temp = battery.TemperatureCelsius is { } c ? $", {c:0.0} °C" : string.Empty;
         BatterySummary = battery.LevelPercent is { } level
-            ? $"{level}%{temp} ({battery.Status ?? "—"}, stan: {battery.Health ?? "—"})"
-            : "brak danych";
+            ? $"{level}%{temp} ({battery.Status ?? "—"}, health: {battery.Health ?? "—"})"
+            : "no data";
 
         StorageSummary = storage is { TotalBytes: { } total, FreeBytes: { } free }
-            ? $"{Gib(free)} wolne z {Gib(total)}"
-            : "brak danych";
+            ? $"{Gib(free)} free of {Gib(total)}"
+            : "no data";
     }
 
     private void ApplyFilter()
@@ -202,7 +202,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Błąd: {ex.Message}";
+            StatusMessage = $"Error: {ex.Message}";
         }
         finally
         {

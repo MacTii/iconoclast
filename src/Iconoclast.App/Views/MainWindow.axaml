@@ -13,24 +13,24 @@
 
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
 
-    <!-- Nagłówek / branding -->
+    <!-- Header / branding -->
     <Border Grid.Row="0" Padding="16,12" Background="#1E1E24">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Grid.Column="0">
           <TextBlock Text="Iconoclast" FontSize="22" FontWeight="Bold" />
-          <TextBlock Text="Android debloater · każda zmiana jest odwracalna"
+          <TextBlock Text="Android debloater · every change is reversible"
                      Opacity="0.65" FontSize="12" />
         </StackPanel>
         <TextBlock Grid.Column="2" VerticalAlignment="Center" Opacity="0.65" FontSize="12">
-          <Run Text="Pakiety:" />
+          <Run Text="Packages:" />
           <Run Text="{Binding Apps.Count}" FontWeight="SemiBold" />
         </TextBlock>
       </Grid>
     </Border>
 
-    <!-- Pasek urządzenia -->
+    <!-- Device bar -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,12,16,8">
-      <TextBlock Grid.Column="0" Text="Urządzenie:" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBlock Grid.Column="0" Text="Device:" VerticalAlignment="Center" Margin="0,0,8,0" />
       <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
                 ItemsSource="{Binding Devices}"
                 SelectedItem="{Binding SelectedDevice}">
@@ -43,24 +43,24 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="2" Content="Odśwież" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
-              ToolTip.Tip="Ponownie wyszukaj podłączone telefony i wczytaj listę aplikacji." />
-      <Button Grid.Column="3" Content="Cofnij ostatnią zmianę" Margin="8,0,0,0" Command="{Binding UndoLastCommand}"
-              ToolTip.Tip="Przywraca stan sprzed ostatniej operacji na tym urządzeniu." />
+      <Button Grid.Column="2" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
+              ToolTip.Tip="Scan for connected phones again and reload the app list." />
+      <Button Grid.Column="3" Content="Undo last change" Margin="8,0,0,0" Command="{Binding UndoLastCommand}"
+              ToolTip.Tip="Restores the state from before the last operation on this device." />
     </Grid>
 
-    <!-- Pasek narzędzi / filtry -->
+    <!-- Toolbar / filters -->
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,0,16,8">
-      <TextBox Grid.Column="0" Watermark="Szukaj aplikacji po nazwie lub identyfikatorze…" Text="{Binding SearchText}" />
-      <CheckBox Grid.Column="1" Content="Systemowe" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
-                ToolTip.Tip="Pokaż aplikacje wbudowane w system (producenta i Androida)." />
-      <CheckBox Grid.Column="2" Content="Użytkownika" Margin="8,0,0,0" IsChecked="{Binding ShowUser}"
-                ToolTip.Tip="Pokaż aplikacje zainstalowane przez użytkownika." />
-      <Button Grid.Column="3" Content="Wyczyść pamięć podręczną" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}"
-              ToolTip.Tip="Usuwa tymczasowe pliki cache wszystkich aplikacji, aby zwolnić miejsce." />
+      <TextBox Grid.Column="0" Watermark="Search apps by name or identifier…" Text="{Binding SearchText}" />
+      <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
+                ToolTip.Tip="Show apps built into the system (manufacturer and Android)." />
+      <CheckBox Grid.Column="2" Content="User" Margin="8,0,0,0" IsChecked="{Binding ShowUser}"
+                ToolTip.Tip="Show apps installed by the user." />
+      <Button Grid.Column="3" Content="Clear cache" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}"
+              ToolTip.Tip="Deletes temporary cache files of all apps to free up space." />
     </Grid>
 
-    <!-- Lista aplikacji -->
+    <!-- App list -->
     <DataGrid Grid.Row="3" Margin="16,0"
               ItemsSource="{Binding Apps}"
               SelectedItem="{Binding SelectedApp}"
@@ -69,7 +69,7 @@
               GridLinesVisibility="Horizontal"
               CanUserSortColumns="True">
       <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Aplikacja" Width="2*" SortMemberPath="DisplayName">
+        <DataGridTemplateColumn Header="App" Width="2*" SortMemberPath="DisplayName">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <StackPanel VerticalAlignment="Center" Margin="4,6">
@@ -79,9 +79,9 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Rodzaj" Binding="{Binding TypeText}" Width="Auto" />
-        <DataGridTextColumn Header="Stan" Binding="{Binding StateText}" Width="Auto" />
-        <DataGridTemplateColumn Header="Ryzyko" Width="Auto" SortMemberPath="Risk">
+        <DataGridTextColumn Header="Kind" Binding="{Binding TypeText}" Width="Auto" />
+        <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="Auto" />
+        <DataGridTemplateColumn Header="Risk" Width="Auto" SortMemberPath="Risk">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <Border Margin="12,0" Padding="8,2" CornerRadius="10"
@@ -95,33 +95,33 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Co to jest" Binding="{Binding RiskDescription}" Width="2*" />
+        <DataGridTextColumn Header="What it is" Binding="{Binding RiskDescription}" Width="2*" />
       </DataGrid.Columns>
     </DataGrid>
 
-    <!-- Akcje na wybranej aplikacji -->
+    <!-- Actions on the selected app -->
     <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="16,8">
-      <Button Content="Usuń z telefonu" Command="{Binding UninstallCommand}"
-              ToolTip.Tip="Odinstalowuje aplikację dla bieżącego użytkownika. Dane systemowe zostają — można ją przywrócić w każdej chwili." />
-      <Button Content="Przywróć" Command="{Binding ReinstallCommand}"
-              ToolTip.Tip="Instaluje z powrotem wcześniej usuniętą aplikację." />
-      <Button Content="Wyłącz" Command="{Binding DisableCommand}"
-              ToolTip.Tip="Dezaktywuje aplikację — przestaje działać i znika z menu, ale pozostaje w systemie." />
-      <Button Content="Włącz" Command="{Binding EnableCommand}"
-              ToolTip.Tip="Ponownie aktywuje wcześniej wyłączoną aplikację." />
+      <Button Content="Remove from phone" Command="{Binding UninstallCommand}"
+              ToolTip.Tip="Uninstalls the app for the current user. System data stays — it can be restored at any time." />
+      <Button Content="Restore" Command="{Binding ReinstallCommand}"
+              ToolTip.Tip="Installs a previously removed app back." />
+      <Button Content="Disable" Command="{Binding DisableCommand}"
+              ToolTip.Tip="Deactivates the app — it stops running and disappears from the menu, but stays in the system." />
+      <Button Content="Enable" Command="{Binding EnableCommand}"
+              ToolTip.Tip="Reactivates a previously disabled app." />
     </StackPanel>
 
-    <!-- Pasek stanu + diagnostyka -->
+    <!-- Status bar + diagnostics -->
     <Border Grid.Row="5" Padding="16,8" Background="#1E1E24">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
           <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="NoWrap" />
         </StackPanel>
-        <TextBlock Grid.Column="1" Text="Bateria:" FontWeight="SemiBold" Margin="12,0,4,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="Battery:" FontWeight="SemiBold" Margin="12,0,4,0" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Text="{Binding BatterySummary}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="16,0,0,0">
-          <Run Text="Pamięć:" FontWeight="SemiBold" />
+          <Run Text="Storage:" FontWeight="SemiBold" />
           <Run Text="{Binding StorageSummary}" />
         </TextBlock>
       </Grid>

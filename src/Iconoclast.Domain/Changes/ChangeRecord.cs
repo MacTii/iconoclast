@@ -2,8 +2,8 @@ using Iconoclast.Domain.Applications;
 
 namespace Iconoclast.Domain.Changes;
 
-// Pojedynczy, odwracalny wpis dziennika. PreviousState przechowujemy po to,
-// by móc odtworzyć stan sprzed zmiany nawet po restarcie aplikacji.
+// A single, reversible log entry. We keep PreviousState so the pre-change state
+// can be restored even after the app restarts.
 public sealed record ChangeRecord
 {
     public long Id { get; init; }

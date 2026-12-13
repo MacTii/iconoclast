@@ -37,7 +37,7 @@ public class AndroidOutputParserTests
 
         var paths = AndroidOutputParser.ParsePackagePaths(output);
 
-        Assert.False(paths.ContainsKey("com.foo")); // brak ścieżki => pomijamy
+        Assert.False(paths.ContainsKey("com.foo")); // no path => skipped
         Assert.True(paths.ContainsKey("com.bar"));
     }
 
@@ -77,8 +77,8 @@ public class AndroidOutputParserTests
         Assert.Equal(298, report.TemperatureDeciCelsius);
         Assert.Equal(29.8, report.TemperatureCelsius);
         Assert.Equal(4187, report.VoltageMilliVolts);
-        Assert.Equal("Rozładowywanie", report.Status);
-        Assert.Equal("Dobra", report.Health);
+        Assert.Equal("Discharging", report.Status);
+        Assert.Equal("Good", report.Health);
         Assert.Equal("Li-ion", report.Technology);
     }
 

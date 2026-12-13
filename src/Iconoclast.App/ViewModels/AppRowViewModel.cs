@@ -29,22 +29,22 @@ public sealed partial class AppRowViewModel : ObservableObject
 
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
 
-    public string TypeText => Type == AppType.System ? "Systemowa" : "Użytkownika";
+    public string TypeText => Type == AppType.System ? "System" : "User";
 
     public string RiskText => Risk switch
     {
-        RiskLevel.Recommended => "Można usunąć",
-        RiskLevel.Advanced => "Zaawansowane",
-        RiskLevel.Expert => "Tylko dla ekspertów",
-        RiskLevel.Unsafe => "Nie usuwać",
-        _ => "Nieznane"
+        RiskLevel.Recommended => "Safe to remove",
+        RiskLevel.Advanced => "Advanced",
+        RiskLevel.Expert => "Experts only",
+        RiskLevel.Unsafe => "Do not remove",
+        _ => "Unknown"
     };
 
     public string StateText => State switch
     {
-        AppState.Enabled => "Włączona",
-        AppState.Disabled => "Wyłączona",
-        AppState.UninstalledForUser => "Odinstalowana (do przywrócenia)",
+        AppState.Enabled => "Enabled",
+        AppState.Disabled => "Disabled",
+        AppState.UninstalledForUser => "Uninstalled (restorable)",
         _ => "—"
     };
 

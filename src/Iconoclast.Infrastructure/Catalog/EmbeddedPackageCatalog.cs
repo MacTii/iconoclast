@@ -3,8 +3,8 @@ using Iconoclast.Domain.Applications;
 
 namespace Iconoclast.Infrastructure.Catalog;
 
-// Ziarno katalogu ryzyka: mała, ręcznie dobrana lista popularnego bloatware.
-// Docelowo zastąpi/uzupełni ją import bazy UAD-ng (per producent) do SQLite.
+// Seed risk catalog: a small, hand-picked list of common bloatware.
+// Eventually replaced/augmented by importing the UAD-ng database (per manufacturer) into SQLite.
 internal sealed class EmbeddedPackageCatalog : IPackageCatalog
 {
     private static readonly Dictionary<string, PackageInfo> Entries = Build();
@@ -16,24 +16,24 @@ internal sealed class EmbeddedPackageCatalog : IPackageCatalog
     {
         var items = new[]
         {
-            new PackageInfo("com.facebook.katana", RiskLevel.Recommended, "Aplikacja Facebook (często preinstalowana, działa w tle)."),
-            new PackageInfo("com.facebook.appmanager", RiskLevel.Recommended, "Instalator/aktualizator usług Facebooka."),
-            new PackageInfo("com.facebook.services", RiskLevel.Recommended, "Usługi Facebooka działające w tle."),
-            new PackageInfo("com.facebook.system", RiskLevel.Recommended, "Systemowy komponent Facebooka."),
-            new PackageInfo("com.google.android.apps.tachyon", RiskLevel.Advanced, "Google Meet/Duo — bezpiecznie usuwalny, jeśli nieużywany."),
-            new PackageInfo("com.google.android.googlequicksearchbox", RiskLevel.Expert, "Asystent Google / wyszukiwanie — usunięcie wyłącza Asystenta."),
-            new PackageInfo("com.android.chrome", RiskLevel.Advanced, "Przeglądarka Chrome — usuwalna, jeśli masz inną przeglądarkę."),
-            new PackageInfo("com.netflix.partner.activation", RiskLevel.Recommended, "Aktywator partnerski Netflixa (bloatware)."),
-            new PackageInfo("com.netflix.mediaclient", RiskLevel.Recommended, "Aplikacja Netflix (preinstalowana)."),
-            new PackageInfo("com.microsoft.skydrive", RiskLevel.Recommended, "OneDrive (preinstalowany bloatware)."),
-            new PackageInfo("com.microsoft.office.officehubrow", RiskLevel.Recommended, "Microsoft Office (preinstalowany)."),
-            new PackageInfo("com.samsung.android.bixby.agent", RiskLevel.Advanced, "Bixby — asystent Samsunga."),
-            new PackageInfo("com.samsung.android.app.spage", RiskLevel.Advanced, "Samsung Free / panel na ekranie głównym."),
-            new PackageInfo("com.miui.analytics", RiskLevel.Recommended, "Telemetria/analityka Xiaomi (MIUI)."),
-            new PackageInfo("com.miui.msa.global", RiskLevel.Recommended, "System reklam Xiaomi (MIUI System Ads)."),
-            new PackageInfo("com.android.systemui", RiskLevel.Unsafe, "Interfejs systemowy — usunięcie uniemożliwi korzystanie z telefonu."),
-            new PackageInfo("com.android.settings", RiskLevel.Unsafe, "Ustawienia systemu — nie usuwać."),
-            new PackageInfo("com.android.phone", RiskLevel.Unsafe, "Obsługa telefonii/połączeń — nie usuwać."),
+            new PackageInfo("com.facebook.katana", RiskLevel.Recommended, "Facebook app (often preinstalled, runs in the background)."),
+            new PackageInfo("com.facebook.appmanager", RiskLevel.Recommended, "Installer/updater for Facebook services."),
+            new PackageInfo("com.facebook.services", RiskLevel.Recommended, "Facebook background services."),
+            new PackageInfo("com.facebook.system", RiskLevel.Recommended, "Facebook system component."),
+            new PackageInfo("com.google.android.apps.tachyon", RiskLevel.Advanced, "Google Meet/Duo — safe to remove if unused."),
+            new PackageInfo("com.google.android.googlequicksearchbox", RiskLevel.Expert, "Google Assistant / search — removing it disables the Assistant."),
+            new PackageInfo("com.android.chrome", RiskLevel.Advanced, "Chrome browser — removable if you have another browser."),
+            new PackageInfo("com.netflix.partner.activation", RiskLevel.Recommended, "Netflix partner activation (bloatware)."),
+            new PackageInfo("com.netflix.mediaclient", RiskLevel.Recommended, "Netflix app (preinstalled)."),
+            new PackageInfo("com.microsoft.skydrive", RiskLevel.Recommended, "OneDrive (preinstalled bloatware)."),
+            new PackageInfo("com.microsoft.office.officehubrow", RiskLevel.Recommended, "Microsoft Office (preinstalled)."),
+            new PackageInfo("com.samsung.android.bixby.agent", RiskLevel.Advanced, "Bixby — Samsung's assistant."),
+            new PackageInfo("com.samsung.android.app.spage", RiskLevel.Advanced, "Samsung Free / home-screen panel."),
+            new PackageInfo("com.miui.analytics", RiskLevel.Recommended, "Xiaomi (MIUI) telemetry/analytics."),
+            new PackageInfo("com.miui.msa.global", RiskLevel.Recommended, "Xiaomi ad system (MIUI System Ads)."),
+            new PackageInfo("com.android.systemui", RiskLevel.Unsafe, "System interface — removing it makes the phone unusable."),
+            new PackageInfo("com.android.settings", RiskLevel.Unsafe, "System settings — do not remove."),
+            new PackageInfo("com.android.phone", RiskLevel.Unsafe, "Telephony/calls handling — do not remove."),
         };
 
         return items.ToDictionary(p => p.PackageName, StringComparer.Ordinal);

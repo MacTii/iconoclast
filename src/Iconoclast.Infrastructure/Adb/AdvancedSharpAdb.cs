@@ -30,8 +30,8 @@ internal sealed class AdvancedSharpAdb : IAdb
         await EnsureServerAsync(ct);
         var device = new DeviceData { Serial = serial };
 
-        // ExecuteRemoteEnumerable jest synchroniczne i blokuje do końca polecenia;
-        // odsuwamy je z wątku UI przez Task.Run.
+        // ExecuteRemoteEnumerable is synchronous and blocks until the command finishes;
+        // we move it off the UI thread with Task.Run.
         return await Task.Run(
             () => string.Join('\n', _client.ExecuteRemoteEnumerable(command, device, Encoding.UTF8)),
             ct);
@@ -60,7 +60,7 @@ internal sealed class AdvancedSharpAdb : IAdb
                 }
                 catch (Exception ex) when (ex is not AdbNotFoundException)
                 {
-                    throw new AdbException("Nie udało się uruchomić serwera ADB.", ex);
+                    throw new AdbException("Failed to start the ADB server.", ex);
                 }
             }, ct);
 

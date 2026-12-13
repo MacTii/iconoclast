@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Iconoclast.App.Composition;
 
-// Jedyne miejsce, które zna wszystkie warstwy naraz (composition root).
+// The only place that knows all layers at once (composition root).
 internal static class ServiceConfiguration
 {
     public static IServiceProvider Build(bool demo = false)

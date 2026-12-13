@@ -2,9 +2,9 @@ using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Infrastructure.Android;
 
-// Parsowanie tekstowego wyjścia poleceń shella. Trzymane osobno od serwisu,
-// bo to najbardziej kruchy fragment (różni producenci, różne wersje Androida)
-// i chcemy go testować bez urządzenia.
+// Parses the text output of shell commands. Kept separate from the service
+// because it is the most fragile part (different manufacturers, different Android
+// versions) and we want to test it without a device.
 internal static class AndroidOutputParser
 {
     private static readonly char[] NewLines = ['\n', '\r'];
@@ -27,7 +27,7 @@ internal static class AndroidOutputParser
         return result;
     }
 
-    // Z "pm list packages -f": package:<ścieżka apk>=<pakiet>
+    // From "pm list packages -f": package:<apk path>=<package>
     public static Dictionary<string, string> ParsePackagePaths(string output)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -116,7 +116,7 @@ internal static class AndroidOutputParser
             if (tokens.Length < 6 || tokens[^1] != "/data")
                 continue;
 
-            // kolumny od końca: /data  use%  available  used  1K-blocks  filesystem...
+            // columns from the end: /data  use%  available  used  1K-blocks  filesystem...
             var blocks = ParseLong(tokens[^5]);
             var used = ParseLong(tokens[^4]);
             var available = ParseLong(tokens[^3]);
@@ -143,23 +143,23 @@ internal static class AndroidOutputParser
 
     private static string? BatteryStatus(int? code) => code switch
     {
-        2 => "Ładowanie",
-        3 => "Rozładowywanie",
-        4 => "Nie ładuje",
-        5 => "Naładowana",
-        1 => "Nieznany",
+        2 => "Charging",
+        3 => "Discharging",
+        4 => "Not charging",
+        5 => "Full",
+        1 => "Unknown",
         _ => null
     };
 
     private static string? BatteryHealth(int? code) => code switch
     {
-        2 => "Dobra",
-        3 => "Przegrzanie",
-        4 => "Zużyta",
-        5 => "Przepięcie",
-        6 => "Awaria",
-        7 => "Zimna",
-        1 => "Nieznana",
+        2 => "Good",
+        3 => "Overheat",
+        4 => "Dead",
+        5 => "Over voltage",
+        6 => "Failure",
+        7 => "Cold",
+        1 => "Unknown",
         _ => null
     };
 }

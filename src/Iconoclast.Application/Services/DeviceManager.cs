@@ -6,8 +6,8 @@ using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Application.Services;
 
-// Punkt styku UI z urządzeniem. Każda modyfikacja przechodzi tędy, żeby trafiła
-// do dziennika i dała się cofnąć — UI nie wywołuje IDeviceService bezpośrednio.
+// The UI's point of contact with the device. Every modification goes through here so it
+// lands in the change log and can be undone — the UI never calls IDeviceService directly.
 public sealed class DeviceManager
 {
     private readonly IDeviceService _device;
@@ -101,6 +101,6 @@ public sealed class DeviceManager
         ChangeAction.Reinstall => ChangeAction.UninstallForUser,
         ChangeAction.Disable => ChangeAction.Enable,
         ChangeAction.Enable => ChangeAction.Disable,
-        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Akcji nie da się cofnąć.")
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

@@ -5,8 +5,8 @@ using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Infrastructure.Demo;
 
-// Udawane urządzenie z przykładowymi danymi. Pozwala obejrzeć i klikać UI bez
-// podłączonego telefonu (tryb --demo). Zmiany tylko w pamięci.
+// Fake device with sample data. Lets you view and click the UI without a phone
+// connected (--demo mode). Changes are in-memory only.
 internal sealed class DemoDeviceService : IDeviceService
 {
     private const string Serial = "demo-pixel-7";
@@ -66,8 +66,8 @@ internal sealed class DemoDeviceService : IDeviceService
         {
             LevelPercent = 83,
             TemperatureDeciCelsius = 298,
-            Status = "Rozładowywanie",
-            Health = "Dobra",
+            Status = "Discharging",
+            Health = "Good",
             Technology = "Li-ion",
             VoltageMilliVolts = 4187
         });
@@ -103,9 +103,9 @@ internal sealed class DemoDeviceService : IDeviceService
         ("com.samsung.android.bixby.agent", "Bixby", AppType.System, AppState.UninstalledForUser),
         ("com.miui.analytics", "MIUI Analytics", AppType.System, AppState.Enabled),
         ("com.miui.msa.global", "MIUI System Ads", AppType.System, AppState.Enabled),
-        ("com.android.vending", "Sklep Play", AppType.System, AppState.Enabled),
+        ("com.android.vending", "Play Store", AppType.System, AppState.Enabled),
         ("com.android.systemui", "System UI", AppType.System, AppState.Enabled),
-        ("com.android.settings", "Ustawienia", AppType.System, AppState.Enabled),
-        ("com.android.phone", "Telefon", AppType.System, AppState.Enabled),
+        ("com.android.settings", "Settings", AppType.System, AppState.Enabled),
+        ("com.android.phone", "Phone", AppType.System, AppState.Enabled),
     ];
 }

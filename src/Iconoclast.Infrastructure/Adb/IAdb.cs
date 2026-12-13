@@ -1,13 +1,13 @@
 namespace Iconoclast.Infrastructure.Adb;
 
-// Wąski kontrakt na serwer ADB. Celowo ukrywa AdvancedSharpAdbClient, żeby reszta
-// Infrastructure (parsowanie pm/dumpsys) nie zależała od konkretnej biblioteki
-// i dała się testować na podstawionym IAdb.
+// Narrow contract over the ADB server. Deliberately hides AdvancedSharpAdbClient so the
+// rest of Infrastructure (pm/dumpsys parsing) does not depend on a specific library
+// and can be tested against a substituted IAdb.
 internal interface IAdb
 {
     Task<IReadOnlyList<AdbDevice>> ListDevicesAsync(CancellationToken ct = default);
 
-    // Zwraca pełny tekst stdout polecenia shell (połączone linie).
+    // Returns the full stdout text of the shell command (joined lines).
     Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
 }
 

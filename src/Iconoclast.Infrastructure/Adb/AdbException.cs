@@ -9,8 +9,8 @@ public sealed class AdbException : Exception
 public sealed class AdbNotFoundException : Exception
 {
     public AdbNotFoundException()
-        : base("Nie znaleziono adb. Umieść adb.exe w katalogu tools/adb obok aplikacji, "
-             + "ustaw zmienną ICONOCLAST_ADB albo dodaj adb do PATH.")
+        : base("adb not found. Place adb.exe in the tools/adb folder next to the app, "
+             + "set the ICONOCLAST_ADB variable, or add adb to PATH.")
     {
     }
 }

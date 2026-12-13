@@ -2,135 +2,135 @@
 
 # ⚡ Iconoclast
 
-**Darmowy, otwarty menedżer i debloater Androida sterowany przez ADB.**
-Odzyskaj kontrolę nad urządzeniem, które producent traktuje jak swoje.
+**A free, open-source Android manager and debloater driven by ADB.**
+Take back control of a device the manufacturer treats as its own.
 
 [![.NET](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia](https://img.shields.io/badge/UI-Avalonia%2011-884DFF)](https://avaloniaui.net/)
-[![Platform](https://img.shields.io/badge/platforma-Windows%20%7C%20Linux%20%7C%20macOS-informational)](#)
-[![License: MIT](https://img.shields.io/badge/licencja-MIT-green.svg)](LICENSE)
-[![PRs welcome](https://img.shields.io/badge/PR-mile%20widziane-brightgreen.svg)](#-wsp%C3%B3%C5%82praca)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-informational)](#)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#-contributing)
 
-> **Każda zmiana jest odwracalna.** Odinstalowanie, wyłączenie i przywrócenie aplikacji trafia do trwałego dziennika (SQLite) i da się cofnąć — także po ponownym uruchomieniu programu. Żaden pakiet nie znika bezpowrotnie bez Twojej decyzji.
+> **Every change is reversible.** Uninstalling, disabling, and restoring an app is written to a persistent log (SQLite) and can be undone — even after you restart the program. No package disappears for good without your decision.
 
-![Zrzut ekranu Iconoclast w trybie demo](docs/screenshot-demo.png)
+![Iconoclast in demo mode](docs/screenshot-demo.png)
 
 </div>
 
 ---
 
-## Spis treści
+## Table of contents
 
-- [Dlaczego Iconoclast](#dlaczego-iconoclast)
-- [Funkcje](#funkcje)
-- [Wymagania](#wymagania)
-- [Szybki start](#szybki-start)
-- [Architektura](#architektura)
-- [Plan rozwoju](#plan-rozwoju)
-- [Bezpieczeństwo](#bezpieczeństwo)
-- [Współpraca](#-współpraca)
-- [Licencja](#licencja)
+- [Why Iconoclast](#why-iconoclast)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Architecture](#architecture)
+- [Roadmap](#roadmap)
+- [Safety](#safety)
+- [Contributing](#-contributing)
+- [License](#license)
 
-## Dlaczego Iconoclast
+## Why Iconoclast
 
-Istniejące narzędzia albo są zamknięte i tylko na Windows (ADB AppControl — lepsze funkcje za paywallem), albo skupiają się wyłącznie na debloacie (UAD-ng, Canta). Iconoclast łączy jedno i drugie i stawia na **uczciwość**: diagnoza, rekomendacja, ocena ryzyka i **pełne cofanie zmian** — zamiast „magicznego czyszczenia", które aplikacje i tak odbudują.
+Existing tools are either closed and Windows-only (ADB AppControl — the better features sit behind a paywall) or focused purely on debloating (UAD-ng, Canta). Iconoclast combines both and bets on **honesty**: diagnosis, recommendation, risk rating, and **full undo** — instead of "magic cleaning" that apps simply rebuild anyway.
 
-|                              | Iconoclast | ADB AppControl | UAD-ng |
-| ---------------------------- | :--------: | :------------: | :----: |
-| Darmowe i open source        |     ✅      |    częściowo    |   ✅    |
-| Debloat z oceną ryzyka       |     ✅      |       ✅        |   ✅    |
-| Pełny dziennik + cofanie     |     ✅      |       ⚠️        |   ⚠️    |
-| Diagnostyka baterii/pamięci  |     ✅      |       ✅        |   ❌    |
-| Cross-platform (Win/Lin/Mac) |  ✅ (plan)  |       ❌        |   ✅    |
-| Moduł iOS                    |  ✅ (plan)  |       ❌        |   ❌    |
+|                                | Iconoclast | ADB AppControl | UAD-ng |
+| ------------------------------ | :--------: | :------------: | :----: |
+| Free and open source           |     ✅      |    partial     |   ✅    |
+| Debloat with risk rating       |     ✅      |       ✅        |   ✅    |
+| Full change log + undo         |     ✅      |       ⚠️        |   ⚠️    |
+| Battery/storage diagnostics    |     ✅      |       ✅        |   ❌    |
+| Cross-platform (Win/Lin/Mac)   | ✅ (planned)|       ❌        |   ✅    |
+| iOS module                     | ✅ (planned)|       ❌        |   ❌    |
 
-## Funkcje
+## Features
 
-- 📱 **Wykrywanie urządzeń** ADB + odczyt producenta, modelu i wersji Androida.
-- 📦 **Lista pakietów** z podziałem na systemowe / użytkownika i stanem (włączona, wyłączona, odinstalowana-do-przywrócenia).
-- 🗑️ **Odinstalowanie dla użytkownika** (`pm uninstall -k --user 0`) oraz **przywracanie** (`cmd package install-existing`) — bez resetu telefonu.
-- 🔌 **Wyłączanie / włączanie** aplikacji, których nie chcesz usuwać.
-- 🎚️ **Ocena ryzyka** przy każdej aplikacji (skala UAD-ng): `Można usunąć` · `Zaawansowane` · `Tylko dla ekspertów` · `Nie usuwać`.
-- 🧹 **Bezpieczne przycięcie cache** (`pm trim-caches`) — nie kasuje danych aplikacji.
-- 🔋 **Raport baterii** (`dumpsys battery`) i **pamięci** (`df /data`).
-- ↩️ **Dziennik i cofanie** każdej zmiany, trwale w SQLite.
-- 🧪 **Tryb demo** (`--demo`) — obejrzyj interfejs bez podłączonego telefonu.
+- 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
+- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable).
+- 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
+- 🔌 **Disable / enable** apps you do not want to remove.
+- 🎚️ **Risk rating** per app (UAD-ng scale): `Safe to remove` · `Advanced` · `Experts only` · `Do not remove`.
+- 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
+- 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
+- ↩️ **Logging and undo** for every change, persisted in SQLite.
+- 🧪 **Demo mode** (`--demo`) — explore the interface without a phone connected.
 
-## Wymagania
+## Requirements
 
 - **.NET 11 SDK**
-- **adb** — program szuka go w kolejności:
-  1. `tools/adb/adb.exe` obok aplikacji (zalecane — dołączona, znana wersja),
-  2. zmienna środowiskowa `ICONOCLAST_ADB`,
-  3. `adb` w `PATH`.
-- Na telefonie: **Opcje programisty → Debugowanie USB** i zaakceptowany komputer.
-  Xiaomi dodatkowo: *Debugowanie USB (ustawienia zabezpieczeń)*.
+- **adb** — the program looks for it in this order:
+  1. `tools/adb/adb.exe` next to the app (recommended — a bundled, known version),
+  2. the `ICONOCLAST_ADB` environment variable,
+  3. `adb` on your `PATH`.
+- On the phone: **Developer options → USB debugging** and an authorized computer.
+  Xiaomi also requires: *USB debugging (Security settings)*.
 
-## Szybki start
+## Quick start
 
 ```bash
 git clone https://github.com/MacTii/iconoclast.git
 cd iconoclast
 dotnet build
 
-# tryb demo — bez telefonu, dane przykładowe
+# demo mode — no phone, sample data
 dotnet run --project src/Iconoclast.App -- --demo
 
-# normalnie — podłącz telefon i uruchom
+# normal — connect a phone and run
 dotnet run --project src/Iconoclast.App
 ```
 
-## Architektura
+## Architecture
 
-Clean Architecture — zależności wskazują do wewnątrz, biblioteka ADB jest schowana za własnym interfejsem.
+Clean Architecture — dependencies point inward, and the ADB library is hidden behind its own interface.
 
 ```
 src/
-  Iconoclast.Domain          encje i enumy — zero zależności
-  Iconoclast.Application      kontrakty (IDeviceService, IChangeLog, IPackageCatalog)
-                             + DeviceManager  (akcja → dziennik → cofanie)
-  Iconoclast.Infrastructure   AdvancedSharpAdbClient za IAdb, AndroidDeviceService,
-                             SQLite (dziennik), katalog ryzyka, DemoDeviceService
+  Iconoclast.Domain          entities and enums — zero dependencies
+  Iconoclast.Application      contracts (IDeviceService, IChangeLog, IPackageCatalog)
+                             + DeviceManager  (action → log → undo)
+  Iconoclast.Infrastructure   AdvancedSharpAdbClient behind IAdb, AndroidDeviceService,
+                             SQLite (change log), risk catalog, DemoDeviceService
   Iconoclast.App              UI: Avalonia + MVVM (CommunityToolkit.Mvvm)
 tests/
-  Iconoclast.Infrastructure.Tests   testy parsera wyjścia pm/dumpsys/df
+  Iconoclast.Infrastructure.Tests   tests for the pm/dumpsys/df output parser
 ```
 
-Niezmienniki:
+Invariants:
 
-- **UI nigdy nie woła `IDeviceService` wprost** — wszystko idzie przez `DeviceManager`, więc każda zmiana jest zapisana i odwracalna.
-- **Biblioteka ADB jest schowana za `IAdb`** — parsery `pm`/`dumpsys` testujemy bez urządzenia.
-- **`IDeviceService` to jeden kontrakt na platformę** — implementację iOS (`pymobiledevice3`) dołożymy bez przebudowy.
+- **The UI never calls `IDeviceService` directly** — everything goes through `DeviceManager`, so every change is logged and reversible.
+- **The ADB library is hidden behind `IAdb`** — we test the `pm`/`dumpsys` parsers without a device.
+- **`IDeviceService` is one contract per platform** — an iOS implementation (`pymobiledevice3`) can be added without a rewrite.
 
-## Plan rozwoju
+## Roadmap
 
-- [x] MVP: wykrywanie urządzeń, lista aplikacji, odinstaluj/wyłącz/przywróć, dziennik + cofanie
-- [x] Diagnostyka baterii i pamięci
-- [x] Tryb demo
-- [ ] Import bazy pakietów UAD-ng do SQLite (per producent) + profile *Bezpieczny / Zalecany / Agresywny*
-- [ ] Rozmiary APK/dane/cache, etykiety i ikony (aplikacja-pomocnik na telefonie)
-- [ ] Cofanie aktualizacji aplikacji systemowych, kopie APK, instalacja wsadowa
-- [ ] Moduł iOS (diagnostyka) przez `pymobiledevice3`
-- [ ] Wbudowany scrcpy, Logcat, konsola ADB, łączenie przez Wi-Fi
+- [x] MVP: device detection, app list, uninstall/disable/restore, change log + undo
+- [x] Battery and storage diagnostics
+- [x] Demo mode
+- [ ] Import the UAD-ng package database into SQLite (per manufacturer) + *Safe / Recommended / Aggressive* profiles
+- [ ] APK/data/cache sizes, labels and icons (on-phone helper app)
+- [ ] Undo system-app updates, APK backups, batch install
+- [ ] iOS module (diagnostics) via `pymobiledevice3`
+- [ ] Built-in scrcpy, Logcat, ADB console, connect over Wi-Fi
 
-## Bezpieczeństwo
+## Safety
 
-Debloating może zepsuć funkcje telefonu, jeśli usuniesz zły pakiet (np. SMS-y, bootloop). Dlatego:
+Debloating can break phone features if you remove the wrong package (e.g. SMS, bootloop). That is why:
 
-- każda zmiana jest **odwracalna** i zapisana w dzienniku,
-- pakiety mają **ocenę ryzyka**, a systemowe krytyczne są oznaczone jako `Niebezpieczne`,
-- odinstalowanie dotyczy **tylko użytkownika 0** (`-k`), więc da się je cofnąć bez resetu.
+- every change is **reversible** and recorded in the log,
+- packages carry a **risk rating**, and critical system ones are marked `Do not remove`,
+- uninstalling affects **user 0 only** (`-k`), so it can be undone without a reset.
 
-Używasz na własną odpowiedzialność. Przed większymi zmianami zrób kopię zapasową.
+Use at your own risk. Back up before larger changes.
 
-## 🤝 Współpraca
+## 🤝 Contributing
 
-Pull requesty mile widziane. Szczególnie przydają się wpisy do katalogu ryzyka dla konkretnych producentów (Samsung One UI, Xiaomi HyperOS, …).
+Pull requests are welcome. Entries for the risk catalog for specific manufacturers (Samsung One UI, Xiaomi HyperOS, …) are especially useful.
 
-## Licencja
+## License
 
-[MIT](LICENSE). Uwaga: jeśli zaimportujesz listę pakietów z UAD-ng (GPL-3.0), rozważ zgodność licencyjną.
+[MIT](LICENSE). Note: if you import the package list from UAD-ng (GPL-3.0), consider license compatibility.
 
 ---
 
-<sub>Nazwa `Iconoclast` jest wolna na GitHub/NuGet/Flathub/winget, ale istnieje żywy unijny znak towarowy „ICONOCLAST" (EUIPO 010052306) — przy komercjalizacji zweryfikuj klasy w EUIPO eSearch / USPTO TSDR. „Android" to znak towarowy Google; ten projekt nie jest powiązany z Google ani z Android Open Source Project.</sub>
+<sub>The name `Iconoclast` is free on GitHub/NuGet/Flathub/winget, but a live EU trademark "ICONOCLAST" (EUIPO 010052306) exists — before commercializing, verify the classes in EUIPO eSearch / USPTO TSDR. "Android" is a trademark of Google; this project is not affiliated with Google or the Android Open Source Project.</sub>

@@ -8,7 +8,7 @@ public sealed record BatteryReport
     public string? Technology { get; init; }
     public int? VoltageMilliVolts { get; init; }
 
-    // dumpsys podaje temperaturę w dziesiątych stopnia Celsjusza
+    // dumpsys reports temperature in tenths of a degree Celsius
     public int? TemperatureDeciCelsius { get; init; }
 
     public double? TemperatureCelsius => TemperatureDeciCelsius is { } t ? t / 10.0 : null;

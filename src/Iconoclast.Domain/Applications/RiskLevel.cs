@@ -1,7 +1,7 @@
 namespace Iconoclast.Domain.Applications;
 
-// Skala ryzyka wzorowana na Universal Android Debloater (UAD-ng), żeby móc
-// bezpośrednio zasilać katalog ich bazą pakietów.
+// Risk scale modeled on Universal Android Debloater (UAD-ng), so the catalog
+// can be fed directly from their package database.
 public enum RiskLevel
 {
     Recommended,

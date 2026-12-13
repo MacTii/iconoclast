@@ -8,12 +8,12 @@ internal static class AdbLocator
     {
         var exe = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
 
-        // 1) adb dołączony do aplikacji — preferowany, bo gwarantuje znaną wersję
+        // 1) adb bundled with the app — preferred, because it guarantees a known version
         var bundled = Path.Combine(AppContext.BaseDirectory, "tools", "adb", exe);
         if (File.Exists(bundled))
             return bundled;
 
-        // 2) jawne wskazanie przez użytkownika
+        // 2) explicit override set by the user
         var fromEnv = Environment.GetEnvironmentVariable(EnvVar);
         if (!string.IsNullOrWhiteSpace(fromEnv) && File.Exists(fromEnv))
             return fromEnv;

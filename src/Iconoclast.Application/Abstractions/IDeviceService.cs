@@ -4,10 +4,10 @@ using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Application.Abstractions;
 
-// Jedna abstrakcja na platformę urządzenia. Android dostaje pełną implementację,
-// iOS dołączymy później jako osobną implementację tego samego interfejsu.
-// Operacje niskopoziomowe rzucają wyjątkiem przy niepowodzeniu; decyzję o logowaniu
-// i cofaniu podejmuje DeviceManager.
+// One abstraction per device platform. Android gets a full implementation;
+// iOS will be added later as a separate implementation of the same interface.
+// Low-level operations throw on failure; the decision about logging
+// and undo is made by DeviceManager.
 public interface IDeviceService
 {
     Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default);
@@ -19,7 +19,7 @@ public interface IDeviceService
     Task DisableAsync(string serial, string packageName, CancellationToken ct = default);
     Task EnableAsync(string serial, string packageName, CancellationToken ct = default);
 
-    // Bezpieczne, globalne przycięcie cache (pm trim-caches) — nie kasuje danych aplikacji.
+    // Safe, global cache trim (pm trim-caches) — does not delete app data.
     Task TrimCachesAsync(string serial, CancellationToken ct = default);
 
     Task<BatteryReport> GetBatteryAsync(string serial, CancellationToken ct = default);
