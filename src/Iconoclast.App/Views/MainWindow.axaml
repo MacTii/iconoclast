@@ -4,6 +4,7 @@
         x:Class="Iconoclast.App.Views.MainWindow"
         Width="1100" Height="740"
         MinWidth="820" MinHeight="540"
+        Icon="/Assets/icon.png"
         Title="Iconoclast">
 
   <Window.Resources>
