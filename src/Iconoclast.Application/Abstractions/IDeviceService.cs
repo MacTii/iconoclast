@@ -1,6 +1,7 @@
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
+using Iconoclast.Domain.Files;
 
 namespace Iconoclast.Application.Abstractions;
 
@@ -25,4 +26,9 @@ public interface IDeviceService
     Task<BatteryReport> GetBatteryAsync(string serial, CancellationToken ct = default);
     Task<StorageReport> GetStorageAsync(string serial, CancellationToken ct = default);
     Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default);
+
+    // Read-only helpers for the Files and Console tabs. These do not go through the change
+    // log, so they must not be used for reversible mutations — those stay on the methods above.
+    Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default);
+    Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default);
 }

@@ -20,12 +20,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(DeviceManager manager)
     {
         _manager = manager;
+        Files = new FilesViewModel(manager);
+        Console = new ConsoleViewModel(manager);
+        History = new HistoryViewModel(manager);
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
     }
 
     public ObservableCollection<Device> Devices { get; } = [];
     public ObservableCollection<AppRowViewModel> Apps { get; } = [];
+
+    public FilesViewModel Files { get; }
+    public ConsoleViewModel Console { get; }
+    public HistoryViewModel History { get; }
 
     [ObservableProperty] private Device? _selectedDevice;
     [ObservableProperty] private AppRowViewModel? _selectedApp;
@@ -137,6 +144,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage = $"{verb}: {row.PackageName} — error: {record.Detail}";
         }
+        History.SetDevice(device.Serial);
     });
 
     private Task LoadSelectedDeviceAsync() => RunAsync(async () =>
@@ -150,11 +158,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
             MemorySummary = "—";
             DeviceSpec = "No device";
             MemoryPercent = StoragePercent = BatteryPercent = 0;
+            Files.SetDevice(null);
+            Console.SetDevice(null);
+            History.SetDevice(null);
             return;
         }
 
         var android = string.IsNullOrWhiteSpace(device.AndroidVersion) ? "?" : device.AndroidVersion;
         DeviceSpec = $"{device.DisplayName} · Android {android} (SDK {device.SdkLevel})";
+
+        Files.SetDevice(device.Serial);
+        Console.SetDevice(device.Serial);
+        History.SetDevice(device.Serial);
 
         await LoadAppsCoreAsync(device.Serial);
         await LoadDiagnosticsCoreAsync(device.Serial);

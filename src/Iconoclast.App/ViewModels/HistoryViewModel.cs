@@ -1,0 +1,88 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Iconoclast.Application.Services;
+using Iconoclast.Domain.Changes;
+
+namespace Iconoclast.App.ViewModels;
+
+public sealed partial class HistoryViewModel : ObservableObject
+{
+    private readonly DeviceManager _manager;
+    private string? _serial;
+
+    public HistoryViewModel(DeviceManager manager) => _manager = manager;
+
+    public ObservableCollection<ChangeRecord> Records { get; } = [];
+
+    [ObservableProperty] private ChangeRecord? _selectedRecord;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _status = "No device.";
+
+    public void SetDevice(string? serial)
+    {
+        _serial = serial;
+        Records.Clear();
+        if (serial is null)
+        {
+            Status = "No device.";
+            return;
+        }
+        _ = LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task RefreshAsync() => LoadAsync();
+
+    [RelayCommand]
+    private async Task UndoSelectedAsync()
+    {
+        if (_serial is null || SelectedRecord is not { } record)
+            return;
+        if (record.Reverted || !record.Succeeded)
+        {
+            Status = "This entry cannot be undone.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _manager.UndoAsync(record);
+            await LoadAsync();
+            Status = $"Undone: {record.PackageName}";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_serial is not { } serial)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var records = await _manager.GetHistoryAsync(serial);
+            Records.Clear();
+            foreach (var record in records)
+                Records.Add(record);
+            Status = records.Count == 0 ? "No changes recorded yet." : $"{records.Count} changes";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

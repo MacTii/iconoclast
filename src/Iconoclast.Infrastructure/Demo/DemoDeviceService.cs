@@ -2,6 +2,7 @@ using Iconoclast.Application.Abstractions;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
+using Iconoclast.Domain.Files;
 
 namespace Iconoclast.Infrastructure.Demo;
 
@@ -86,6 +87,44 @@ internal sealed class DemoDeviceService : IDeviceService
             TotalBytes = 8L * 1024 * 1024 * 1024,
             AvailableBytes = 4900L * 1024 * 1024
         });
+
+    public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
+        => Task.FromResult($"demo-pixel-7:/ $ {command}\n(demo mode — connect a real device to run shell commands)");
+
+    public Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
+    {
+        var key = string.IsNullOrWhiteSpace(path) || path == "/" ? "/sdcard" : path.TrimEnd('/');
+        var entries = FakeTree.TryGetValue(key, out var e) ? e : [];
+        return Task.FromResult<IReadOnlyList<RemoteFile>>(
+            entries
+                .Select(x => new RemoteFile { Name = x.Name, Path = $"{key}/{x.Name}", IsDirectory = x.IsDir, SizeBytes = x.Size })
+                .OrderByDescending(f => f.IsDirectory)
+                .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList());
+    }
+
+    private static readonly Dictionary<string, (string Name, bool IsDir, long? Size)[]> FakeTree = new(StringComparer.Ordinal)
+    {
+        ["/sdcard"] =
+        [
+            ("DCIM", true, null), ("Download", true, null), ("Pictures", true, null),
+            ("Music", true, null), ("Movies", true, null), ("Documents", true, null),
+            ("Android", true, null), ("WhatsApp", true, null),
+            ("backup-2026-12.zip", false, 734003200), ("notes.txt", false, 2048),
+        ],
+        ["/sdcard/DCIM"] = [("Camera", true, null), (".thumbnails", true, null)],
+        ["/sdcard/DCIM/Camera"] =
+        [
+            ("IMG_20261210_091512.jpg", false, 4823000),
+            ("IMG_20261210_091530.jpg", false, 5102400),
+            ("VID_20261209_183000.mp4", false, 148006400),
+        ],
+        ["/sdcard/Download"] =
+        [
+            ("invoice.pdf", false, 182400), ("song.mp3", false, 7340032), ("app-release.apk", false, 56623104),
+        ],
+        ["/sdcard/Pictures"] = [("Screenshots", true, null), ("wallpaper.png", false, 3145728)],
+    };
 
     private Task Set(string packageName, AppState state)
     {

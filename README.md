@@ -13,7 +13,13 @@ Take back control of a device the manufacturer treats as its own.
 
 > **Every change is reversible.** Uninstalling, disabling, and restoring an app is written to a persistent log (SQLite) and can be undone — even after you restart the program. No package disappears for good without your decision.
 
-![Iconoclast in demo mode](docs/screenshot-demo.png)
+![Iconoclast — Apps tab in demo mode](docs/screenshot-demo.png)
+
+<sub>Apps tab · risk ratings, monogram icons and fully reversible actions</sub>
+
+![Iconoclast — built-in file browser](docs/screenshot-files.png)
+
+<sub>Files tab · browse the phone's storage directly from the app</sub>
 
 </div>
 
@@ -46,6 +52,12 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 ## Features
 
+Organized into tabs: **Dashboard · Apps · Files · Console · History**.
+
+- 📊 **Dashboard** — device spec (model, Android, SDK) with live RAM / storage / battery meters.
+- 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…) right in the app.
+- 💻 **ADB console** — run raw shell commands and read their output.
+- 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
 - 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable).
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
@@ -107,11 +119,14 @@ Invariants:
 - [x] MVP: device detection, app list, uninstall/disable/restore, change log + undo
 - [x] Battery and storage diagnostics
 - [x] Demo mode
+- [x] Tabbed shell: Dashboard, Apps, Files browser, ADB console, History (with undo)
+- [x] RAM reporting + device-spec dashboard
+- [ ] File operations: pull/push/delete, Photos/media gallery with pull to PC
+- [ ] Screen: screenshot + recording (and scrcpy mirror)
+- [ ] App sizes (MB), real APK icons, multi-select + batch actions, presets
 - [ ] Import the UAD-ng package database into SQLite (per manufacturer) + *Safe / Recommended / Aggressive* profiles
-- [ ] APK/data/cache sizes, labels and icons (on-phone helper app)
-- [ ] Undo system-app updates, APK backups, batch install
+- [ ] Live Logcat, connect over Wi-Fi
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
-- [ ] Built-in scrcpy, Logcat, ADB console, connect over Wi-Fi
 
 ## Safety
 

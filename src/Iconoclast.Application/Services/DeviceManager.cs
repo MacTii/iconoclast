@@ -3,6 +3,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
+using Iconoclast.Domain.Files;
 
 namespace Iconoclast.Application.Services;
 
@@ -42,6 +43,14 @@ public sealed class DeviceManager
 
     public Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default)
         => _device.GetMemoryAsync(serial, ct);
+
+    public Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
+        => _device.ListDirectoryAsync(serial, path, ct);
+
+    // Raw shell for the Console tab. Intentionally not logged — it is a power-user escape
+    // hatch, not the reversible mutation path (that is ApplyAsync/UndoAsync).
+    public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
+        => _device.RunShellAsync(serial, command, ct);
 
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);

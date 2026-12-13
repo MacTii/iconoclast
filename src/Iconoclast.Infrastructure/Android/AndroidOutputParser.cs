@@ -108,6 +108,26 @@ internal static class AndroidOutputParser
         };
     }
 
+    // From "ls -1Ap": one entry per line, directories end with a trailing slash. We avoid
+    // parsing the columnar "ls -la" because its layout varies across toybox/busybox builds.
+    public static IReadOnlyList<(string Name, bool IsDirectory)> ParseLsNames(string output)
+    {
+        var result = new List<(string, bool)>();
+        foreach (var line in Lines(output))
+        {
+            if (line is "./" or "../" or "." or "..")
+                continue;
+            if (line.Contains("Permission denied") || line.Contains("No such file"))
+                continue;
+
+            var isDir = line.EndsWith('/');
+            var name = isDir ? line[..^1] : line;
+            if (name.Length > 0)
+                result.Add((name, isDir));
+        }
+        return result;
+    }
+
     // /proc/meminfo lines look like "MemTotal:       11408716 kB" (values in kibibytes).
     public static MemoryReport ParseMemInfo(string output)
     {

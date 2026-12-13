@@ -2,17 +2,19 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:Iconoclast.App.Converters"
         x:Class="Iconoclast.App.Views.MainWindow"
-        Width="1100" Height="740"
-        MinWidth="820" MinHeight="540"
+        Width="1180" Height="780"
+        MinWidth="900" MinHeight="580"
         Icon="/Assets/icon.png"
         Title="Iconoclast">
 
   <Window.Resources>
     <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
     <conv:ConnectionStateToTextConverter x:Key="StateText" />
+    <conv:FileGlyphConverter x:Key="FileGlyph" />
+    <conv:FileSizeConverter x:Key="FileSize" />
   </Window.Resources>
 
-  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
 
     <!-- Header / branding -->
     <Border Grid.Row="0" Padding="16,12" Background="#1E1E24">
@@ -33,7 +35,7 @@
       </Grid>
     </Border>
 
-    <!-- Device bar -->
+    <!-- Device bar (shared across tabs) -->
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,12,16,8">
       <TextBlock Grid.Column="0" Text="Device:" VerticalAlignment="Center" Margin="0,0,8,0" />
       <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
@@ -54,112 +56,194 @@
               ToolTip.Tip="Restores the state from before the last operation on this device." />
     </Grid>
 
-    <!-- Toolbar / filters -->
-    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,0,16,8">
-      <TextBox Grid.Column="0" Watermark="Search apps by name or identifier…" Text="{Binding SearchText}" />
-      <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
-                ToolTip.Tip="Show apps built into the system (manufacturer and Android)." />
-      <CheckBox Grid.Column="2" Content="User" Margin="8,0,0,0" IsChecked="{Binding ShowUser}"
-                ToolTip.Tip="Show apps installed by the user." />
-      <Button Grid.Column="3" Content="Clear cache" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}"
-              ToolTip.Tip="Deletes temporary cache files of all apps to free up space." />
-    </Grid>
+    <!-- Tabs -->
+    <TabControl Grid.Row="2" Margin="8,0,8,0">
 
-    <!-- App list -->
-    <DataGrid Grid.Row="3" Margin="16,0"
-              ItemsSource="{Binding Apps}"
-              SelectedItem="{Binding SelectedApp}"
-              IsReadOnly="True"
-              AutoGenerateColumns="False"
-              GridLinesVisibility="Horizontal"
-              CanUserSortColumns="True">
-      <DataGrid.Columns>
-        <DataGridTemplateColumn Header="App" Width="2*" SortMemberPath="DisplayName">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate>
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10">
-                <Border Width="32" Height="32" CornerRadius="16" Background="{Binding AvatarBrush}">
-                  <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                  <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />
+      <!-- ===================== Dashboard ===================== -->
+      <TabItem Header="Dashboard">
+        <ScrollViewer>
+          <StackPanel Margin="12" Spacing="16">
+            <TextBlock Text="{Binding DeviceSpec}" FontSize="20" FontWeight="Bold" />
+            <Grid ColumnDefinitions="*,*,*" >
+              <Border Grid.Column="0" Margin="0,0,8,0" Padding="16" CornerRadius="10" Background="#24242C">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding MemorySummary}" FontSize="18" FontWeight="Bold" />
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="8" />
                 </StackPanel>
-              </StackPanel>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Kind" Binding="{Binding TypeText}" Width="Auto" />
-        <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="Auto" />
-        <DataGridTemplateColumn Header="Risk" Width="Auto" SortMemberPath="Risk">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate>
-              <Border Margin="12,0" Padding="8,2" CornerRadius="10"
-                      VerticalAlignment="Center"
-                      BorderThickness="1"
-                      BorderBrush="{Binding Risk, Converter={StaticResource RiskBrush}}">
-                <TextBlock Text="{Binding RiskText}"
-                           Foreground="{Binding Risk, Converter={StaticResource RiskBrush}}"
-                           FontWeight="SemiBold" FontSize="12" />
               </Border>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn Header="What it is" Binding="{Binding RiskDescription}" Width="2*" />
-      </DataGrid.Columns>
-    </DataGrid>
+              <Border Grid.Column="1" Margin="8,0" Padding="16" CornerRadius="10" Background="#24242C">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding StorageSummary}" FontSize="18" FontWeight="Bold" />
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="2" Margin="8,0,0,0" Padding="16" CornerRadius="10" Background="#24242C">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding BatterySummary}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Button Content="Clear app cache (all apps)" Command="{Binding TrimCachesCommand}"
+                    HorizontalAlignment="Left"
+                    ToolTip.Tip="Deletes temporary cache files of all apps to free up space." />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
 
-    <!-- Actions on the selected app -->
-    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="16,8">
-      <Button Content="Remove from phone" Command="{Binding UninstallCommand}"
-              ToolTip.Tip="Uninstalls the app for the current user. System data stays — it can be restored at any time." />
-      <Button Content="Restore" Command="{Binding ReinstallCommand}"
-              ToolTip.Tip="Installs a previously removed app back." />
-      <Button Content="Disable" Command="{Binding DisableCommand}"
-              ToolTip.Tip="Deactivates the app — it stops running and disappears from the menu, but stays in the system." />
-      <Button Content="Enable" Command="{Binding EnableCommand}"
-              ToolTip.Tip="Reactivates a previously disabled app." />
-    </StackPanel>
-
-    <!-- Status bar + diagnostics -->
-    <Border Grid.Row="5" Padding="16,8" Background="#1E1E24">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
-          <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="NoWrap" />
-        </StackPanel>
-
-        <!-- RAM meter -->
-        <StackPanel Grid.Column="1" Width="190" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
-          <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Grid.Column="0" Text="RAM" FontWeight="SemiBold" FontSize="12" />
-            <TextBlock Grid.Column="1" Text="{Binding MemorySummary}" FontSize="12" Opacity="0.75"
-                       HorizontalAlignment="Right" />
+      <!-- ===================== Apps ===================== -->
+      <TabItem Header="Apps">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+            <TextBox Grid.Column="0" Watermark="Search apps by name or identifier…" Text="{Binding SearchText}" />
+            <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
+                      ToolTip.Tip="Show apps built into the system (manufacturer and Android)." />
+            <CheckBox Grid.Column="2" Content="User" Margin="8,0,0,0" IsChecked="{Binding ShowUser}"
+                      ToolTip.Tip="Show apps installed by the user." />
           </Grid>
-          <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="5" />
-        </StackPanel>
 
-        <!-- Storage meter -->
-        <StackPanel Grid.Column="2" Width="210" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
-          <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Grid.Column="0" Text="Storage" FontWeight="SemiBold" FontSize="12" />
-            <TextBlock Grid.Column="1" Text="{Binding StorageSummary}" FontSize="12" Opacity="0.75"
-                       HorizontalAlignment="Right" />
-          </Grid>
-          <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="5" />
-        </StackPanel>
+          <DataGrid Grid.Row="1"
+                    ItemsSource="{Binding Apps}"
+                    SelectedItem="{Binding SelectedApp}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    GridLinesVisibility="Horizontal"
+                    CanUserSortColumns="True">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="App" Width="2*" SortMemberPath="DisplayName">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10">
+                      <Border Width="32" Height="32" CornerRadius="16" Background="{Binding AvatarBrush}">
+                        <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />
+                      </StackPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Kind" Binding="{Binding TypeText}" Width="Auto" />
+              <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="Auto" />
+              <DataGridTemplateColumn Header="Risk" Width="Auto" SortMemberPath="Risk">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Border Margin="12,0" Padding="8,2" CornerRadius="10"
+                            VerticalAlignment="Center" BorderThickness="1"
+                            BorderBrush="{Binding Risk, Converter={StaticResource RiskBrush}}">
+                      <TextBlock Text="{Binding RiskText}"
+                                 Foreground="{Binding Risk, Converter={StaticResource RiskBrush}}"
+                                 FontWeight="SemiBold" FontSize="12" />
+                    </Border>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="What it is" Binding="{Binding RiskDescription}" Width="2*" />
+            </DataGrid.Columns>
+          </DataGrid>
 
-        <!-- Battery meter -->
-        <StackPanel Grid.Column="3" Width="200" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
-          <Grid ColumnDefinitions="Auto,*">
-            <TextBlock Grid.Column="0" Text="Battery" FontWeight="SemiBold" FontSize="12" />
-            <TextBlock Grid.Column="1" Text="{Binding BatterySummary}" FontSize="12" Opacity="0.75"
-                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="Remove from phone" Command="{Binding UninstallCommand}"
+                    ToolTip.Tip="Uninstalls the app for the current user. System data stays — it can be restored at any time." />
+            <Button Content="Restore" Command="{Binding ReinstallCommand}"
+                    ToolTip.Tip="Installs a previously removed app back." />
+            <Button Content="Disable" Command="{Binding DisableCommand}"
+                    ToolTip.Tip="Deactivates the app — it stops running and disappears from the menu, but stays in the system." />
+            <Button Content="Enable" Command="{Binding EnableCommand}"
+                    ToolTip.Tip="Reactivates a previously disabled app." />
+          </StackPanel>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== Files ===================== -->
+      <TabItem Header="Files">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding Files}">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8">
+            <Button Grid.Column="0" Content="⬆ Up" Command="{Binding UpCommand}" />
+            <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshCommand}" />
+            <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding CurrentPath}" IsReadOnly="True" />
           </Grid>
-          <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="5" />
-        </StackPanel>
-      </Grid>
+
+          <ListBox Grid.Row="1" x:Name="FilesList"
+                   ItemsSource="{Binding Entries}"
+                   SelectedItem="{Binding SelectedEntry}"
+                   DoubleTapped="FilesList_DoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="2">
+                  <TextBlock Grid.Column="0" Text="{Binding IsDirectory, Converter={StaticResource FileGlyph}}"
+                             FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource FileSize}}"
+                             Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== Console ===================== -->
+      <TabItem Header="Console">
+        <Grid RowDefinitions="*,Auto" Margin="8" DataContext="{Binding Console}">
+          <TextBox Grid.Row="0" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="NoWrap" FontFamily="Cascadia Code,Consolas,Menlo,monospace"
+                   VerticalContentAlignment="Top"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+            <TextBox Grid.Column="0" x:Name="ConsoleInput" Watermark="e.g. getprop ro.product.model"
+                     Text="{Binding Command}" FontFamily="Cascadia Code,Consolas,Menlo,monospace"
+                     KeyDown="ConsoleInput_KeyDown" />
+            <Button Grid.Column="1" Content="Run" Margin="8,0,0,0" Command="{Binding RunCommand}" />
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== History ===================== -->
+      <TabItem Header="History">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding History}">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+            <Button Content="Undo selected" Command="{Binding UndoSelectedCommand}"
+                    ToolTip.Tip="Reverts the selected change on the device." />
+          </StackPanel>
+
+          <DataGrid Grid.Row="1"
+                    ItemsSource="{Binding Records}"
+                    SelectedItem="{Binding SelectedRecord}"
+                    IsReadOnly="True" AutoGenerateColumns="False"
+                    GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="When (UTC)" Width="Auto"
+                                  Binding="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
+              <DataGridTextColumn Header="Action" Width="Auto" Binding="{Binding Action}" />
+              <DataGridTextColumn Header="Package" Width="2*" Binding="{Binding PackageName}" />
+              <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />
+              <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted}" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+        </Grid>
+      </TabItem>
+
+    </TabControl>
+
+    <!-- Global status strip -->
+    <Border Grid.Row="3" Padding="16,8" Background="#1E1E24">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+        <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+      </StackPanel>
     </Border>
   </Grid>
 </Window>

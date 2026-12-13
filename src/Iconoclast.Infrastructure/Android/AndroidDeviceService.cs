@@ -2,6 +2,7 @@ using Iconoclast.Application.Abstractions;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
+using Iconoclast.Domain.Files;
 using Iconoclast.Infrastructure.Adb;
 
 namespace Iconoclast.Infrastructure.Android;
@@ -95,6 +96,27 @@ internal sealed class AndroidDeviceService : IDeviceService
 
     public async Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default)
         => AndroidOutputParser.ParseMemInfo(await _adb.ShellAsync(serial, "cat /proc/meminfo", ct));
+
+    public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
+        => _adb.ShellAsync(serial, command, ct);
+
+    public async Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
+    {
+        var normalized = string.IsNullOrWhiteSpace(path) ? "/" : path;
+        var output = await _adb.ShellAsync(serial, $"ls -1Ap \"{normalized}\"", ct);
+        var basePath = normalized == "/" ? string.Empty : normalized.TrimEnd('/');
+
+        return AndroidOutputParser.ParseLsNames(output)
+            .Select(e => new RemoteFile
+            {
+                Name = e.Name,
+                Path = $"{basePath}/{e.Name}",
+                IsDirectory = e.IsDirectory
+            })
+            .OrderByDescending(f => f.IsDirectory)
+            .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     private async Task RunExpectAsync(string serial, string command, string successMarker, string operation, CancellationToken ct)
     {
