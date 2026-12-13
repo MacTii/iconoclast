@@ -36,6 +36,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _statusMessage;
     [ObservableProperty] private string _batterySummary = "—";
     [ObservableProperty] private string _storageSummary = "—";
+    [ObservableProperty] private string _memorySummary = "—";
+    [ObservableProperty] private string _deviceSpec = "No device";
+    [ObservableProperty] private double _memoryPercent;
+    [ObservableProperty] private double _storagePercent;
+    [ObservableProperty] private double _batteryPercent;
 
     partial void OnSelectedDeviceChanged(Device? value) => _ = LoadSelectedDeviceAsync();
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -142,8 +147,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Apps.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
+            MemorySummary = "—";
+            DeviceSpec = "No device";
+            MemoryPercent = StoragePercent = BatteryPercent = 0;
             return;
         }
+
+        var android = string.IsNullOrWhiteSpace(device.AndroidVersion) ? "?" : device.AndroidVersion;
+        DeviceSpec = $"{device.DisplayName} · Android {android} (SDK {device.SdkLevel})";
 
         await LoadAppsCoreAsync(device.Serial);
         await LoadDiagnosticsCoreAsync(device.Serial);
@@ -163,15 +174,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         var battery = await _manager.GetBatteryAsync(serial);
         var storage = await _manager.GetStorageAsync(serial);
+        var memory = await _manager.GetMemoryAsync(serial);
 
         var temp = battery.TemperatureCelsius is { } c ? $", {c:0.0} °C" : string.Empty;
         BatterySummary = battery.LevelPercent is { } level
             ? $"{level}%{temp} ({battery.Status ?? "—"}, health: {battery.Health ?? "—"})"
             : "no data";
+        BatteryPercent = battery.LevelPercent ?? 0;
 
-        StorageSummary = storage is { TotalBytes: { } total, FreeBytes: { } free }
-            ? $"{Gib(free)} free of {Gib(total)}"
+        StorageSummary = storage is { TotalBytes: { } sTotal, FreeBytes: { } sFree }
+            ? $"{Gib(sFree)} free of {Gib(sTotal)}"
             : "no data";
+        StoragePercent = (storage.UsedFraction ?? 0) * 100;
+
+        MemorySummary = memory is { TotalBytes: { } mTotal, UsedBytes: { } mUsed }
+            ? $"{Gib(mUsed)} / {Gib(mTotal)} used"
+            : "no data";
+        MemoryPercent = (memory.UsedFraction ?? 0) * 100;
     }
 
     private void ApplyFilter()

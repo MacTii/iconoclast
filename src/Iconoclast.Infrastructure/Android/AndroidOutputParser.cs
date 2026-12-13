@@ -108,6 +108,32 @@ internal static class AndroidOutputParser
         };
     }
 
+    // /proc/meminfo lines look like "MemTotal:       11408716 kB" (values in kibibytes).
+    public static MemoryReport ParseMemInfo(string output)
+    {
+        long? total = null, available = null;
+        foreach (var line in Lines(output))
+        {
+            var colon = line.IndexOf(':');
+            if (colon < 0)
+                continue;
+
+            var key = line[..colon].Trim();
+            if (key != "MemTotal" && key != "MemAvailable")
+                continue;
+
+            var digits = new string(line[(colon + 1)..].Where(char.IsDigit).ToArray());
+            var kib = ParseLong(digits);
+            if (kib is null)
+                continue;
+
+            if (key == "MemTotal") total = kib * 1024;
+            else available = kib * 1024;
+        }
+
+        return new MemoryReport { TotalBytes = total, AvailableBytes = available };
+    }
+
     public static StorageReport ParseDf(string output)
     {
         foreach (var line in Lines(output))

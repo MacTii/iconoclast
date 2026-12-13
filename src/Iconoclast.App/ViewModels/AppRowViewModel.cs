@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Iconoclast.Domain.Applications;
 
@@ -28,6 +29,38 @@ public sealed partial class AppRowViewModel : ObservableObject
     private AppState _state;
 
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
+
+    // Placeholder avatar until real APK icons are pulled from the device: a colored
+    // monogram keyed on the package name, so each app keeps a stable color across runs.
+    public string Initial
+    {
+        get
+        {
+            var name = DisplayName.TrimStart();
+            return name.Length == 0 ? "?" : name[..1].ToUpperInvariant();
+        }
+    }
+
+    public IBrush AvatarBrush => new SolidColorBrush(AvatarPalette[StableIndex(PackageName, AvatarPalette.Length)]);
+
+    private static readonly Color[] AvatarPalette =
+    [
+        Color.Parse("#EF5350"), Color.Parse("#AB47BC"), Color.Parse("#5C6BC0"),
+        Color.Parse("#29B6F6"), Color.Parse("#26A69A"), Color.Parse("#66BB6A"),
+        Color.Parse("#FFA726"), Color.Parse("#8D6E63"), Color.Parse("#EC407A"),
+        Color.Parse("#78909C")
+    ];
+
+    private static int StableIndex(string text, int modulo)
+    {
+        unchecked
+        {
+            var hash = 17;
+            foreach (var c in text)
+                hash = hash * 31 + c;
+            return (hash & 0x7fffffff) % modulo;
+        }
+    }
 
     public string TypeText => Type == AppType.System ? "System" : "User";
 

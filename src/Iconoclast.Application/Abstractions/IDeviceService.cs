@@ -24,4 +24,5 @@ public interface IDeviceService
 
     Task<BatteryReport> GetBatteryAsync(string serial, CancellationToken ct = default);
     Task<StorageReport> GetStorageAsync(string serial, CancellationToken ct = default);
+    Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default);
 }

@@ -93,6 +93,9 @@ internal sealed class AndroidDeviceService : IDeviceService
     public async Task<StorageReport> GetStorageAsync(string serial, CancellationToken ct = default)
         => AndroidOutputParser.ParseDf(await _adb.ShellAsync(serial, "df /data", ct));
 
+    public async Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default)
+        => AndroidOutputParser.ParseMemInfo(await _adb.ShellAsync(serial, "cat /proc/meminfo", ct));
+
     private async Task RunExpectAsync(string serial, string command, string successMarker, string operation, CancellationToken ct)
     {
         var output = (await _adb.ShellAsync(serial, command, ct)).Trim();

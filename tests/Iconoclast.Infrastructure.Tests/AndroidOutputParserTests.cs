@@ -83,6 +83,23 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParseMemInfo_ReadsTotalAndAvailableInBytes()
+    {
+        var output = """
+            MemTotal:       11408716 kB
+            MemFree:         1234567 kB
+            MemAvailable:    5003264 kB
+            Buffers:           12345 kB
+            """;
+
+        var report = AndroidOutputParser.ParseMemInfo(output);
+
+        Assert.Equal(11408716L * 1024, report.TotalBytes);
+        Assert.Equal(5003264L * 1024, report.AvailableBytes);
+        Assert.Equal((11408716L - 5003264L) * 1024, report.UsedBytes);
+    }
+
+    [Fact]
     public void ParseDf_ReadsDataPartitionInBytes()
     {
         var output = """

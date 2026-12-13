@@ -80,6 +80,13 @@ internal sealed class DemoDeviceService : IDeviceService
             FreeBytes = 42L * 1024 * 1024 * 1024
         });
 
+    public Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default)
+        => Task.FromResult(new MemoryReport
+        {
+            TotalBytes = 8L * 1024 * 1024 * 1024,
+            AvailableBytes = 4900L * 1024 * 1024
+        });
+
     private Task Set(string packageName, AppState state)
     {
         if (_states.ContainsKey(packageName))

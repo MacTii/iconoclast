@@ -22,10 +22,14 @@
           <TextBlock Text="Android debloater · every change is reversible"
                      Opacity="0.65" FontSize="12" />
         </StackPanel>
-        <TextBlock Grid.Column="2" VerticalAlignment="Center" Opacity="0.65" FontSize="12">
-          <Run Text="Packages:" />
-          <Run Text="{Binding Apps.Count}" FontWeight="SemiBold" />
-        </TextBlock>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <TextBlock Text="{Binding DeviceSpec}" FontWeight="SemiBold" FontSize="13"
+                     HorizontalAlignment="Right" />
+          <TextBlock Opacity="0.6" FontSize="12" HorizontalAlignment="Right">
+            <Run Text="Packages:" />
+            <Run Text="{Binding Apps.Count}" FontWeight="SemiBold" />
+          </TextBlock>
+        </StackPanel>
       </Grid>
     </Border>
 
@@ -73,9 +77,15 @@
         <DataGridTemplateColumn Header="App" Width="2*" SortMemberPath="DisplayName">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <StackPanel VerticalAlignment="Center" Margin="4,6">
-                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10">
+                <Border Width="32" Height="32" CornerRadius="16" Background="{Binding AvatarBrush}">
+                  <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />
+                </StackPanel>
               </StackPanel>
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
@@ -119,12 +129,36 @@
           <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
           <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="NoWrap" />
         </StackPanel>
-        <TextBlock Grid.Column="1" Text="Battery:" FontWeight="SemiBold" Margin="12,0,4,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2" Text="{Binding BatterySummary}" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="16,0,0,0">
-          <Run Text="Storage:" FontWeight="SemiBold" />
-          <Run Text="{Binding StorageSummary}" />
-        </TextBlock>
+
+        <!-- RAM meter -->
+        <StackPanel Grid.Column="1" Width="190" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Grid.Column="0" Text="RAM" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="{Binding MemorySummary}" FontSize="12" Opacity="0.75"
+                       HorizontalAlignment="Right" />
+          </Grid>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="5" />
+        </StackPanel>
+
+        <!-- Storage meter -->
+        <StackPanel Grid.Column="2" Width="210" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Grid.Column="0" Text="Storage" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="{Binding StorageSummary}" FontSize="12" Opacity="0.75"
+                       HorizontalAlignment="Right" />
+          </Grid>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="5" />
+        </StackPanel>
+
+        <!-- Battery meter -->
+        <StackPanel Grid.Column="3" Width="200" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <Grid ColumnDefinitions="Auto,*">
+            <TextBlock Grid.Column="0" Text="Battery" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="{Binding BatterySummary}" FontSize="12" Opacity="0.75"
+                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+          </Grid>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="5" />
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

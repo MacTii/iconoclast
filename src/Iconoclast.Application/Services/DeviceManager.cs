@@ -40,6 +40,9 @@ public sealed class DeviceManager
     public Task<StorageReport> GetStorageAsync(string serial, CancellationToken ct = default)
         => _device.GetStorageAsync(serial, ct);
 
+    public Task<MemoryReport> GetMemoryAsync(string serial, CancellationToken ct = default)
+        => _device.GetMemoryAsync(serial, ct);
+
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 
@@ -92,7 +95,7 @@ public sealed class DeviceManager
         ChangeAction.Reinstall => _device.ReinstallAsync(serial, packageName, ct),
         ChangeAction.Disable => _device.DisableAsync(serial, packageName, ct),
         ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),
-        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Nieznana akcja.")
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
 
     private static ChangeAction Inverse(ChangeAction action) => action switch
