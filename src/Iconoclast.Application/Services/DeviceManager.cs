@@ -1,0 +1,106 @@
+using Iconoclast.Application.Abstractions;
+using Iconoclast.Domain.Applications;
+using Iconoclast.Domain.Changes;
+using Iconoclast.Domain.Devices;
+using Iconoclast.Domain.Diagnostics;
+
+namespace Iconoclast.Application.Services;
+
+// Punkt styku UI z urządzeniem. Każda modyfikacja przechodzi tędy, żeby trafiła
+// do dziennika i dała się cofnąć — UI nie wywołuje IDeviceService bezpośrednio.
+public sealed class DeviceManager
+{
+    private readonly IDeviceService _device;
+    private readonly IChangeLog _log;
+    private readonly IPackageCatalog _catalog;
+
+    public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog)
+    {
+        _device = device;
+        _log = log;
+        _catalog = catalog;
+    }
+
+    public Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default)
+        => _device.GetDevicesAsync(ct);
+
+    public async Task<IReadOnlyList<InstalledApp>> GetAppsAsync(string serial, CancellationToken ct = default)
+    {
+        var apps = await _device.GetInstalledAppsAsync(serial, ct);
+        return apps
+            .Select(a => _catalog.TryGet(a.PackageName, out var info) && info is not null
+                ? a with { Risk = info.Risk, RiskDescription = info.Description }
+                : a)
+            .ToList();
+    }
+
+    public Task<BatteryReport> GetBatteryAsync(string serial, CancellationToken ct = default)
+        => _device.GetBatteryAsync(serial, ct);
+
+    public Task<StorageReport> GetStorageAsync(string serial, CancellationToken ct = default)
+        => _device.GetStorageAsync(serial, ct);
+
+    public Task TrimCachesAsync(string serial, CancellationToken ct = default)
+        => _device.TrimCachesAsync(serial, ct);
+
+    public async Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
+    {
+        var previousState = app.State;
+        bool succeeded = true;
+        string? detail = null;
+
+        try
+        {
+            await ExecuteAsync(serial, app.PackageName, action, ct);
+        }
+        catch (Exception ex)
+        {
+            succeeded = false;
+            detail = ex.Message;
+        }
+
+        var record = new ChangeRecord
+        {
+            DeviceSerial = serial,
+            PackageName = app.PackageName,
+            Action = action,
+            PreviousState = previousState,
+            TimestampUtc = DateTimeOffset.UtcNow,
+            Succeeded = succeeded,
+            Detail = detail
+        };
+
+        var id = await _log.AppendAsync(record, ct);
+        return record with { Id = id };
+    }
+
+    public async Task UndoAsync(ChangeRecord record, CancellationToken ct = default)
+    {
+        if (record.Reverted)
+            return;
+
+        await ExecuteAsync(record.DeviceSerial, record.PackageName, Inverse(record.Action), ct);
+        await _log.MarkRevertedAsync(record.Id, ct);
+    }
+
+    public Task<IReadOnlyList<ChangeRecord>> GetHistoryAsync(string serial, CancellationToken ct = default)
+        => _log.GetForDeviceAsync(serial, ct);
+
+    private Task ExecuteAsync(string serial, string packageName, ChangeAction action, CancellationToken ct) => action switch
+    {
+        ChangeAction.UninstallForUser => _device.UninstallForUserAsync(serial, packageName, ct),
+        ChangeAction.Reinstall => _device.ReinstallAsync(serial, packageName, ct),
+        ChangeAction.Disable => _device.DisableAsync(serial, packageName, ct),
+        ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Nieznana akcja.")
+    };
+
+    private static ChangeAction Inverse(ChangeAction action) => action switch
+    {
+        ChangeAction.UninstallForUser => ChangeAction.Reinstall,
+        ChangeAction.Reinstall => ChangeAction.UninstallForUser,
+        ChangeAction.Disable => ChangeAction.Enable,
+        ChangeAction.Enable => ChangeAction.Disable,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Akcji nie da się cofnąć.")
+    };
+}

@@ -1,0 +1,19 @@
+## .NET / build
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+.vs/
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## Iconoclast
+# Bundled platform tools (adb.exe etc.) are added on demand, not committed
+tools/adb/
+*.db
+*.db-shm
+*.db-wal

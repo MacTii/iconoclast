@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain ma zero zależności: to celowy niezmiennik Clean Architecture -->
+</Project>

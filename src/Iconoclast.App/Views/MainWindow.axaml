@@ -1,0 +1,106 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:Iconoclast.App.Converters"
+        x:Class="Iconoclast.App.Views.MainWindow"
+        Width="1100" Height="740"
+        MinWidth="820" MinHeight="540"
+        Title="Iconoclast">
+
+  <Window.Resources>
+    <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
+  </Window.Resources>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+
+    <!-- Nagłówek / branding -->
+    <Border Grid.Row="0" Padding="16,12" Background="#1E1E24">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="Iconoclast" FontSize="22" FontWeight="Bold" />
+          <TextBlock Text="Android debloater · każda zmiana jest odwracalna"
+                     Opacity="0.65" FontSize="12" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" VerticalAlignment="Center" Opacity="0.65" FontSize="12">
+          <Run Text="Pakiety:" />
+          <Run Text="{Binding Apps.Count}" FontWeight="SemiBold" />
+        </TextBlock>
+      </Grid>
+    </Border>
+
+    <!-- Pasek urządzenia -->
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,12,16,8">
+      <TextBlock Grid.Column="0" Text="Urządzenie:" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Devices}"
+                SelectedItem="{Binding SelectedDevice}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding State}" Opacity="0.6" />
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button Grid.Column="2" Content="Odśwież" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}" />
+      <Button Grid.Column="3" Content="Cofnij ostatnią" Margin="8,0,0,0" Command="{Binding UndoLastCommand}" />
+    </Grid>
+
+    <!-- Pasek narzędzi / filtry -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,0,16,8">
+      <TextBox Grid.Column="0" Watermark="Filtruj po nazwie pakietu…" Text="{Binding SearchText}" />
+      <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}" />
+      <CheckBox Grid.Column="2" Content="Użytkownika" Margin="8,0,0,0" IsChecked="{Binding ShowUser}" />
+      <Button Grid.Column="3" Content="Przytnij cache" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}" />
+    </Grid>
+
+    <!-- Lista aplikacji -->
+    <DataGrid Grid.Row="3" Margin="16,0"
+              ItemsSource="{Binding Apps}"
+              SelectedItem="{Binding SelectedApp}"
+              IsReadOnly="True"
+              AutoGenerateColumns="False"
+              GridLinesVisibility="Horizontal"
+              CanUserSortColumns="True">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Pakiet" Binding="{Binding PackageName}" Width="2*" />
+        <DataGridTextColumn Header="Typ" Binding="{Binding TypeText}" Width="Auto" />
+        <DataGridTextColumn Header="Stan" Binding="{Binding StateText}" Width="Auto" />
+        <DataGridTemplateColumn Header="Ryzyko" Width="Auto">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding RiskText}"
+                         Foreground="{Binding Risk, Converter={StaticResource RiskBrush}}"
+                         FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Opis" Binding="{Binding RiskDescription}" Width="2*" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <!-- Akcje na wybranej aplikacji -->
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="16,8">
+      <Button Content="Odinstaluj (user 0)" Command="{Binding UninstallCommand}" />
+      <Button Content="Przywróć" Command="{Binding ReinstallCommand}" />
+      <Button Content="Wyłącz" Command="{Binding DisableCommand}" />
+      <Button Content="Włącz" Command="{Binding EnableCommand}" />
+    </StackPanel>
+
+    <!-- Pasek stanu + diagnostyka -->
+    <Border Grid.Row="5" Padding="16,8" Background="#1E1E24">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+          <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+        </StackPanel>
+        <TextBlock Grid.Column="1" Text="Bateria:" FontWeight="SemiBold" Margin="12,0,4,0" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="{Binding BatterySummary}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="16,0,0,0">
+          <Run Text="Pamięć:" FontWeight="SemiBold" />
+          <Run Text="{Binding StorageSummary}" />
+        </TextBlock>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

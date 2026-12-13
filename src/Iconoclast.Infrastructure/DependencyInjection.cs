@@ -1,0 +1,41 @@
+using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Services;
+using Iconoclast.Infrastructure.Adb;
+using Iconoclast.Infrastructure.Android;
+using Iconoclast.Infrastructure.Catalog;
+using Iconoclast.Infrastructure.Demo;
+using Iconoclast.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Iconoclast.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddIconoclastInfrastructure(
+        this IServiceCollection services, bool demo = false, string? databasePath = null)
+    {
+        databasePath ??= DefaultDatabasePath();
+
+        if (demo)
+        {
+            services.AddSingleton<IDeviceService, DemoDeviceService>();
+        }
+        else
+        {
+            services.AddSingleton<IAdb, AdvancedSharpAdb>();
+            services.AddSingleton<IDeviceService, AndroidDeviceService>();
+        }
+
+        services.AddSingleton<IChangeLog>(_ => new SqliteChangeLog(databasePath));
+        services.AddSingleton<IPackageCatalog, EmbeddedPackageCatalog>();
+        services.AddSingleton<DeviceManager>();
+
+        return services;
+    }
+
+    private static string DefaultDatabasePath()
+    {
+        var baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(baseDir, "Iconoclast", "iconoclast.db");
+    }
+}

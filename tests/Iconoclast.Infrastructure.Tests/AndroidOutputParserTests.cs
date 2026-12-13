@@ -1,0 +1,107 @@
+using Iconoclast.Infrastructure.Android;
+using Xunit;
+
+namespace Iconoclast.Infrastructure.Tests;
+
+public class AndroidOutputParserTests
+{
+    [Fact]
+    public void ParsePackageNames_ReadsPlainAndPathForms()
+    {
+        var output = """
+            package:com.android.chrome
+            package:/data/app/~~abc==/com.spotify.music-xyz==/base.apk=com.spotify.music
+            """;
+
+        var names = AndroidOutputParser.ParsePackageNames(output);
+
+        Assert.Contains("com.android.chrome", names);
+        Assert.Contains("com.spotify.music", names);
+        Assert.Equal(2, names.Count);
+    }
+
+    [Fact]
+    public void ParsePackagePaths_MapsPackageToApkPath()
+    {
+        var output = "package:/system/app/Chrome/Chrome.apk=com.android.chrome";
+
+        var paths = AndroidOutputParser.ParsePackagePaths(output);
+
+        Assert.Equal("/system/app/Chrome/Chrome.apk", paths["com.android.chrome"]);
+    }
+
+    [Fact]
+    public void ParsePackagePaths_IgnoresLinesWithoutPackage()
+    {
+        var output = "package:com.foo\npackage:/a/base.apk=com.bar";
+
+        var paths = AndroidOutputParser.ParsePackagePaths(output);
+
+        Assert.False(paths.ContainsKey("com.foo")); // brak ścieżki => pomijamy
+        Assert.True(paths.ContainsKey("com.bar"));
+    }
+
+    [Fact]
+    public void ParseGetProp_ReadsBracketedKeyValues()
+    {
+        var output = """
+            [ro.product.manufacturer]: [Google]
+            [ro.product.model]: [Pixel 7]
+            [ro.build.version.sdk]: [34]
+            """;
+
+        var props = AndroidOutputParser.ParseGetProp(output);
+
+        Assert.Equal("Google", props["ro.product.manufacturer"]);
+        Assert.Equal("Pixel 7", props["ro.product.model"]);
+        Assert.Equal("34", props["ro.build.version.sdk"]);
+    }
+
+    [Fact]
+    public void ParseBattery_ReadsLevelTemperatureAndMappedCodes()
+    {
+        var output = """
+            Current Battery Service state:
+              status: 3
+              health: 2
+              level: 83
+              scale: 100
+              voltage: 4187
+              temperature: 298
+              technology: Li-ion
+            """;
+
+        var report = AndroidOutputParser.ParseBattery(output);
+
+        Assert.Equal(83, report.LevelPercent);
+        Assert.Equal(298, report.TemperatureDeciCelsius);
+        Assert.Equal(29.8, report.TemperatureCelsius);
+        Assert.Equal(4187, report.VoltageMilliVolts);
+        Assert.Equal("Rozładowywanie", report.Status);
+        Assert.Equal("Dobra", report.Health);
+        Assert.Equal("Li-ion", report.Technology);
+    }
+
+    [Fact]
+    public void ParseDf_ReadsDataPartitionInBytes()
+    {
+        var output = """
+            Filesystem      1K-blocks     Used Available Use% Mounted on
+            /dev/block/dm-5 112233445   6677889  99887766  7% /data
+            """;
+
+        var report = AndroidOutputParser.ParseDf(output);
+
+        Assert.Equal(112233445L * 1024, report.TotalBytes);
+        Assert.Equal(6677889L * 1024, report.UsedBytes);
+        Assert.Equal(99887766L * 1024, report.FreeBytes);
+    }
+
+    [Fact]
+    public void ParseDf_ReturnsEmptyWhenNoDataPartition()
+    {
+        var report = AndroidOutputParser.ParseDf("Filesystem 1K-blocks Used Available Use% Mounted on");
+
+        Assert.Null(report.TotalBytes);
+    }
+}
