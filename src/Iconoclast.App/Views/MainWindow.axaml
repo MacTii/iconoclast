@@ -8,6 +8,7 @@
 
   <Window.Resources>
     <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
+    <conv:ConnectionStateToTextConverter x:Key="StateText" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
@@ -37,21 +38,26 @@
           <DataTemplate>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding State}" Opacity="0.6" />
+              <TextBlock Text="{Binding State, Converter={StaticResource StateText}}" Opacity="0.6" />
             </StackPanel>
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="2" Content="Odśwież" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}" />
-      <Button Grid.Column="3" Content="Cofnij ostatnią" Margin="8,0,0,0" Command="{Binding UndoLastCommand}" />
+      <Button Grid.Column="2" Content="Odśwież" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
+              ToolTip.Tip="Ponownie wyszukaj podłączone telefony i wczytaj listę aplikacji." />
+      <Button Grid.Column="3" Content="Cofnij ostatnią zmianę" Margin="8,0,0,0" Command="{Binding UndoLastCommand}"
+              ToolTip.Tip="Przywraca stan sprzed ostatniej operacji na tym urządzeniu." />
     </Grid>
 
     <!-- Pasek narzędzi / filtry -->
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,0,16,8">
-      <TextBox Grid.Column="0" Watermark="Filtruj po nazwie pakietu…" Text="{Binding SearchText}" />
-      <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}" />
-      <CheckBox Grid.Column="2" Content="Użytkownika" Margin="8,0,0,0" IsChecked="{Binding ShowUser}" />
-      <Button Grid.Column="3" Content="Przytnij cache" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}" />
+      <TextBox Grid.Column="0" Watermark="Szukaj aplikacji po nazwie lub identyfikatorze…" Text="{Binding SearchText}" />
+      <CheckBox Grid.Column="1" Content="Systemowe" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
+                ToolTip.Tip="Pokaż aplikacje wbudowane w system (producenta i Androida)." />
+      <CheckBox Grid.Column="2" Content="Użytkownika" Margin="8,0,0,0" IsChecked="{Binding ShowUser}"
+                ToolTip.Tip="Pokaż aplikacje zainstalowane przez użytkownika." />
+      <Button Grid.Column="3" Content="Wyczyść pamięć podręczną" Margin="8,0,0,0" Command="{Binding TrimCachesCommand}"
+              ToolTip.Tip="Usuwa tymczasowe pliki cache wszystkich aplikacji, aby zwolnić miejsce." />
     </Grid>
 
     <!-- Lista aplikacji -->
@@ -63,28 +69,46 @@
               GridLinesVisibility="Horizontal"
               CanUserSortColumns="True">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Pakiet" Binding="{Binding PackageName}" Width="2*" />
-        <DataGridTextColumn Header="Typ" Binding="{Binding TypeText}" Width="Auto" />
-        <DataGridTextColumn Header="Stan" Binding="{Binding StateText}" Width="Auto" />
-        <DataGridTemplateColumn Header="Ryzyko" Width="Auto">
+        <DataGridTemplateColumn Header="Aplikacja" Width="2*" SortMemberPath="DisplayName">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <TextBlock Text="{Binding RiskText}"
-                         Foreground="{Binding Risk, Converter={StaticResource RiskBrush}}"
-                         FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0" />
+              <StackPanel VerticalAlignment="Center" Margin="4,6">
+                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />
+              </StackPanel>
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Opis" Binding="{Binding RiskDescription}" Width="2*" />
+        <DataGridTextColumn Header="Rodzaj" Binding="{Binding TypeText}" Width="Auto" />
+        <DataGridTextColumn Header="Stan" Binding="{Binding StateText}" Width="Auto" />
+        <DataGridTemplateColumn Header="Ryzyko" Width="Auto" SortMemberPath="Risk">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Border Margin="12,0" Padding="8,2" CornerRadius="10"
+                      VerticalAlignment="Center"
+                      BorderThickness="1"
+                      BorderBrush="{Binding Risk, Converter={StaticResource RiskBrush}}">
+                <TextBlock Text="{Binding RiskText}"
+                           Foreground="{Binding Risk, Converter={StaticResource RiskBrush}}"
+                           FontWeight="SemiBold" FontSize="12" />
+              </Border>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Co to jest" Binding="{Binding RiskDescription}" Width="2*" />
       </DataGrid.Columns>
     </DataGrid>
 
     <!-- Akcje na wybranej aplikacji -->
     <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="16,8">
-      <Button Content="Odinstaluj (user 0)" Command="{Binding UninstallCommand}" />
-      <Button Content="Przywróć" Command="{Binding ReinstallCommand}" />
-      <Button Content="Wyłącz" Command="{Binding DisableCommand}" />
-      <Button Content="Włącz" Command="{Binding EnableCommand}" />
+      <Button Content="Usuń z telefonu" Command="{Binding UninstallCommand}"
+              ToolTip.Tip="Odinstalowuje aplikację dla bieżącego użytkownika. Dane systemowe zostają — można ją przywrócić w każdej chwili." />
+      <Button Content="Przywróć" Command="{Binding ReinstallCommand}"
+              ToolTip.Tip="Instaluje z powrotem wcześniej usuniętą aplikację." />
+      <Button Content="Wyłącz" Command="{Binding DisableCommand}"
+              ToolTip.Tip="Dezaktywuje aplikację — przestaje działać i znika z menu, ale pozostaje w systemie." />
+      <Button Content="Włącz" Command="{Binding EnableCommand}"
+              ToolTip.Tip="Ponownie aktywuje wcześniej wyłączoną aplikację." />
     </StackPanel>
 
     <!-- Pasek stanu + diagnostyka -->

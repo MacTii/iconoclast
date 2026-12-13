@@ -29,14 +29,14 @@ public sealed partial class AppRowViewModel : ObservableObject
 
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
 
-    public string TypeText => Type == AppType.System ? "System" : "Użytkownika";
+    public string TypeText => Type == AppType.System ? "Systemowa" : "Użytkownika";
 
     public string RiskText => Risk switch
     {
-        RiskLevel.Recommended => "Zalecane do usunięcia",
+        RiskLevel.Recommended => "Można usunąć",
         RiskLevel.Advanced => "Zaawansowane",
-        RiskLevel.Expert => "Eksperckie",
-        RiskLevel.Unsafe => "Niebezpieczne",
+        RiskLevel.Expert => "Tylko dla ekspertów",
+        RiskLevel.Unsafe => "Nie usuwać",
         _ => "Nieznane"
     };
 

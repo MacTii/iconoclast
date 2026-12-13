@@ -50,7 +50,7 @@ Istniejące narzędzia albo są zamknięte i tylko na Windows (ADB AppControl �
 - 📦 **Lista pakietów** z podziałem na systemowe / użytkownika i stanem (włączona, wyłączona, odinstalowana-do-przywrócenia).
 - 🗑️ **Odinstalowanie dla użytkownika** (`pm uninstall -k --user 0`) oraz **przywracanie** (`cmd package install-existing`) — bez resetu telefonu.
 - 🔌 **Wyłączanie / włączanie** aplikacji, których nie chcesz usuwać.
-- 🎚️ **Ocena ryzyka** w skali UAD-ng: `Zalecane` · `Zaawansowane` · `Eksperckie` · `Niebezpieczne`.
+- 🎚️ **Ocena ryzyka** przy każdej aplikacji (skala UAD-ng): `Można usunąć` · `Zaawansowane` · `Tylko dla ekspertów` · `Nie usuwać`.
 - 🧹 **Bezpieczne przycięcie cache** (`pm trim-caches`) — nie kasuje danych aplikacji.
 - 🔋 **Raport baterii** (`dumpsys battery`) i **pamięci** (`df /data`).
 - ↩️ **Dziennik i cofanie** każdej zmiany, trwale w SQLite.
