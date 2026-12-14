@@ -69,13 +69,15 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
-- 🖼️ **Photos** — DCIM gallery with thumbnails; save any photo to the PC.
-- 🖥️ **Screen** — capture a screenshot (with preview) or record the screen, then save to the PC.
+- 🖼️ **Photos** — browse any folder (Camera, Screenshots, Download…) as a thumbnail gallery; save any photo to the PC.
+- 🖥️ **Screen** — capture a screenshot (with preview), record the screen, or **mirror the phone live** (scrcpy) in an interactive window.
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 📜 **Logcat** — live device logs, color-coded by priority (error / warning / info / debug), with a substring filter.
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
-- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable) and **app size** (MB).
+- 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
+- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** (MB), and each app's **real launcher icon** read straight from its APK on the device.
+- 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
 - ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
 - 🔌 **Disable / enable** apps you do not want to remove.
@@ -92,6 +94,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
   1. `tools/adb/adb.exe` next to the app (recommended — a bundled, known version),
   2. the `ICONOCLAST_ADB` environment variable,
   3. `adb` on your `PATH`.
+- **scrcpy** *(optional)* — only needed for the live screen mirror; found the same way in `tools/scrcpy/`, the `ICONOCLAST_SCRCPY` variable, or your `PATH`.
 - On the phone: **Developer options → USB debugging** and an authorized computer.
   Xiaomi also requires: *USB debugging (Security settings)*.
 
@@ -141,13 +144,13 @@ Invariants:
 - [x] File operations: pull to PC, upload (push), delete on the device
 - [x] Photos gallery (DCIM) with thumbnails + save to PC
 - [x] Screen: screenshot (with preview) + screen recording, save to PC
-- [ ] Live screen mirror (scrcpy)
+- [x] Live screen mirror (scrcpy)
 - [x] App sizes (MB), multi-select + batch actions, *Safe / Recommended / Aggressive* quick-select profiles
 - [x] Import the UAD-ng package database (~5,400 packages) for offline risk/descriptions
-- [ ] Real APK icons (on-device extraction)
-- [ ] Per-manufacturer catalog filtering
+- [x] Real APK icons (on-device extraction)
+- [x] Per-manufacturer filtering (brand-only app view)
 - [x] Live Logcat (color-coded, filterable)
-- [ ] Connect over Wi-Fi (ADB TCP/IP)
+- [x] Connect over Wi-Fi (ADB TCP/IP)
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

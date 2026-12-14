@@ -27,46 +27,17 @@ internal sealed class ApkIconFetcher
     {
         try
         {
-            var apk = await ResolveApkPathAsync(serial, package, apkPath, ct);
-            if (apk is null)
-                return null;
+            // Fast path: the base APK we already know about. Most non-split apps keep their icon here.
+            if (!string.IsNullOrWhiteSpace(apkPath) && await TryFromApkAsync(serial, apkPath, ct) is { } fromBase)
+                return fromBase;
 
-            var size = await StatSizeAsync(serial, apk, ct);
-            if (size <= 0)
-                return null;
+            // Split apps keep the launcher raster in a density split (split_config.xxhdpi.apk),
+            // not in base.apk, so fall back to enumerating and trying those (highest density first).
+            foreach (var candidate in await DensityCandidatesAsync(serial, package, apkPath, ct))
+                if (await TryFromApkAsync(serial, candidate, ct) is { } fromSplit)
+                    return fromSplit;
 
-            // The End Of Central Directory record sits at the very end; APKs carry no ZIP
-            // comment, so the last 64 KiB always contains it and usually the directory too.
-            var tailLength = (int)Math.Min(size, 64 * 1024);
-            var tailStart = size - tailLength;
-            var tail = await ReadRangeAsync(serial, apk, tailStart, tailLength, ct);
-            if (!TryReadEocd(tail, out var cdOffset, out var cdSize) || cdSize <= 0)
-                return null;
-
-            byte[] centralDirectory;
-            if (cdOffset >= tailStart)
-            {
-                var start = (int)(cdOffset - tailStart);
-                if (start + cdSize > tail.Length)
-                    return null;
-                centralDirectory = tail.AsSpan(start, (int)cdSize).ToArray();
-            }
-            else
-            {
-                centralDirectory = await ReadRangeAsync(serial, apk, cdOffset, (int)cdSize, ct);
-            }
-
-            if (PickIconEntry(centralDirectory) is not { } entry)
-                return null;
-
-            // Read the local header plus the compressed data in one shot; 512 bytes of slack
-            // covers the local header's own name and extra fields (which differ from the central
-            // directory's), so we avoid a second round trip.
-            var blockLength = (int)Math.Min(size - entry.LocalHeaderOffset, entry.CompressedSize + 512);
-            var block = await ReadRangeAsync(serial, apk, entry.LocalHeaderOffset, blockLength, ct);
-
-            var raw = Inflate(block, entry);
-            return IsSupportedImage(raw) ? raw : null;
+            return null;
         }
         catch
         {
@@ -75,22 +46,77 @@ internal sealed class ApkIconFetcher
         }
     }
 
-    private async Task<string?> ResolveApkPathAsync(string serial, string package, string? apkPath, CancellationToken ct)
+    private async Task<byte[]?> TryFromApkAsync(string serial, string apk, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(apkPath))
-            return apkPath;
+        var size = await StatSizeAsync(serial, apk, ct);
+        if (size <= 0)
+            return null;
 
-        // `pm path` prints "package:/data/app/.../base.apk"; split APKs add more lines, but the
-        // base entry carries the launcher icon, so the first line is what we want.
+        // The End Of Central Directory record sits at the very end; APKs carry no ZIP comment,
+        // so the last 64 KiB always contains it and usually the directory too.
+        var tailLength = (int)Math.Min(size, 64 * 1024);
+        var tailStart = size - tailLength;
+        var tail = await ReadRangeAsync(serial, apk, tailStart, tailLength, ct);
+        if (!TryReadEocd(tail, out var cdOffset, out var cdSize) || cdSize <= 0)
+            return null;
+
+        byte[] centralDirectory;
+        if (cdOffset >= tailStart)
+        {
+            var start = (int)(cdOffset - tailStart);
+            if (start + cdSize > tail.Length)
+                return null;
+            centralDirectory = tail.AsSpan(start, (int)cdSize).ToArray();
+        }
+        else
+        {
+            centralDirectory = await ReadRangeAsync(serial, apk, cdOffset, (int)cdSize, ct);
+        }
+
+        if (PickIconEntry(centralDirectory) is not { } entry)
+            return null;
+
+        // Read the local header plus the compressed data in one shot; 512 bytes of slack covers
+        // the local header's own name and extra fields (which differ from the central
+        // directory's), so we avoid a second round trip.
+        var blockLength = (int)Math.Min(size - entry.LocalHeaderOffset, entry.CompressedSize + 512);
+        var block = await ReadRangeAsync(serial, apk, entry.LocalHeaderOffset, blockLength, ct);
+
+        var raw = Inflate(block, entry);
+        return IsSupportedImage(raw) ? raw : null;
+    }
+
+    // APK paths (base plus any splits) that could hold the launcher raster, best candidate first:
+    // density splits highest-density first, then the base APK. The hint is excluded as already tried.
+    private async Task<IReadOnlyList<string>> DensityCandidatesAsync(string serial, string package, string? tried, CancellationToken ct)
+    {
         var output = await _adb.ShellAsync(serial, $"pm path {package}", ct);
+        var paths = new List<string>();
         foreach (var line in output.Split('\n'))
         {
             var trimmed = line.Trim();
             if (trimmed.StartsWith("package:", StringComparison.Ordinal))
-                return trimmed["package:".Length..];
+                paths.Add(trimmed["package:".Length..]);
         }
 
-        return null;
+        return paths
+            .Where(p => p != tried && (DensityRank(p) > 0 || p.EndsWith("base.apk", StringComparison.Ordinal)))
+            .OrderByDescending(DensityRank)
+            .ThenBy(p => p.EndsWith("base.apk", StringComparison.Ordinal) ? 0 : 1)
+            .ToList();
+    }
+
+    private static int DensityRank(string path)
+    {
+        var name = path.ToLowerInvariant();
+        // Longest token first: every finer-density name also contains the coarser "hdpi".
+        if (name.Contains("xxxhdpi")) return 6;
+        if (name.Contains("xxhdpi")) return 5;
+        if (name.Contains("xhdpi")) return 4;
+        if (name.Contains("hdpi")) return 3;
+        if (name.Contains("tvdpi")) return 2;
+        if (name.Contains("mdpi")) return 1;
+        return 0;
     }
 
     private async Task<long> StatSizeAsync(string serial, string apk, CancellationToken ct)
