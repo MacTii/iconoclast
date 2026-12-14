@@ -22,7 +22,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _manager = manager;
         _appearance = new AppAppearanceLoader(manager);
-        Details = new AppDetailsViewModel(manager) { PermissionToggler = TogglePermissionAsync };
+        Details = new AppDetailsViewModel(manager)
+        {
+            PermissionToggler = TogglePermissionAsync,
+            ForceStopper = ForceStopSelectedAsync
+        };
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -281,6 +285,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     });
 
     private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
+
+    private Task ForceStopSelectedAsync() => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device || Details.App is not { } row)
+            return;
+
+        await _manager.ForceStopAsync(device.Serial, row.PackageName);
+        StatusMessage = $"Stopped {row.DisplayName}. It starts again the next time it is opened.";
+        await Details.ShowAsync(device.Serial, row);
+    });
 
     private Task TogglePermissionAsync(AppPermission permission) => RunAsync(async () =>
     {

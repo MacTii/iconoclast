@@ -38,6 +38,13 @@ public sealed partial class AppDetailsViewModel : ObservableObject
     private Task TogglePermissionAsync(AppPermission permission) =>
         PermissionToggler?.Invoke(permission) ?? Task.CompletedTask;
 
+    public Func<Task>? ForceStopper { get; set; }
+
+    [ObservableProperty] private bool _isRunning;
+
+    [RelayCommand]
+    private Task ForceStopAsync() => ForceStopper?.Invoke() ?? Task.CompletedTask;
+
     public bool HasApp => App is not null;
 
     partial void OnAppChanged(AppRowViewModel? value) => OnPropertyChanged(nameof(HasApp));
@@ -79,6 +86,7 @@ public sealed partial class AppDetailsViewModel : ObservableObject
     {
         Error = null;
         Version = Sdk = Installed = Updated = Source = Storage = Memory = "—";
+        IsRunning = false;
         PermissionSummary = "";
         Permissions.Clear();
     }
@@ -93,6 +101,7 @@ public sealed partial class AppDetailsViewModel : ObservableObject
         Updated = FormatDate(details.LastUpdated);
         Source = DescribeInstaller(details.Installer);
         Memory = details.MemoryBytes is { } memory ? $"Running · {FileSizeConverter.Format(memory)}" : "Not running";
+        IsRunning = details.MemoryBytes is not null;
 
         foreach (var permission in details.Permissions)
             Permissions.Add(permission);

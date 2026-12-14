@@ -24,6 +24,10 @@ public interface IDeviceService
     // cannot be changed this way; the device rejects them and this throws.
     Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default);
 
+    // Kill all of the app's processes (am force-stop). It starts again the next time it is
+    // opened or woken, so there is nothing to undo.
+    Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default);
+
     // Safe, global cache trim (pm trim-caches) — does not delete app data.
     Task TrimCachesAsync(string serial, CancellationToken ct = default);
 

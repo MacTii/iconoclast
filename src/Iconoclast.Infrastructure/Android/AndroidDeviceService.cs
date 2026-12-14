@@ -146,6 +146,13 @@ internal sealed class AndroidDeviceService : IDeviceService
             throw new AdbException($"Could not {verb} {permission}: {FirstLine(output)}");
     }
 
+    public async Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        var output = (await _adb.ShellAsync(serial, $"am force-stop {Shell.Package(packageName)}", ct)).Trim();
+        if (output.Length > 0)
+            throw new AdbException($"Could not stop {packageName}: {FirstLine(output)}");
+    }
+
     private static string FirstLine(string text) => text.Split('\n')[0].Trim();
 
     public async Task TrimCachesAsync(string serial, CancellationToken ct = default)

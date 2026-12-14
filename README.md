@@ -78,6 +78,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
 - 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
 - 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
+- 🛡️ **Revoke / grant permissions** — take a runtime permission (microphone, location, contacts…) away from an app with one click, logged and undoable from History like any other change. **Force stop** a running app from the same panel.
 - 💾 **APK backup** — copy the APKs of the highlighted or ticked apps (base + splits) to the PC before removing them, so they can be reinstalled even after a factory reset.
 - 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
@@ -156,6 +157,7 @@ Invariants:
 - [x] Live Logcat (color-coded, filterable)
 - [x] Connect over Wi-Fi (ADB TCP/IP)
 - [x] App details panel with permissions, APK backup, selection export/import
+- [x] Per-app data/cache/RAM, permission revoke/grant (undoable), force stop
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

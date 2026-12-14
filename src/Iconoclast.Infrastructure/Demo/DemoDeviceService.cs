@@ -193,6 +193,8 @@ internal sealed class DemoDeviceService : IDeviceService
     // Grants changed in the demo, so toggling a permission shows its new state on reload.
     private readonly Dictionary<(string Package, string Permission), bool> _grants = [];
 
+    public Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default) => Task.CompletedTask;
+
     public Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default)
     {
         _grants[(packageName, permission)] = granted;

@@ -17,6 +17,7 @@
     <conv:LogLevelToBrushConverter x:Key="LogLevelBrush" />
     <conv:MeterBrushConverter x:Key="MeterBrush" />
     <conv:SpecValueBrushConverter x:Key="SpecValueBrush" />
+    <conv:ChangeActionToTextConverter x:Key="ActionText" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -386,7 +387,13 @@
                 <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Details.Storage}"
                            ToolTip.Tip="From Android's last storage scan; it can lag a few hours behind." />
                 <TextBlock Grid.Row="6" Grid.Column="0" Text="Memory" Opacity="0.6" Margin="0,2,12,2" />
-                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Details.Memory}" />
+                <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Details.Memory}" VerticalAlignment="Center" />
+                  <Button Content="Force stop" Command="{Binding Details.ForceStopCommand}"
+                          IsVisible="{Binding Details.IsRunning}"
+                          FontSize="11" Padding="6,1" MinHeight="0"
+                          ToolTip.Tip="Close the app and its background work now. It starts again the next time it is opened." />
+                </StackPanel>
               </Grid>
               <StackPanel Grid.Row="2" Spacing="2" Margin="0,0,0,6">
                 <TextBlock Text="Permissions" FontWeight="SemiBold" />
@@ -656,7 +663,10 @@
             <DataGrid.Columns>
               <DataGridTextColumn Header="When (UTC)" Width="Auto"
                                   Binding="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
-              <DataGridTextColumn Header="Action" Width="Auto" Binding="{Binding Action}" />
+              <!-- OneWay: DataGrid text columns bind two-way by default, and the failed convert-back
+                   reset the cell to the enum's first value ("Remove") on every row. -->
+              <DataGridTextColumn Header="Action" Width="Auto"
+                                  Binding="{Binding Action, Mode=OneWay, Converter={StaticResource ActionText}}" />
               <DataGridTextColumn Header="Package" Width="2*" Binding="{Binding PackageName}" />
               <DataGridTextColumn Header="Permission" Width="2*" Binding="{Binding Target}" />
               <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />

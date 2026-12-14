@@ -100,6 +100,11 @@ public sealed class DeviceManager
     public Task DeleteFileAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
         => _device.DeleteAsync(serial, remotePath, isDirectory, ct);
 
+    // Not logged: a stopped app restarts on its own next time it is used, so there is no
+    // lasting change to undo.
+    public Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default)
+        => _device.ForceStopAsync(serial, packageName, ct);
+
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 
