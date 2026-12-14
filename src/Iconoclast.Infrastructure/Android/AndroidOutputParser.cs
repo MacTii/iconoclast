@@ -172,10 +172,12 @@ internal static class AndroidOutputParser
         foreach (var line in Lines(output))
         {
             var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length < 6 || tokens[^1] != "/data")
+            // Some devices mount the queried /data as /data/user/0, so match any /data* mount
+            // (the header line ends in "on" and is skipped).
+            if (tokens.Length < 6 || !tokens[^1].StartsWith("/data", StringComparison.Ordinal))
                 continue;
 
-            // columns from the end: /data  use%  available  used  1K-blocks  filesystem...
+            // columns from the end: mount  use%  available  used  1K-blocks  filesystem...
             var blocks = ParseLong(tokens[^5]);
             var used = ParseLong(tokens[^4]);
             var available = ParseLong(tokens[^3]);

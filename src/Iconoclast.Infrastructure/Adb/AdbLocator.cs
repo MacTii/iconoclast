@@ -13,12 +13,20 @@ internal static class AdbLocator
         if (File.Exists(bundled))
             return bundled;
 
-        // 2) explicit override set by the user
+        // 2) a repo-level tools/adb when running from source (bin/<cfg>/<tfm> is several levels deep)
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "tools", "adb", exe);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        // 3) explicit override set by the user
         var fromEnv = Environment.GetEnvironmentVariable(EnvVar);
         if (!string.IsNullOrWhiteSpace(fromEnv) && File.Exists(fromEnv))
             return fromEnv;
 
-        // 3) adb z PATH
+        // 4) adb from PATH
         var path = Environment.GetEnvironmentVariable("PATH");
         if (!string.IsNullOrEmpty(path))
         {

@@ -157,6 +157,21 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParseDf_AcceptsDataUserMountPoint()
+    {
+        // Real Samsung (Galaxy A54, Android 16): /data is reported mounted at /data/user/0.
+        var output = """
+            Filesystem       1K-blocks     Used Available Use% Mounted on
+            /dev/block/dm-60 110950400 76104664  34714664  69% /data/user/0
+            """;
+
+        var report = AndroidOutputParser.ParseDf(output);
+
+        Assert.Equal(110950400L * 1024, report.TotalBytes);
+        Assert.Equal(34714664L * 1024, report.FreeBytes);
+    }
+
+    [Fact]
     public void ParseDf_ReturnsEmptyWhenNoDataPartition()
     {
         var report = AndroidOutputParser.ParseDf("Filesystem 1K-blocks Used Available Use% Mounted on");
