@@ -153,6 +153,18 @@
                     GridLinesVisibility="Horizontal"
                     RowHeight="56"
                     CanUserSortColumns="True">
+            <DataGrid.Styles>
+              <!-- Remove the white cell focus/current outline shown on click. -->
+              <Style Selector="DataGridCell">
+                <Setter Property="FocusAdorner" Value="{x:Null}" />
+              </Style>
+              <Style Selector="DataGridCell /template/ Grid#FocusVisual">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+              <Style Selector="DataGridCell /template/ Rectangle#CurrencyVisual">
+                <Setter Property="IsVisible" Value="False" />
+              </Style>
+            </DataGrid.Styles>
             <DataGrid.Columns>
               <DataGridTemplateColumn Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>

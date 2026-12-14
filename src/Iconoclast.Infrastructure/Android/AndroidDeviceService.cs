@@ -171,6 +171,20 @@ internal sealed class AndroidDeviceService : IDeviceService
         var density = AndroidOutputParser.ValueAfterColon(await _adb.ShellAsync(serial, "wm density", ct));
         var kernel = (await _adb.ShellAsync(serial, "uname -r", ct)).Trim();
         var uptime = AndroidOutputParser.ParseUptimeSeconds(await _adb.ShellAsync(serial, "cat /proc/uptime", ct));
+        var selinux = (await _adb.ShellAsync(serial, "getenforce", ct)).Trim();
+        var cores = (await _adb.ShellAsync(serial, "nproc", ct)).Trim();
+        var batteryDump = await _adb.ShellAsync(serial, "dumpsys battery", ct);
+
+        string? BatteryField(string key)
+        {
+            foreach (var line in batteryDump.Split('\n'))
+            {
+                var t = line.Trim();
+                if (t.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))
+                    return t[(key.Length + 1)..].Trim();
+            }
+            return null;
+        }
 
         string? Prop(params string[] keys)
         {
@@ -183,6 +197,29 @@ internal sealed class AndroidDeviceService : IDeviceService
         var soc = Prop("ro.soc.model") is { } model
             ? $"{Prop("ro.soc.manufacturer")} {model}".Trim()
             : Prop("ro.board.platform", "ro.hardware");
+
+        var secureBoot = Prop("ro.boot.flash.locked") switch
+        {
+            "1" => "Locked",
+            "0" => "Unlocked",
+            _ => Prop("ro.boot.verifiedbootstate") switch
+            {
+                "green" => "Locked (verified)",
+                "orange" => "Unlocked",
+                "yellow" => "Custom key",
+                "red" => "Compromised",
+                _ => null
+            }
+        };
+
+        var encryption = Prop("ro.crypto.state") switch
+        {
+            "encrypted" => $"Encrypted ({Prop("ro.crypto.type") ?? "on"})",
+            "unencrypted" => "Not encrypted",
+            _ => null
+        };
+
+        var voltage = long.TryParse(BatteryField("voltage"), out var mv) && mv > 0 ? $"{mv / 1000.0:0.00} V" : null;
 
         var specs = new List<DeviceSpec>();
         void Add(string label, string? value)
@@ -200,10 +237,18 @@ internal sealed class AndroidDeviceService : IDeviceService
         Add("Build", Prop("ro.build.display.id", "ro.build.id"));
         Add("Chipset", soc);
         Add("CPU ABI", Prop("ro.product.cpu.abi"));
+        Add("CPU cores", int.TryParse(cores, out var n) && n > 0 ? cores : null);
         Add("Kernel", kernel.Length > 0 ? kernel : null);
+        Add("Baseband", Prop("gsm.version.baseband"));
         Add("Resolution", resolution);
         Add("Density", density is { } d ? $"{d} dpi" : null);
+        Add("Battery voltage", voltage);
+        Add("Battery type", BatteryField("technology"));
+        Add("Encryption", encryption);
+        Add("SELinux", selinux.Length > 0 ? selinux : null);
+        Add("Secure boot", secureBoot);
         Add("Bootloader", Prop("ro.bootloader"));
+        Add("Build date", Prop("ro.build.date"));
         Add("Serial", Prop("ro.serialno"));
         Add("Uptime", FormatUptime(uptime));
 
