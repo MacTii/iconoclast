@@ -11,12 +11,12 @@ namespace Iconoclast.Infrastructure.Android;
 internal sealed class AndroidDeviceService : IDeviceService
 {
     private readonly IAdb _adb;
-    private readonly ApkIconFetcher _icons;
+    private readonly ApkAppearanceReader _appearance;
 
     public AndroidDeviceService(IAdb adb)
     {
         _adb = adb;
-        _icons = new ApkIconFetcher(adb);
+        _appearance = new ApkAppearanceReader(adb);
     }
 
     public async Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default)
@@ -51,7 +51,9 @@ internal sealed class AndroidDeviceService : IDeviceService
     public async Task<IReadOnlyList<InstalledApp>> GetInstalledAppsAsync(string serial, CancellationToken ct = default)
     {
         var installed = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages", ct));
-        var paths = AndroidOutputParser.ParsePackagePaths(await _adb.ShellAsync(serial, "pm list packages -f", ct));
+        // -u includes apps uninstalled for the user: their APK stays on the device (that is what
+        // makes the uninstall reversible), so they keep a path for sizes, names and icons.
+        var paths = AndroidOutputParser.ParsePackagePaths(await _adb.ShellAsync(serial, "pm list packages -f -u", ct));
         var system = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -s", ct));
         var disabled = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -d", ct));
         var known = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -u", ct));
@@ -331,8 +333,8 @@ internal sealed class AndroidDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
-    public Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
-        => _icons.TryGetIconAsync(serial, package, apkPath, ct);
+    public Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
+        => _appearance.ReadAsync(serial, package, apkPath, ct);
 
     private async Task<string?> GetWifiIpAsync(string serial, CancellationToken ct)
     {

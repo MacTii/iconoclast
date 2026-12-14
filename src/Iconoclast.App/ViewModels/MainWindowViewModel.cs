@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Iconoclast.Application.Services;
@@ -14,12 +12,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;
     private readonly List<AppRowViewModel> _allApps = [];
-
-    // Icons load lazily per visible row. The gate caps concurrent device reads so scrolling
-    // stays responsive; extracted icons are cached on disk so later runs are instant.
-    private readonly SemaphoreSlim _iconGate = new(4, 4);
-    private static readonly string IconCacheDir =
-        Path.Combine(Path.GetTempPath(), "iconoclast-icons");
+    private readonly AppAppearanceLoader _appearance;
 
     // Serializes device operations: selecting a device loads apps while RefreshDevices
     // is still running, so instead of dropping overlapping calls we queue them.
@@ -28,6 +21,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(DeviceManager manager)
     {
         _manager = manager;
+        _appearance = new AppAppearanceLoader(manager);
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -345,6 +339,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async Task LoadAppsCoreAsync(string serial)
     {
         var apps = await _manager.GetAppsAsync(serial);
+        _appearance.Reset();
         _allApps.Clear();
         foreach (var app in apps)
         {
@@ -355,12 +350,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         UpdateSelectedCount();
         ApplyFilter();
         StatusMessage = $"Loaded {_allApps.Count} packages.";
+        _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AppRowViewModel.IsSelected))
             UpdateSelectedCount();
+        // A name that arrives while a search is active may now match (or stop matching) it.
+        else if (e.PropertyName == nameof(AppRowViewModel.Label) && !string.IsNullOrWhiteSpace(SearchText))
+            ApplyFilter();
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)
@@ -403,7 +402,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var term = SearchText?.Trim();
         if (!string.IsNullOrEmpty(term))
-            query = query.Where(a => a.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(a => a.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                                     (a.Label?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
 
         if (BrandOnly)
         {
@@ -417,50 +417,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Apps.Add(app);
     }
 
-    // Called by the view as each grid row is realized; kicks off a one-time background fetch of
-    // the app's real icon. Failures and icon-less apps silently keep the monogram placeholder.
-    public void RequestAppIcon(AppRowViewModel row)
+    // Called by the view as each grid row is realized, so visible rows jump the background queue.
+    public void RequestAppAppearance(AppRowViewModel row)
     {
-        if (row.Icon is not null || row.IconRequested)
-            return;
-        row.IconRequested = true;
-        _ = LoadAppIconAsync(row);
-    }
-
-    private async Task LoadAppIconAsync(AppRowViewModel row)
-    {
-        try
-        {
-            if (SelectedDevice is not { } device)
-                return;
-
-            var cacheFile = Path.Combine(IconCacheDir, row.PackageName + ".img");
-            byte[]? bytes = File.Exists(cacheFile) ? await File.ReadAllBytesAsync(cacheFile) : null;
-
-            if (bytes is null)
-            {
-                await _iconGate.WaitAsync();
-                try { bytes = await _manager.GetAppIconAsync(device.Serial, row.PackageName, row.ApkPath); }
-                finally { _iconGate.Release(); }
-
-                if (bytes is { Length: > 0 })
-                {
-                    Directory.CreateDirectory(IconCacheDir);
-                    await File.WriteAllBytesAsync(cacheFile, bytes);
-                }
-            }
-
-            if (bytes is not { Length: > 0 })
-                return;
-
-            using var stream = new MemoryStream(bytes);
-            var bitmap = Bitmap.DecodeToWidth(stream, 48);
-            Dispatcher.UIThread.Post(() => row.Icon = bitmap);
-        }
-        catch
-        {
-            // Keep the placeholder; a missing icon is not worth surfacing.
-        }
+        if (SelectedDevice is { } device)
+            _appearance.Request(device.Serial, row);
     }
 
     // Package-name prefixes used by each phone maker for its own preinstalled apps, so "Brand only"

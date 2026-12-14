@@ -1,0 +1,146 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+using Iconoclast.Infrastructure.Adb;
+
+namespace Iconoclast.Infrastructure.Android.Icons;
+
+// Read access to the files inside an APK (a ZIP archive).
+internal interface IApkArchive
+{
+    Task<byte[]?> ReadAsync(string name, CancellationToken ct = default);
+}
+
+// An APK that stays on the device. Instead of pulling the whole file (tens of MB), it reads the
+// ZIP central directory from the file's tail once, then fetches individual entries by byte range
+// through `adb exec-out` — so resolving an icon transfers only the manifest, resources.arsc and
+// the few files the icon is made of.
+internal sealed class RemoteApkArchive : IApkArchive
+{
+    private const uint EocdSignature = 0x06054b50;
+    private const uint CentralHeaderSignature = 0x02014b50;
+    private const int LocalHeaderSize = 30;
+
+    private readonly IAdb _adb;
+    private readonly string _serial;
+    private readonly string _path;
+    private readonly long _size;
+    private readonly Dictionary<string, Entry> _entries;
+
+    private RemoteApkArchive(IAdb adb, string serial, string path, long size, Dictionary<string, Entry> entries)
+    {
+        _adb = adb;
+        _serial = serial;
+        _path = path;
+        _size = size;
+        _entries = entries;
+    }
+
+    public static async Task<RemoteApkArchive?> OpenAsync(IAdb adb, string serial, string path, CancellationToken ct = default)
+    {
+        var sizeText = await adb.ShellAsync(serial, $"stat -c %s {Quote(path)}", ct);
+        if (!long.TryParse(sizeText.Trim(), out var size) || size < 22)
+            return null;
+
+        // APKs carry no ZIP comment, so the End Of Central Directory record is in the last
+        // 64 KiB — and for most apps the whole central directory is too.
+        var tailLength = (int)Math.Min(size, 64 * 1024);
+        var tailStart = size - tailLength;
+        var tail = await ReadRangeAsync(adb, serial, path, tailStart, tailLength, ct);
+        if (!TryReadEocd(tail, out var cdOffset, out var cdSize) || cdSize <= 0)
+            return null;
+
+        var directory = cdOffset >= tailStart && cdOffset - tailStart + cdSize <= tail.Length
+            ? tail.AsSpan((int)(cdOffset - tailStart), (int)cdSize).ToArray()
+            : await ReadRangeAsync(adb, serial, path, cdOffset, (int)cdSize, ct);
+
+        return new RemoteApkArchive(adb, serial, path, size, ReadCentralDirectory(directory));
+    }
+
+    public async Task<byte[]?> ReadAsync(string name, CancellationToken ct = default)
+    {
+        if (!_entries.TryGetValue(name, out var entry))
+            return null;
+
+        // One round trip for header + data: the local header's name/extra fields usually fit in
+        // the slack. zipalign can pad the extra field, so re-read with the exact offset if not.
+        const int slack = 512;
+        var length = (int)Math.Min(_size - entry.LocalHeaderOffset, entry.CompressedSize + LocalHeaderSize + slack);
+        var block = await ReadRangeAsync(_adb, _serial, _path, entry.LocalHeaderOffset, length, ct);
+        if (block.Length < LocalHeaderSize)
+            return null;
+
+        var dataStart = LocalHeaderSize
+                        + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(26))
+                        + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(28));
+        byte[] compressed;
+        if (dataStart + entry.CompressedSize <= block.Length)
+            compressed = block.AsSpan(dataStart, (int)entry.CompressedSize).ToArray();
+        else
+            compressed = await ReadRangeAsync(_adb, _serial, _path, entry.LocalHeaderOffset + dataStart, (int)entry.CompressedSize, ct);
+
+        return entry.Method switch
+        {
+            0 => compressed, // stored
+            8 => Inflate(compressed),
+            _ => null
+        };
+    }
+
+    private static byte[] Inflate(byte[] compressed)
+    {
+        using var source = new MemoryStream(compressed);
+        using var inflate = new DeflateStream(source, CompressionMode.Decompress);
+        using var result = new MemoryStream();
+        inflate.CopyTo(result);
+        return result.ToArray();
+    }
+
+    private static Dictionary<string, Entry> ReadCentralDirectory(byte[] cd)
+    {
+        var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        var offset = 0;
+        while (offset + 46 <= cd.Length && BinaryPrimitives.ReadUInt32LittleEndian(cd.AsSpan(offset)) == CentralHeaderSignature)
+        {
+            var method = BinaryPrimitives.ReadUInt16LittleEndian(cd.AsSpan(offset + 10));
+            var compressedSize = BinaryPrimitives.ReadUInt32LittleEndian(cd.AsSpan(offset + 20));
+            var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(cd.AsSpan(offset + 28));
+            var extraLength = BinaryPrimitives.ReadUInt16LittleEndian(cd.AsSpan(offset + 30));
+            var commentLength = BinaryPrimitives.ReadUInt16LittleEndian(cd.AsSpan(offset + 32));
+            var localHeaderOffset = BinaryPrimitives.ReadUInt32LittleEndian(cd.AsSpan(offset + 42));
+            if (offset + 46 + nameLength > cd.Length)
+                break;
+
+            var name = Encoding.UTF8.GetString(cd, offset + 46, nameLength);
+            entries[name] = new Entry(localHeaderOffset, compressedSize, method);
+            offset += 46 + nameLength + extraLength + commentLength;
+        }
+
+        return entries;
+    }
+
+    private static bool TryReadEocd(byte[] tail, out long cdOffset, out long cdSize)
+    {
+        for (var i = tail.Length - 22; i >= 0; i--)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(i)) != EocdSignature)
+                continue;
+
+            cdSize = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(i + 12));
+            cdOffset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(i + 16));
+            return true;
+        }
+
+        cdOffset = cdSize = 0;
+        return false;
+    }
+
+    private static Task<byte[]> ReadRangeAsync(IAdb adb, string serial, string path, long start, int length, CancellationToken ct)
+        // tail -c +N is 1-based from the file start, so skipping `start` bytes needs +(start+1).
+        => adb.ExecOutAsync(serial, $"tail -c +{start + 1} {Quote(path)} | head -c {length}", ct);
+
+    // Single-quote for the device shell; an embedded quote is closed, escaped and reopened.
+    private static string Quote(string path) => "'" + path.Replace("'", "'\\''") + "'";
+
+    private sealed record Entry(long LocalHeaderOffset, uint CompressedSize, ushort Method);
+}

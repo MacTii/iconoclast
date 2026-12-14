@@ -27,7 +27,9 @@ internal static class AndroidOutputParser
         return result;
     }
 
-    // From "pm list packages -f": package:<apk path>=<package>
+    // From "pm list packages -f": package:<apk path>=<package>. A package known to the system
+    // but with no APK on the device (e.g. a preload stub that was removed) is listed with the
+    // literal path "null" and left out.
     public static Dictionary<string, string> ParsePackagePaths(string output)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -43,7 +45,7 @@ internal static class AndroidOutputParser
 
             var path = value[..eq];
             var pkg = value[(eq + 1)..];
-            if (pkg.Length > 0)
+            if (pkg.Length > 0 && path.StartsWith('/'))
                 result[pkg] = path;
         }
         return result;

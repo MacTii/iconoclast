@@ -10,7 +10,7 @@ public sealed partial class AppRowViewModel : ObservableObject
     public AppRowViewModel(InstalledApp app)
     {
         PackageName = app.PackageName;
-        Label = app.Label;
+        _label = app.Label;
         ApkPath = app.ApkPath;
         Type = app.Type;
         Risk = app.Risk;
@@ -20,7 +20,6 @@ public sealed partial class AppRowViewModel : ObservableObject
     }
 
     public string PackageName { get; }
-    public string? Label { get; }
     public string? ApkPath { get; }
     public AppType Type { get; }
     public RiskLevel Risk { get; }
@@ -33,12 +32,18 @@ public sealed partial class AppRowViewModel : ObservableObject
 
     [ObservableProperty] private bool _isSelected;
 
-    // The real launcher icon pulled from the APK, shown over the monogram once it loads.
-    // Null means it is still loading or the app has no conventional raster icon.
+    // The launcher name read from the APK; arrives after the list is shown, so it is observable.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(Initial))]
+    private string? _label;
+
+    // The launcher icon read from the APK, shown over the monogram once it loads. Null while
+    // loading, or when the app declares no icon of its own.
     [ObservableProperty] private Bitmap? _icon;
 
     // Guards against re-fetching: the row is realized repeatedly as the grid virtualizes.
-    public bool IconRequested { get; set; }
+    public bool AppearanceRequested { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
 

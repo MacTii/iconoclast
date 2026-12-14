@@ -64,6 +64,17 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParsePackagePaths_SkipsPackagesWithoutApk()
+    {
+        var output = "package:null=com.facebook.katana\npackage:/a/base.apk=com.bar";
+
+        var paths = AndroidOutputParser.ParsePackagePaths(output);
+
+        Assert.False(paths.ContainsKey("com.facebook.katana"));
+        Assert.True(paths.ContainsKey("com.bar"));
+    }
+
+    [Fact]
     public void ParseGetProp_ReadsBracketedKeyValues()
     {
         var output = """

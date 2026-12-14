@@ -15,5 +15,8 @@
   <ItemGroup>
     <PackageReference Include="AdvancedSharpAdbClient" Version="3.7.17" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <!-- Composes adaptive/vector app icons. Pinned to the version Avalonia 11.3 ships with,
+         so the app loads a single native libSkiaSharp. -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
   </ItemGroup>
 </Project>

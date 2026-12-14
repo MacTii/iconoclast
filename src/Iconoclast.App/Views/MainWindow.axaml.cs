@@ -99,7 +99,7 @@ public partial class MainWindow : Window
     private void AppsGrid_LoadingRow(object? sender, DataGridRowEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && e.Row.DataContext is AppRowViewModel row)
-            vm.RequestAppIcon(row);
+            vm.RequestAppAppearance(row);
     }
 
     private void ConsoleInput_KeyDown(object? sender, KeyEventArgs e)

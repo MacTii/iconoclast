@@ -65,7 +65,9 @@ public interface IDeviceService
     // scrcpy is not installed. Returns once the external process has been started.
     Task StartScreenMirrorAsync(string serial, CancellationToken ct = default);
 
-    // Best-effort launcher icon (PNG/WEBP bytes) read from the app's APK, or null when the app
-    // has no conventional raster icon. apkPath is a hint to skip resolving the path again.
-    Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default);
+    // The app's launcher name (English when the APK has it) and icon, read from its APK.
+    // Returns null when the APK could not be read at all — a transient failure worth retrying —
+    // as opposed to an AppAppearance whose parts are null because the app declares none.
+    // apkPath is a hint that saves resolving the path again.
+    Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default);
 }
