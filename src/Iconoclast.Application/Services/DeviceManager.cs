@@ -103,15 +103,22 @@ public sealed class DeviceManager
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 
-    public async Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
+    public Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
+        => ApplyAndLogAsync(serial, app.PackageName, action, target: null, app.State, ct);
+
+    public Task<ChangeRecord> SetPermissionAsync(string serial, InstalledApp app, string permission, bool granted, CancellationToken ct = default)
+        => ApplyAndLogAsync(serial, app.PackageName,
+            granted ? ChangeAction.GrantPermission : ChangeAction.RevokePermission, permission, app.State, ct);
+
+    private async Task<ChangeRecord> ApplyAndLogAsync(
+        string serial, string packageName, ChangeAction action, string? target, AppState previousState, CancellationToken ct)
     {
-        var previousState = app.State;
         bool succeeded = true;
         string? detail = null;
 
         try
         {
-            await ExecuteAsync(serial, app.PackageName, action, ct);
+            await ExecuteAsync(serial, packageName, action, target, ct);
         }
         catch (Exception ex)
         {
@@ -122,8 +129,9 @@ public sealed class DeviceManager
         var record = new ChangeRecord
         {
             DeviceSerial = serial,
-            PackageName = app.PackageName,
+            PackageName = packageName,
             Action = action,
+            Target = target,
             PreviousState = previousState,
             TimestampUtc = DateTimeOffset.UtcNow,
             Succeeded = succeeded,
@@ -139,21 +147,26 @@ public sealed class DeviceManager
         if (record.Reverted)
             return;
 
-        await ExecuteAsync(record.DeviceSerial, record.PackageName, Inverse(record.Action), ct);
+        await ExecuteAsync(record.DeviceSerial, record.PackageName, Inverse(record.Action), record.Target, ct);
         await _log.MarkRevertedAsync(record.Id, ct);
     }
 
     public Task<IReadOnlyList<ChangeRecord>> GetHistoryAsync(string serial, CancellationToken ct = default)
         => _log.GetForDeviceAsync(serial, ct);
 
-    private Task ExecuteAsync(string serial, string packageName, ChangeAction action, CancellationToken ct) => action switch
+    private Task ExecuteAsync(string serial, string packageName, ChangeAction action, string? target, CancellationToken ct) => action switch
     {
         ChangeAction.UninstallForUser => _device.UninstallForUserAsync(serial, packageName, ct),
         ChangeAction.Reinstall => _device.ReinstallAsync(serial, packageName, ct),
         ChangeAction.Disable => _device.DisableAsync(serial, packageName, ct),
         ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),
+        ChangeAction.RevokePermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), false, ct),
+        ChangeAction.GrantPermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), true, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
+
+    private static string RequireTarget(string? target) =>
+        target ?? throw new InvalidOperationException("This change log entry does not say which permission it changed.");
 
     private static ChangeAction Inverse(ChangeAction action) => action switch
     {
@@ -161,6 +174,8 @@ public sealed class DeviceManager
         ChangeAction.Reinstall => ChangeAction.UninstallForUser,
         ChangeAction.Disable => ChangeAction.Enable,
         ChangeAction.Enable => ChangeAction.Disable,
+        ChangeAction.RevokePermission => ChangeAction.GrantPermission,
+        ChangeAction.GrantPermission => ChangeAction.RevokePermission,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

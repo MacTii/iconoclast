@@ -23,7 +23,8 @@ public sealed record AppDetails
 
 // IsSensitive marks permissions that reach private data or the device's sensors (Android's
 // "dangerous" runtime group plus a few special-access ones): the ones worth a second look.
-public sealed record AppPermission(string Name, bool Granted, bool IsSensitive)
+// IsRuntime marks the ones the user can grant and revoke; install-time permissions are fixed.
+public sealed record AppPermission(string Name, bool Granted, bool IsSensitive, bool IsRuntime)
 {
     // "android.permission.RECORD_AUDIO" -> "RECORD_AUDIO"; other namespaces stay as they are,
     // since dropping them would hide whose permission it is.

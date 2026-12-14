@@ -135,6 +135,19 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task EnableAsync(string serial, string packageName, CancellationToken ct = default)
         => RunExpectAsync(serial, $"pm enable {Shell.Package(packageName)}", "enabled", "Enable", ct);
 
+    public async Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default)
+    {
+        var verb = granted ? "grant" : "revoke";
+        var output = (await _adb.ShellAsync(serial,
+            $"pm {verb} {Shell.Package(packageName)} {Shell.Permission(permission)}", ct)).Trim();
+
+        // pm grant/revoke print nothing on success, and an exception trace or message otherwise.
+        if (output.Length > 0)
+            throw new AdbException($"Could not {verb} {permission}: {FirstLine(output)}");
+    }
+
+    private static string FirstLine(string text) => text.Split('\n')[0].Trim();
+
     public async Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => await _adb.ShellAsync(serial, "pm trim-caches 9999999999999", ct);
 

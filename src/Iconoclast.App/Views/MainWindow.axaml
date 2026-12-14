@@ -34,7 +34,7 @@
                      HorizontalAlignment="Right" />
           <TextBlock Opacity="0.6" FontSize="12" HorizontalAlignment="Right">
             <Run Text="Packages:" />
-            <Run Text="{Binding Apps.Count}" FontWeight="SemiBold" />
+            <Run Text="{Binding PackageCount}" FontWeight="SemiBold" />
           </TextBlock>
         </StackPanel>
       </Grid>
@@ -130,7 +130,7 @@
                         </TextBlock>
                       </Border>
                       <Border Background="#2C2C38" CornerRadius="11" Padding="9,4">
-                        <TextBlock FontSize="12" Text="{Binding Apps.Count, StringFormat='{}{0} packages'}" />
+                        <TextBlock FontSize="12" Text="{Binding PackageCount, StringFormat='{}{0} packages'}" />
                       </Border>
                     </StackPanel>
                     <TextBlock Text="{Binding SelectedDevice.Serial}" FontFamily="Consolas,Menlo,monospace"
@@ -401,7 +401,7 @@
                 <ItemsControl ItemsSource="{Binding Details.Permissions}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Grid ColumnDefinitions="Auto,*" Margin="0,2" ToolTip.Tip="{Binding Name}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,1" ToolTip.Tip="{Binding Name}">
                         <Panel Grid.Column="0" Width="18">
                           <TextBlock Text="●" Foreground="#66BB6A" FontSize="10" VerticalAlignment="Center"
                                      IsVisible="{Binding Granted}" />
@@ -418,6 +418,24 @@
                             </Style>
                           </TextBlock.Styles>
                         </TextBlock>
+                        <!-- Install-time permissions are fixed; only runtime ones get a switch. -->
+                        <Panel Grid.Column="2" IsVisible="{Binding IsRuntime}" Margin="6,0,0,0">
+                          <Panel.Styles>
+                            <Style Selector="Button">
+                              <Setter Property="FontSize" Value="11" />
+                              <Setter Property="Padding" Value="6,1" />
+                              <Setter Property="MinHeight" Value="0" />
+                            </Style>
+                          </Panel.Styles>
+                          <Button Content="Revoke" IsVisible="{Binding Granted}"
+                                  Command="{Binding $parent[ItemsControl].DataContext.Details.TogglePermissionCommand}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="Take this permission away from the app. Undo from History." />
+                          <Button Content="Grant" IsVisible="{Binding !Granted}"
+                                  Command="{Binding $parent[ItemsControl].DataContext.Details.TogglePermissionCommand}"
+                                  CommandParameter="{Binding}"
+                                  ToolTip.Tip="Give the app this permission. Undo from History." />
+                        </Panel>
                       </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -640,6 +658,7 @@
                                   Binding="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
               <DataGridTextColumn Header="Action" Width="Auto" Binding="{Binding Action}" />
               <DataGridTextColumn Header="Package" Width="2*" Binding="{Binding PackageName}" />
+              <DataGridTextColumn Header="Permission" Width="2*" Binding="{Binding Target}" />
               <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />
               <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted}" />
             </DataGrid.Columns>

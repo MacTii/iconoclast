@@ -22,7 +22,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _manager = manager;
         _appearance = new AppAppearanceLoader(manager);
-        Details = new AppDetailsViewModel(manager);
+        Details = new AppDetailsViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -82,6 +82,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(BrandFilterText))]
     private Device? _selectedDevice;
     [ObservableProperty] private AppRowViewModel? _selectedApp;
+
+    // All packages on the phone; Apps holds only those passing the current filter.
+    [ObservableProperty] private int _packageCount;
 
     public AppDetailsViewModel Details { get; }
 
@@ -218,7 +221,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         await _manager.UndoAsync(last);
         await LoadAppsCoreAsync(device.Serial);
-        StatusMessage = $"Undone: {last.PackageName}.";
+        History.SetDevice(device.Serial);
+        StatusMessage = last.Target is { } target
+            ? $"Undone: {last.Action} {target} for {last.PackageName}."
+            : $"Undone: {last.PackageName}.";
     });
 
     private Task ApplyToSelectedAsync(ChangeAction action, string verb) => RunAsync(async () =>
@@ -275,6 +281,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
     });
 
     private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
+
+    private Task TogglePermissionAsync(AppPermission permission) => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device || Details.App is not { } row)
+            return;
+
+        var grant = !permission.Granted;
+        var record = await _manager.SetPermissionAsync(device.Serial, row.ToModel(), permission.Name, grant);
+        StatusMessage = record.Succeeded
+            ? $"{(grant ? "Granted" : "Revoked")} {permission.ShortName} for {row.DisplayName}. Undo it from History."
+            : $"Could not change {permission.ShortName}: {record.Detail}";
+
+        History.SetDevice(device.Serial);
+        await Details.ShowAsync(device.Serial, row);
+    });
 
     // What an action applies to: every ticked row, or the highlighted row when none is ticked.
     private List<AppRowViewModel> TargetRows()
@@ -391,6 +412,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _allApps.Clear();
             Apps.Clear();
             SelectedCount = 0;
+            PackageCount = 0;
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -438,6 +460,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _allApps.Add(row);
         }
         UpdateSelectedCount();
+        PackageCount = _allApps.Count;
         ApplyFilter();
         StatusMessage = $"Loaded {_allApps.Count} packages.";
         _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
@@ -448,8 +471,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (e.PropertyName == nameof(AppRowViewModel.IsSelected))
             UpdateSelectedCount();
         // A name that arrives while a search is active may now match (or stop matching) it.
-        else if (e.PropertyName == nameof(AppRowViewModel.Label) && !string.IsNullOrWhiteSpace(SearchText))
-            ApplyFilter();
+        // Names stream in for every app in the background, so touch only this row instead of
+        // rebuilding the list each time.
+        else if (e.PropertyName == nameof(AppRowViewModel.Label) && sender is AppRowViewModel row &&
+                 !string.IsNullOrWhiteSpace(SearchText))
+        {
+            var shown = Apps.Contains(row);
+            if (MatchesFilter(row) && !shown)
+                ApplyFilter(); // a rebuild keeps the list in its loaded order
+            else if (!MatchesFilter(row) && shown)
+                Apps.Remove(row);
+        }
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)
@@ -481,30 +513,36 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RebuildSpecGroups();
     }
 
-    private void ApplyFilter()
+    private bool MatchesFilter(AppRowViewModel app)
     {
-        IEnumerable<AppRowViewModel> query = _allApps;
-
-        if (!ShowSystem)
-            query = query.Where(a => a.Type != AppType.System);
-        if (!ShowUser)
-            query = query.Where(a => a.Type != AppType.User);
+        if (!ShowSystem && app.Type == AppType.System)
+            return false;
+        if (!ShowUser && app.Type == AppType.User)
+            return false;
 
         var term = SearchText?.Trim();
-        if (!string.IsNullOrEmpty(term))
-            query = query.Where(a => a.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                                     (a.Label?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        if (!string.IsNullOrEmpty(term) &&
+            !app.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase) &&
+            !(app.Label?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+            return false;
 
-        if (BrandOnly)
-        {
-            var prefixes = BrandPrefixes(SelectedDevice?.Manufacturer);
-            if (prefixes.Length > 0)
-                query = query.Where(a => prefixes.Any(p => a.PackageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
-        }
+        if (BrandOnly && BrandPrefixes(SelectedDevice?.Manufacturer) is { Length: > 0 } prefixes &&
+            !prefixes.Any(p => app.PackageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+            return false;
 
+        return true;
+    }
+
+    private void ApplyFilter()
+    {
+        // Rebuilding the collection clears the grid's selection; keep the highlighted app if it
+        // is still listed, so the details panel does not blink away.
+        var selected = SelectedApp;
         Apps.Clear();
-        foreach (var app in query)
+        foreach (var app in _allApps.Where(MatchesFilter))
             Apps.Add(app);
+        if (selected is not null && Apps.Contains(selected))
+            SelectedApp = selected;
     }
 
     // Called by the view as each grid row is realized, so visible rows jump the background queue.
@@ -563,7 +601,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     };
 
     private static bool IsReversible(ChangeAction action) => action is
-        ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable;
+        ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
+        or ChangeAction.RevokePermission or ChangeAction.GrantPermission;
 
     private static string Gib(long bytes) => $"{bytes / 1024d / 1024d / 1024d:0.0} GiB";
 }

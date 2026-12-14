@@ -9,9 +9,10 @@ namespace Iconoclast.Infrastructure.Android;
 // installed copy — describes the app as it runs now, so everything else is ignored.
 internal static partial class PackageDumpParser
 {
-    // Android's "dangerous" runtime permissions, plus special-access permissions that grant
-    // similar reach (drawing over other apps, reading usage, installing packages).
-    private static readonly HashSet<string> Sensitive = new(StringComparer.Ordinal)
+    private const string AndroidPrefix = "android.permission.";
+
+    // Android's "dangerous" permissions: granted at runtime, so they can also be revoked.
+    private static readonly HashSet<string> Dangerous = new(StringComparer.Ordinal)
     {
         "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_MEDIA_LOCATION",
         "CAMERA", "RECORD_AUDIO", "BODY_SENSORS", "BODY_SENSORS_BACKGROUND", "ACTIVITY_RECOGNITION",
@@ -20,10 +21,16 @@ internal static partial class PackageDumpParser
         "READ_CALL_LOG", "WRITE_CALL_LOG", "PROCESS_OUTGOING_CALLS",
         "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "CALL_PHONE", "ANSWER_PHONE_CALLS", "ADD_VOICEMAIL", "USE_SIP",
         "SEND_SMS", "RECEIVE_SMS", "READ_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH",
-        "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE",
+        "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
         "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO",
-        "BLUETOOTH_SCAN", "BLUETOOTH_CONNECT", "NEARBY_WIFI_DEVICES", "UWB_RANGING",
-        "SYSTEM_ALERT_WINDOW", "PACKAGE_USAGE_STATS", "REQUEST_INSTALL_PACKAGES",
+        "BLUETOOTH_SCAN", "BLUETOOTH_CONNECT", "NEARBY_WIFI_DEVICES", "UWB_RANGING", "POST_NOTIFICATIONS"
+    };
+
+    // Special-access permissions with similar reach (drawing over other apps, reading usage,
+    // installing packages). Sensitive, but toggled in Settings rather than with pm revoke.
+    private static readonly HashSet<string> SpecialAccess = new(StringComparer.Ordinal)
+    {
+        "SYSTEM_ALERT_WINDOW", "PACKAGE_USAGE_STATS", "REQUEST_INSTALL_PACKAGES", "MANAGE_EXTERNAL_STORAGE",
         "BIND_ACCESSIBILITY_SERVICE", "BIND_NOTIFICATION_LISTENER_SERVICE", "BIND_DEVICE_ADMIN"
     };
 
@@ -32,6 +39,8 @@ internal static partial class PackageDumpParser
         var lines = PackagesSection(output);
         var requested = new List<string>();
         var granted = new Dictionary<string, bool>(StringComparer.Ordinal);
+        // Listed under "runtime permissions:" — which holds only those already asked about.
+        var runtime = new HashSet<string>(StringComparer.Ordinal);
         string? listSection = null;
 
         string? versionName = null, installer = null;
@@ -63,6 +72,8 @@ internal static partial class PackageDumpParser
                 var name = grant.Groups["name"].Value;
                 // An app can hold the same permission in both lists; granted anywhere wins.
                 granted[name] = granted.GetValueOrDefault(name) || grant.Groups["granted"].Value == "true";
+                if (listSection == "runtime permissions:")
+                    runtime.Add(name);
                 continue;
             }
 
@@ -85,7 +96,13 @@ internal static partial class PackageDumpParser
         // Install-time permissions an app holds without listing them as requested still count.
         var names = requested.Concat(granted.Keys).Distinct(StringComparer.Ordinal);
         var permissions = names
-            .Select(name => new AppPermission(name, granted.GetValueOrDefault(name), IsSensitive(name)))
+            .Select(name => new AppPermission(
+                name,
+                granted.GetValueOrDefault(name),
+                IsSensitive: InSet(Dangerous, name) || InSet(SpecialAccess, name),
+                // A dangerous permission the user was never asked about is missing from the
+                // runtime list, yet it can still be granted.
+                IsRuntime: runtime.Contains(name) || InSet(Dangerous, name)))
             .OrderByDescending(p => p.IsSensitive)
             .ThenByDescending(p => p.Granted)
             .ThenBy(p => p.ShortName, StringComparer.Ordinal)
@@ -122,8 +139,8 @@ internal static partial class PackageDumpParser
         }
     }
 
-    private static bool IsSensitive(string name) =>
-        name.StartsWith("android.permission.", StringComparison.Ordinal) && Sensitive.Contains(name["android.permission.".Length..]);
+    private static bool InSet(HashSet<string> set, string name) =>
+        name.StartsWith(AndroidPrefix, StringComparison.Ordinal) && set.Contains(name[AndroidPrefix.Length..]);
 
     private static long? ParseLong(string value) =>
         long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;

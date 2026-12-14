@@ -190,10 +190,19 @@ internal sealed class DemoDeviceService : IDeviceService
         => Task.FromResult(serial.Contains(':') ? serial : "192.168.1.50:5555");
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default) => Task.CompletedTask;
     public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
+    // Grants changed in the demo, so toggling a permission shows its new state on reload.
+    private readonly Dictionary<(string Package, string Permission), bool> _grants = [];
+
+    public Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default)
+    {
+        _grants[(packageName, permission)] = granted;
+        return Task.CompletedTask;
+    }
+
     public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
     {
         const string p = "android.permission.";
-        return Task.FromResult(new AppDetails
+        var details = new AppDetails
         {
             VersionName = "412.0.0.31.104",
             VersionCode = 412003104,
@@ -205,15 +214,22 @@ internal sealed class DemoDeviceService : IDeviceService
             MemoryBytes = 184L * 1024 * 1024,
             Permissions =
             [
-                new AppPermission(p + "ACCESS_FINE_LOCATION", true, true),
-                new AppPermission(p + "CAMERA", true, true),
-                new AppPermission(p + "READ_CONTACTS", true, true),
-                new AppPermission(p + "RECORD_AUDIO", false, true),
-                new AppPermission(p + "READ_PHONE_STATE", false, true),
-                new AppPermission(p + "INTERNET", true, false),
-                new AppPermission(p + "RECEIVE_BOOT_COMPLETED", true, false),
-                new AppPermission(p + "WAKE_LOCK", true, false)
+                new AppPermission(p + "ACCESS_FINE_LOCATION", true, true, true),
+                new AppPermission(p + "CAMERA", true, true, true),
+                new AppPermission(p + "READ_CONTACTS", true, true, true),
+                new AppPermission(p + "RECORD_AUDIO", false, true, true),
+                new AppPermission(p + "READ_PHONE_STATE", false, true, true),
+                new AppPermission(p + "INTERNET", true, false, false),
+                new AppPermission(p + "RECEIVE_BOOT_COMPLETED", true, false, false),
+                new AppPermission(p + "WAKE_LOCK", true, false, false)
             ]
+        };
+
+        return Task.FromResult(details with
+        {
+            Permissions = details.Permissions
+                .Select(x => _grants.TryGetValue((package, x.Name), out var granted) ? x with { Granted = granted } : x)
+                .ToList()
         });
     }
 

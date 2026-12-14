@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Iconoclast.App.Converters;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
@@ -28,6 +29,14 @@ public sealed partial class AppDetailsViewModel : ObservableObject
     [ObservableProperty] private string _permissionSummary = "";
 
     public ObservableCollection<AppPermission> Permissions { get; } = [];
+
+    // Set by the owner: changing a permission goes through the device queue and the change log,
+    // which this panel does not own.
+    public Func<AppPermission, Task>? PermissionToggler { get; set; }
+
+    [RelayCommand]
+    private Task TogglePermissionAsync(AppPermission permission) =>
+        PermissionToggler?.Invoke(permission) ?? Task.CompletedTask;
 
     public bool HasApp => App is not null;
 

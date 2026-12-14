@@ -20,6 +20,10 @@ public interface IDeviceService
     Task DisableAsync(string serial, string packageName, CancellationToken ct = default);
     Task EnableAsync(string serial, string packageName, CancellationToken ct = default);
 
+    // Grant or revoke one runtime permission (pm grant / pm revoke). Install-time permissions
+    // cannot be changed this way; the device rejects them and this throws.
+    Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default);
+
     // Safe, global cache trim (pm trim-caches) — does not delete app data.
     Task TrimCachesAsync(string serial, CancellationToken ct = default);
 

@@ -76,6 +76,16 @@ public class PackageDumpParserTests
     }
 
     [Fact]
+    public void Parse_OnlyRuntimePermissionsAreRevocable()
+    {
+        var permissions = PackageDumpParser.Parse(Dump).Permissions.ToDictionary(p => p.ShortName);
+
+        Assert.True(permissions["RECORD_AUDIO"].IsRuntime);          // in the runtime list
+        Assert.True(permissions["WRITE_EXTERNAL_STORAGE"].IsRuntime); // dangerous, never asked
+        Assert.False(permissions["INTERNET"].IsRuntime);             // install-time
+    }
+
+    [Fact]
     public void Parse_SystemAppWithoutInstaller()
     {
         var details = PackageDumpParser.Parse("Packages:\n  Package [android] (1):\n    installerPackageName=null\n");

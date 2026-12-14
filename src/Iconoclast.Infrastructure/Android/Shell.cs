@@ -18,6 +18,12 @@ internal static partial class Shell
             ? packageName
             : throw new ArgumentException($"Not a valid Android package name: \"{packageName}\".", nameof(packageName));
 
+    // Permission names share the package-name alphabet (android.permission.CAMERA).
+    public static string Permission(string permission) =>
+        PackageNamePattern().IsMatch(permission)
+            ? permission
+            : throw new ArgumentException($"Not a valid Android permission name: \"{permission}\".", nameof(permission));
+
     [GeneratedRegex(@"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$")]
     private static partial Regex PackageNamePattern();
 }
