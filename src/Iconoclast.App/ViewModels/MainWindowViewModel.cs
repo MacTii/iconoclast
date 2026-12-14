@@ -76,15 +76,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WifiButtonText))]
+    [NotifyPropertyChangedFor(nameof(BrandFilterText))]
     private Device? _selectedDevice;
     [ObservableProperty] private AppRowViewModel? _selectedApp;
 
     // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
     public string WifiButtonText =>
         SelectedDevice?.Serial.Contains(':') == true ? "Disconnect Wi-Fi" : "Connect over Wi-Fi";
+
+    public string BrandFilterText =>
+        SelectedDevice?.Manufacturer is { Length: > 0 } m ? $"{m} only" : "Brand only";
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private bool _showSystem = true;
     [ObservableProperty] private bool _showUser = true;
+    [ObservableProperty] private bool _brandOnly;
     [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage;
@@ -101,6 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnShowSystemChanged(bool value) => ApplyFilter();
     partial void OnShowUserChanged(bool value) => ApplyFilter();
+    partial void OnBrandOnlyChanged(bool value) => ApplyFilter();
 
     [RelayCommand]
     private Task RefreshDevicesAsync() => RunAsync(async () =>
@@ -391,10 +397,37 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (!string.IsNullOrEmpty(term))
             query = query.Where(a => a.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase));
 
+        if (BrandOnly)
+        {
+            var prefixes = BrandPrefixes(SelectedDevice?.Manufacturer);
+            if (prefixes.Length > 0)
+                query = query.Where(a => prefixes.Any(p => a.PackageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
+        }
+
         Apps.Clear();
         foreach (var app in query)
             Apps.Add(app);
     }
+
+    // Package-name prefixes used by each phone maker for its own preinstalled apps, so "Brand only"
+    // can isolate the manufacturer's bloat. Unknown makers fall back to "com.<maker>.".
+    private static string[] BrandPrefixes(string? manufacturer) => (manufacturer?.Trim().ToLowerInvariant()) switch
+    {
+        "lge" or "lg" => ["com.lge.", "com.lg."],
+        "samsung" => ["com.samsung.", "com.sec."],
+        "xiaomi" or "redmi" or "poco" => ["com.miui.", "com.xiaomi.", "com.mi."],
+        "huawei" or "honor" => ["com.huawei.", "com.hihonor.", "com.honor."],
+        "motorola" or "moto" => ["com.motorola.", "com.moto."],
+        "oneplus" => ["com.oneplus.", "net.oneplus."],
+        "oppo" => ["com.oppo.", "com.coloros."],
+        "vivo" => ["com.vivo.", "com.bbk."],
+        "realme" => ["com.realme.", "com.oppo."],
+        "sony" => ["com.sonymobile.", "com.sony."],
+        "asus" => ["com.asus."],
+        "google" => ["com.google.android.apps."],
+        null or "" => [],
+        var m => [$"com.{m}."]
+    };
 
     private async Task RunAsync(Func<Task> body)
     {
