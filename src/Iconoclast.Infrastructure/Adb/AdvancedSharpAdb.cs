@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -80,6 +81,52 @@ internal sealed class AdvancedSharpAdb : IAdb
 
         // Give the on-device muxer a moment to finalize the mp4 before it is pulled.
         await Task.Delay(600, ct);
+    }
+
+    // Streams `adb logcat` line by line until the caller stops enumerating (cancellation
+    // kills the process). -T 200 bounds the initial backlog, then it runs live.
+    public async IAsyncEnumerable<string> StreamLogcatAsync(string serial, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await EnsureServerAsync(ct);
+        if (_adbPath is null)
+            throw new AdbNotFoundException();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = _adbPath,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-s", serial, "logcat", "-v", "threadtime", "-T", "200" })
+            psi.ArgumentList.Add(arg);
+
+        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start logcat.");
+        try
+        {
+            while (true)
+            {
+                string? line;
+                try
+                {
+                    line = await proc.StandardOutput.ReadLineAsync(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    yield break;
+                }
+
+                if (line is null)
+                    yield break;
+
+                yield return line;
+            }
+        }
+        finally
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
+        }
     }
 
     private async Task RunAdbAsync(string verb, CancellationToken ct, params string[] args)

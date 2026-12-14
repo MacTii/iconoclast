@@ -141,6 +141,9 @@ internal sealed class AndroidDeviceService : IDeviceService
         try { await _adb.ShellAsync(serial, $"rm -f {ScreenshotRemote}", ct); } catch { /* best effort */ }
     }
 
+    public IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default)
+        => _adb.StreamLogcatAsync(serial, ct);
+
     public Task StartScreenRecordingAsync(string serial, CancellationToken ct = default)
         => _adb.StartScreenRecordAsync(serial, RecordingRemote, ct);
 

@@ -64,6 +64,9 @@ public sealed class DeviceManager
     public Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default)
         => _device.StopScreenRecordingAsync(serial, localPath, ct);
 
+    public IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default)
+        => _device.StreamLogcatAsync(serial, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 

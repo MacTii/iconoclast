@@ -133,6 +133,39 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => Task.CompletedTask; // demo: nothing is actually transferred
 
+    // Demo: emit a believable logcat stream so the Logcat tab is explorable offline.
+    public async IAsyncEnumerable<string> StreamLogcatAsync(
+        string serial,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        (string Level, string Tag, string Message)[] samples =
+        [
+            ("I", "ActivityManager", "Start proc com.android.settings for activity"),
+            ("D", "WifiService", "setWifiEnabled: true, package=android"),
+            ("I", "art", "Background concurrent copying GC freed 42MB"),
+            ("W", "BatteryStatsService", "Unable to read battery charge counter"),
+            ("D", "AudioManager", "getStreamVolume: STREAM_MUSIC level=9"),
+            ("E", "AndroidRuntime", "Caught exception in background thread (demo)"),
+            ("I", "PackageManager", "Scanning package com.facebook.katana"),
+            ("V", "InputDispatcher", "Delivering touch event to Window{demo}"),
+            ("W", "System", "ClassLoader referenced unknown path (demo)"),
+            ("I", "ConnectivityService", "Network connected: WIFI"),
+        ];
+
+        var rnd = new Random(1234);
+        var i = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            var s = samples[i % samples.Length];
+            var pid = 1200 + (i % 40);
+            var tid = pid + (i % 7);
+            yield return $"{DateTime.Now:MM-dd HH:mm:ss.fff} {pid,5} {tid,5} {s.Level} {s.Tag}: {s.Message}";
+            i++;
+            try { await Task.Delay(220 + rnd.Next(260), ct); }
+            catch (OperationCanceledException) { yield break; }
+        }
+    }
+
     // Demo: no real capture — the Screen tab shows a placeholder and a note instead.
     public Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default) => Task.CompletedTask;
     public Task StartScreenRecordingAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;

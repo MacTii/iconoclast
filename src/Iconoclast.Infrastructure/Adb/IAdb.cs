@@ -19,6 +19,9 @@ internal interface IAdb
     // file to finalize. One recording per IAdb instance.
     Task StartScreenRecordAsync(string serial, string remotePath, CancellationToken ct = default);
     Task StopScreenRecordAsync(string serial, CancellationToken ct = default);
+
+    // Live logcat; enumeration ends (and the process is killed) when the token is cancelled.
+    IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default);
 }
 
 internal sealed record AdbDevice(string Serial, string State, string? Model, string? Product, string? Name);

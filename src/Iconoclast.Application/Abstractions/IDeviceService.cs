@@ -49,4 +49,7 @@ public interface IDeviceService
     // Start/stop a screen recording; stop saves the resulting video to localPath on this PC.
     Task StartScreenRecordingAsync(string serial, CancellationToken ct = default);
     Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default);
+
+    // Live logcat stream; cancel the token to stop.
+    IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default);
 }

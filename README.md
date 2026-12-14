@@ -29,6 +29,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Photos tab · DCIM gallery with thumbnails</sub>
 
+![Iconoclast — live logcat](docs/screenshot-logcat.png)
+
+<sub>Logcat tab · live device logs, color-coded by priority</sub>
+
 </div>
 
 ---
@@ -61,13 +65,14 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 ## Features
 
-Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console · History**.
+Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console · Logcat · History**.
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
 - 🖼️ **Photos** — DCIM gallery with thumbnails; save any photo to the PC.
 - 🖥️ **Screen** — capture a screenshot (with preview) or record the screen, then save to the PC.
 - 💻 **ADB console** — run raw shell commands and read their output.
+- 📜 **Logcat** — live device logs, color-coded by priority (error / warning / info / debug), with a substring filter.
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
 - 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable) and **app size** (MB).
@@ -141,7 +146,8 @@ Invariants:
 - [x] Import the UAD-ng package database (~5,400 packages) for offline risk/descriptions
 - [ ] Real APK icons (on-device extraction)
 - [ ] Per-manufacturer catalog filtering
-- [ ] Live Logcat, connect over Wi-Fi
+- [x] Live Logcat (color-coded, filterable)
+- [ ] Connect over Wi-Fi (ADB TCP/IP)
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

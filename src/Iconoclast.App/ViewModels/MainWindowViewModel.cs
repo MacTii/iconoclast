@@ -24,6 +24,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
         Console = new ConsoleViewModel(manager);
+        Logcat = new LogcatViewModel(manager);
         History = new HistoryViewModel(manager);
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
@@ -37,6 +38,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public PhotosViewModel Photos { get; }
     public ScreenViewModel Screen { get; }
     public ConsoleViewModel Console { get; }
+    public LogcatViewModel Logcat { get; }
     public HistoryViewModel History { get; }
 
     [ObservableProperty] private Device? _selectedDevice;
@@ -225,6 +227,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Photos.SetDevice(null);
             Screen.SetDevice(null);
             Console.SetDevice(null);
+            Logcat.SetDevice(null);
             History.SetDevice(null);
             return;
         }
@@ -236,6 +239,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Photos.SetDevice(device.Serial);
         Screen.SetDevice(device.Serial);
         Console.SetDevice(device.Serial);
+        Logcat.SetDevice(device.Serial);
         History.SetDevice(device.Serial);
 
         await LoadAppsCoreAsync(device.Serial);
