@@ -35,6 +35,9 @@ public interface IDeviceService
     // Copy a file from the device to localPath on this PC.
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
 
+    // Upload a local file into the given directory on the device.
+    Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default);
+
     // Delete a file or directory on the device. Irreversible — callers confirm first.
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 

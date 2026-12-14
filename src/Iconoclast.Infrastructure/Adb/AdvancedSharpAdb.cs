@@ -38,7 +38,13 @@ internal sealed class AdvancedSharpAdb : IAdb
             ct);
     }
 
-    public async Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+    public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+        => RunAdbAsync("pull", ct, "-s", serial, "pull", remotePath, localPath);
+
+    public Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default)
+        => RunAdbAsync("push", ct, "-s", serial, "push", localPath, remotePath);
+
+    private async Task RunAdbAsync(string verb, CancellationToken ct, params string[] args)
     {
         await EnsureServerAsync(ct);
         if (_adbPath is null)
@@ -52,10 +58,10 @@ internal sealed class AdvancedSharpAdb : IAdb
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var arg in new[] { "-s", serial, "pull", remotePath, localPath })
+        foreach (var arg in args)
             psi.ArgumentList.Add(arg);
 
-        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb for pull.");
+        using var proc = Process.Start(psi) ?? throw new AdbException($"Could not start adb for {verb}.");
         var stderr = await proc.StandardError.ReadToEndAsync(ct);
         var stdout = await proc.StandardOutput.ReadToEndAsync(ct);
         await proc.WaitForExitAsync(ct);
@@ -63,7 +69,7 @@ internal sealed class AdvancedSharpAdb : IAdb
         if (proc.ExitCode != 0)
         {
             var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-            throw new AdbException($"adb pull failed: {reason.Trim()}");
+            throw new AdbException($"adb {verb} failed: {reason.Trim()}");
         }
     }
 

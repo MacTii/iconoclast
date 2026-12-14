@@ -31,6 +31,46 @@ public partial class MainWindow : Window
         await vm.Files.PullToAsync(file, localDir);
     }
 
+    private async void PushButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Upload a file to the phone",
+            AllowMultiple = false
+        });
+
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } localPath)
+            return;
+
+        await vm.Files.PushFromAsync(localPath);
+    }
+
+    private async void PhotoPullButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+        if (vm.Photos.SelectedPhoto is not { } photo)
+        {
+            vm.Photos.Status = "Select a photo first.";
+            return;
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Save photo to folder",
+            AllowMultiple = false
+        });
+
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } localDir)
+            return;
+
+        await vm.Files.PullToAsync(photo.File, localDir);
+        vm.Photos.Status = vm.Files.Status;
+    }
+
     private void FilesList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && vm.Files.OpenCommand.CanExecute(null))

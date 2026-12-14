@@ -103,6 +103,9 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _adb.PullAsync(serial, remotePath, localPath, ct);
 
+    public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
+        => _adb.PushAsync(serial, localPath, remoteDirectory, ct);
+
     public async Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
     {
         var flag = isDirectory ? "-rf" : "-f";

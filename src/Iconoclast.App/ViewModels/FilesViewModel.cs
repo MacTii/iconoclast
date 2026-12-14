@@ -63,6 +63,29 @@ public sealed partial class FilesViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
+    // Called from the view, which owns the file picker.
+    public async Task PushFromAsync(string localPath)
+    {
+        if (_serial is not { } serial || IsBusy)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            await _manager.PushAsync(serial, localPath, CurrentPath);
+            Status = $"Uploaded {System.IO.Path.GetFileName(localPath)} to {CurrentPath}";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Upload failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        await LoadAsync();
+    }
+
     // Called from the view, which owns the folder picker.
     public async Task PullToAsync(RemoteFile file, string localDirectory)
     {

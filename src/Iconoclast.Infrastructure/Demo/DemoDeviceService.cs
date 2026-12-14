@@ -13,6 +13,7 @@ internal sealed class DemoDeviceService : IDeviceService
     private const string Serial = "demo-pixel-7";
     private readonly Dictionary<string, AppState> _states = new(StringComparer.Ordinal);
     private readonly HashSet<string> _deletedFiles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(string Name, bool IsDir, long? Size)>> _addedFiles = new(StringComparer.Ordinal);
 
     public DemoDeviceService()
     {
@@ -115,7 +116,10 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
     {
         var key = string.IsNullOrWhiteSpace(path) || path == "/" ? "/sdcard" : path.TrimEnd('/');
-        var entries = FakeTree.TryGetValue(key, out var e) ? e : [];
+        var entries = FakeTree.TryGetValue(key, out var e) ? e.AsEnumerable() : [];
+        if (_addedFiles.TryGetValue(key, out var added))
+            entries = entries.Concat(added);
+
         return Task.FromResult<IReadOnlyList<RemoteFile>>(
             entries
                 .Where(x => !_deletedFiles.Contains($"{key}/{x.Name}"))
@@ -127,6 +131,18 @@ internal sealed class DemoDeviceService : IDeviceService
 
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => Task.CompletedTask; // demo: nothing is actually transferred
+
+    public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
+    {
+        var key = remoteDirectory.TrimEnd('/');
+        var name = System.IO.Path.GetFileName(localPath);
+        long? size = System.IO.File.Exists(localPath) ? new System.IO.FileInfo(localPath).Length : null;
+        if (!_addedFiles.TryGetValue(key, out var list))
+            _addedFiles[key] = list = [];
+        if (!list.Any(x => x.Name == name))
+            list.Add((name, false, size));
+        return Task.CompletedTask;
+    }
 
     public Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
     {
@@ -148,6 +164,13 @@ internal sealed class DemoDeviceService : IDeviceService
         [
             ("IMG_20261210_091512.jpg", false, 4823000),
             ("IMG_20261210_091530.jpg", false, 5102400),
+            ("IMG_20261210_134501.jpg", false, 3984512),
+            ("IMG_20261209_201233.jpg", false, 4502300),
+            ("IMG_20261208_152210.jpg", false, 5231002),
+            ("IMG_20261207_084455.jpg", false, 4110233),
+            ("IMG_20261205_173012.jpg", false, 6021004),
+            ("IMG_20261203_091500.jpg", false, 3772120),
+            ("IMG_20261201_221845.jpg", false, 4890012),
             ("VID_20261209_183000.mp4", false, 148006400),
         ],
         ["/sdcard/Download"] =

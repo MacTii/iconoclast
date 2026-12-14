@@ -58,6 +58,9 @@ public sealed class DeviceManager
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 
+    public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
+        => _device.PushAsync(serial, localPath, remoteDirectory, ct);
+
     // File deletion is irreversible, so it is not part of the reversible change log — the UI
     // confirms before calling this.
     public Task DeleteFileAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
