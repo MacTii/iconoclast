@@ -43,6 +43,7 @@ Take back control of a device the manufacturer treats as its own.
 - [Roadmap](#roadmap)
 - [Safety](#safety)
 - [Contributing](#-contributing)
+- [Credits](#credits)
 - [License](#license)
 
 ## Why Iconoclast
@@ -73,7 +74,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
 - 🔌 **Disable / enable** apps you do not want to remove.
-- 🎚️ **Risk rating** per app (UAD-ng scale): `Safe to remove` · `Advanced` · `Experts only` · `Do not remove`.
+- 🎚️ **Risk rating** per app on the UAD-ng scale (`Safe to remove` · `Advanced` · `Experts only` · `Do not remove`), backed by the **bundled UAD-ng database (~5,400 packages)** with offline lookups and short descriptions.
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
 - 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
@@ -137,8 +138,9 @@ Invariants:
 - [x] Screen: screenshot (with preview) + screen recording, save to PC
 - [ ] Live screen mirror (scrcpy)
 - [x] App sizes (MB), multi-select + batch actions, *Safe / Recommended / Aggressive* quick-select profiles
+- [x] Import the UAD-ng package database (~5,400 packages) for offline risk/descriptions
 - [ ] Real APK icons (on-device extraction)
-- [ ] Import the UAD-ng package database into SQLite (per manufacturer)
+- [ ] Per-manufacturer catalog filtering
 - [ ] Live Logcat, connect over Wi-Fi
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
@@ -156,9 +158,17 @@ Use at your own risk. Back up before larger changes.
 
 Pull requests are welcome. Entries for the risk catalog for specific manufacturers (Samsung One UI, Xiaomi HyperOS, …) are especially useful.
 
+## Credits
+
+The bundled package risk database (`src/Iconoclast.Infrastructure/Catalog/uad_lists.json`) is derived from the
+[Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)
+(UAD-ng) project — slimmed to package → removal/description. Huge thanks to the UAD-ng community for maintaining it.
+
 ## License
 
-[MIT](LICENSE). Note: if you import the package list from UAD-ng (GPL-3.0), consider license compatibility.
+Iconoclast's own code is [MIT](LICENSE). The bundled UAD-ng package list is distributed under **GPL-3.0** by its
+authors; it is included here for the same debloating purpose. If you redistribute a build, keep this attribution and
+review GPL-3.0 compatibility for your use.
 
 ---
 

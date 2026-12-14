@@ -97,6 +97,22 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void Catalog_LoadsUadDatabaseAndAppliesCuratedOverrides()
+    {
+        var catalog = new Iconoclast.Infrastructure.Catalog.EmbeddedPackageCatalog();
+
+        // Imported from the UAD-ng database.
+        Assert.True(catalog.TryGet("org.lineageos.jelly", out var jelly));
+        Assert.Equal(Iconoclast.Domain.Applications.RiskLevel.Recommended, jelly!.Risk);
+
+        // Curated override keeps our friendlier wording.
+        Assert.True(catalog.TryGet("com.facebook.katana", out var fb));
+        Assert.Contains("preinstalled", fb!.Description);
+
+        Assert.False(catalog.TryGet("com.example.not.a.real.package", out _));
+    }
+
+    [Fact]
     public void ParseStatSizes_ReadsSizeAndPathAndSkipsErrors()
     {
         var output = "36864|/data/app/com.a/base.apk\n9437184|/data/app/com.b/base.apk\nstat: '/x': No such file";

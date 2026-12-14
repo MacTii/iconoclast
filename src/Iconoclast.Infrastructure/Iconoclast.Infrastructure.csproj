@@ -7,6 +7,11 @@
     <InternalsVisibleTo Include="Iconoclast.Infrastructure.Tests" />
   </ItemGroup>
 
+  <!-- UAD-ng package database (slimmed to package → removal/description). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Catalog\uad_lists.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="AdvancedSharpAdbClient" Version="3.7.17" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
