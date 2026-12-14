@@ -477,6 +477,8 @@
             <Button Content="{Binding RecordButtonText}" Command="{Binding ToggleRecordingCommand}" />
             <Button Content="Save screenshot to PC…" Click="ScreenSaveButton_Click"
                     ToolTip.Tip="Copy the last screenshot to a folder on this PC." />
+            <Button Content="Live mirror (scrcpy)" Command="{Binding MirrorCommand}"
+                    ToolTip.Tip="Open a live, interactive mirror of the phone in a separate window. Requires scrcpy." />
           </StackPanel>
 
           <Border Grid.Row="1" CornerRadius="10" Background="#1A1A20" Padding="8">

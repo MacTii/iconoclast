@@ -69,6 +69,23 @@ public sealed partial class ScreenViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task MirrorAsync()
+    {
+        if (_serial is not { } serial)
+            return;
+
+        try
+        {
+            await _manager.StartScreenMirrorAsync(serial);
+            Status = "Live mirror opened in a separate window (scrcpy).";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    [RelayCommand]
     private async Task ToggleRecordingAsync()
     {
         if (_serial is not { } serial || IsBusy)

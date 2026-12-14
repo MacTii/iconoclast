@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
@@ -296,6 +297,31 @@ internal sealed class AndroidDeviceService : IDeviceService
 
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)
         => _adb.DisconnectAsync(endpoint, ct);
+
+    public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default)
+    {
+        var scrcpy = ScrcpyLocator.Locate()
+            ?? throw new AdbException(
+                "scrcpy was not found. Put scrcpy.exe in a 'tools/scrcpy' folder next to the app "
+                + "(or on PATH), then try again. Download it from https://github.com/Genymobile/scrcpy.");
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = scrcpy,
+            UseShellExecute = false
+        };
+        foreach (var arg in new[] { "-s", serial, "--window-title", $"Iconoclast — {serial}" })
+            psi.ArgumentList.Add(arg);
+
+        // Point scrcpy at the same adb binary we use, so it talks to our running adb server
+        // instead of its bundled adb starting a second server on a mismatched version.
+        if (AdbLocator.Locate() is { } adb)
+            psi.Environment["ADB"] = adb;
+
+        // scrcpy owns its own SDL window and lifetime; we fire it off and don't track the process.
+        Process.Start(psi);
+        return Task.CompletedTask;
+    }
 
     private async Task<string?> GetWifiIpAsync(string serial, CancellationToken ct)
     {

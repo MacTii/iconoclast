@@ -60,4 +60,8 @@ public interface IDeviceService
 
     // Drop a Wi-Fi connection (adb disconnect ip:port). The device keeps listening.
     Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default);
+
+    // Launch a live screen mirror (scrcpy) in its own window. Throws a clear message when
+    // scrcpy is not installed. Returns once the external process has been started.
+    Task StartScreenMirrorAsync(string serial, CancellationToken ct = default);
 }

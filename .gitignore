@@ -12,8 +12,9 @@ obj/
 .vscode/
 
 ## Iconoclast
-# Bundled platform tools (adb.exe etc.) are added on demand, not committed
+# Bundled platform tools (adb.exe, scrcpy) are added on demand, not committed
 tools/adb/
+tools/scrcpy/
 *.db
 *.db-shm
 *.db-wal

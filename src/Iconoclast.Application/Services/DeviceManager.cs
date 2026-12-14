@@ -75,6 +75,9 @@ public sealed class DeviceManager
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)
         => _device.DisconnectWifiAsync(endpoint, ct);
 
+    public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default)
+        => _device.StartScreenMirrorAsync(serial, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 
