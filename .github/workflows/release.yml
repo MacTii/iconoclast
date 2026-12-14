@@ -14,10 +14,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
 
@@ -45,10 +45,14 @@ jobs:
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
           "ZIP=dist/$name.zip" >> $env:GITHUB_ENV
 
-      - uses: actions/upload-artifact@v4
+      # A tagged build goes into the release instead: release files do not count against the
+      # account's artifact storage, which a 40 MB zip per run would soon fill.
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type != 'tag'
         with:
           name: iconoclast-win-x64
           path: ${{ env.ZIP }}
+          retention-days: 3
 
       - name: GitHub release
         if: github.ref_type == 'tag'
