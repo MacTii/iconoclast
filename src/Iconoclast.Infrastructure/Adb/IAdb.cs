@@ -9,6 +9,10 @@ internal interface IAdb
 
     // Returns the full stdout text of the shell command (joined lines).
     Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
+
+    // Copies a file from the device to localPath. Runs the bundled adb executable directly
+    // (adb pull) rather than the client's sync service, to avoid version-specific sync APIs.
+    Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
 }
 
 internal sealed record AdbDevice(string Serial, string State, string? Model, string? Product, string? Name);

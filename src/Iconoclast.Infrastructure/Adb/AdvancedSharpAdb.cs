@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
@@ -35,6 +36,35 @@ internal sealed class AdvancedSharpAdb : IAdb
         return await Task.Run(
             () => string.Join('\n', _client.ExecuteRemoteEnumerable(command, device, Encoding.UTF8)),
             ct);
+    }
+
+    public async Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+    {
+        await EnsureServerAsync(ct);
+        if (_adbPath is null)
+            throw new AdbNotFoundException();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = _adbPath,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-s", serial, "pull", remotePath, localPath })
+            psi.ArgumentList.Add(arg);
+
+        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb for pull.");
+        var stderr = await proc.StandardError.ReadToEndAsync(ct);
+        var stdout = await proc.StandardOutput.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct);
+
+        if (proc.ExitCode != 0)
+        {
+            var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+            throw new AdbException($"adb pull failed: {reason.Trim()}");
+        }
     }
 
     private async Task EnsureServerAsync(CancellationToken ct)

@@ -32,5 +32,11 @@ public interface IDeviceService
     Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default);
     Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default);
 
+    // Copy a file from the device to localPath on this PC.
+    Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
+
+    // Delete a file or directory on the device. Irreversible — callers confirm first.
+    Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
+
     Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default);
 }

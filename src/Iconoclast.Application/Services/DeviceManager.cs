@@ -55,6 +55,14 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
         => _device.GetSpecificationAsync(serial, ct);
 
+    public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+        => _device.PullAsync(serial, remotePath, localPath, ct);
+
+    // File deletion is irreversible, so it is not part of the reversible change log — the UI
+    // confirms before calling this.
+    public Task DeleteFileAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
+        => _device.DeleteAsync(serial, remotePath, isDirectory, ct);
+
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 

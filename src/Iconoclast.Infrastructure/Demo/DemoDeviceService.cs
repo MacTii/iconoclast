@@ -12,6 +12,7 @@ internal sealed class DemoDeviceService : IDeviceService
 {
     private const string Serial = "demo-pixel-7";
     private readonly Dictionary<string, AppState> _states = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _deletedFiles = new(StringComparer.Ordinal);
 
     public DemoDeviceService()
     {
@@ -117,10 +118,20 @@ internal sealed class DemoDeviceService : IDeviceService
         var entries = FakeTree.TryGetValue(key, out var e) ? e : [];
         return Task.FromResult<IReadOnlyList<RemoteFile>>(
             entries
+                .Where(x => !_deletedFiles.Contains($"{key}/{x.Name}"))
                 .Select(x => new RemoteFile { Name = x.Name, Path = $"{key}/{x.Name}", IsDirectory = x.IsDir, SizeBytes = x.Size })
                 .OrderByDescending(f => f.IsDirectory)
                 .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList());
+    }
+
+    public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+        => Task.CompletedTask; // demo: nothing is actually transferred
+
+    public Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
+    {
+        _deletedFiles.Add(remotePath);
+        return Task.CompletedTask;
     }
 
     private static readonly Dictionary<string, (string Name, bool IsDir, long? Size)[]> FakeTree = new(StringComparer.Ordinal)

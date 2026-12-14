@@ -186,10 +186,14 @@
       <!-- ===================== Files ===================== -->
       <TabItem Header="Files">
         <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding Files}">
-          <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="0,0,0,8">
             <Button Grid.Column="0" Content="⬆ Up" Command="{Binding UpCommand}" />
             <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshCommand}" />
             <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding CurrentPath}" IsReadOnly="True" />
+            <Button Grid.Column="3" Content="Save to PC…" Margin="8,0,0,0" Click="PullButton_Click"
+                    ToolTip.Tip="Copy the selected file from the phone to a folder on this PC." />
+            <Button Grid.Column="4" Content="Delete" Margin="8,0,0,0" Command="{Binding DeleteCommand}"
+                    ToolTip.Tip="Permanently delete the selected item on the phone (click twice to confirm)." />
           </Grid>
 
           <ListBox Grid.Row="1" x:Name="FilesList"

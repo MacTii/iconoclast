@@ -83,6 +83,20 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParseLsNames_SplitsDirectoriesFromFilesAndSkipsNoise()
+    {
+        var output = "./\n../\nDCIM/\nDownload/\nbackup.zip\nnotes.txt\nls: ./secret: Permission denied";
+
+        var items = AndroidOutputParser.ParseLsNames(output);
+
+        Assert.Equal(4, items.Count);
+        Assert.Contains(items, i => i.Name == "DCIM" && i.IsDirectory);
+        Assert.Contains(items, i => i.Name == "backup.zip" && !i.IsDirectory);
+        Assert.DoesNotContain(items, i => i.Name is "." or "..");
+        Assert.DoesNotContain(items, i => i.Name.Contains("Permission"));
+    }
+
+    [Fact]
     public void ParseMemInfo_ReadsTotalAndAvailableInBytes()
     {
         var output = """

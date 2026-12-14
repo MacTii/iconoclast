@@ -21,6 +21,12 @@ public sealed partial class FilesViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _status = "No device.";
 
+    // A second Delete click on the same entry confirms it — avoids a modal dialog while
+    // still guarding an irreversible action.
+    private RemoteFile? _pendingDelete;
+
+    partial void OnSelectedEntryChanged(RemoteFile? value) => _pendingDelete = null;
+
     public void SetDevice(string? serial)
     {
         _serial = serial;
@@ -55,6 +61,60 @@ public sealed partial class FilesViewModel : ObservableObject
             return LoadAsync();
         }
         return Task.CompletedTask;
+    }
+
+    // Called from the view, which owns the folder picker.
+    public async Task PullToAsync(RemoteFile file, string localDirectory)
+    {
+        if (_serial is not { } serial || IsBusy)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var localPath = System.IO.Path.Combine(localDirectory, file.Name);
+            await _manager.PullAsync(serial, file.Path, localPath);
+            Status = $"Saved to {localPath}";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Pull failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync()
+    {
+        if (_serial is not { } serial || SelectedEntry is not { } entry || IsBusy)
+            return;
+
+        if (!ReferenceEquals(_pendingDelete, entry))
+        {
+            _pendingDelete = entry;
+            Status = $"Click Delete again to permanently remove \"{entry.Name}\".";
+            return;
+        }
+
+        _pendingDelete = null;
+        IsBusy = true;
+        try
+        {
+            await _manager.DeleteFileAsync(serial, entry.Path, entry.IsDirectory);
+            Status = $"Deleted \"{entry.Name}\".";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Delete failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        await LoadAsync();
     }
 
     private async Task LoadAsync()

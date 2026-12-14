@@ -100,6 +100,19 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => _adb.ShellAsync(serial, command, ct);
 
+    public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
+        => _adb.PullAsync(serial, remotePath, localPath, ct);
+
+    public async Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
+    {
+        var flag = isDirectory ? "-rf" : "-f";
+        var output = (await _adb.ShellAsync(serial, $"rm {flag} \"{remotePath}\"", ct)).Trim();
+
+        // rm is silent on success; any output here signals a failure (permission, read-only, …).
+        if (output.Length > 0)
+            throw new AdbException($"Delete failed: {output}");
+    }
+
     public async Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
     {
         var props = AndroidOutputParser.ParseGetProp(await _adb.ShellAsync(serial, "getprop", ct));
