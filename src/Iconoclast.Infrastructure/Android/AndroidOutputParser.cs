@@ -27,6 +27,14 @@ internal static class AndroidOutputParser
         return result;
     }
 
+    // From "pm path <package>": one "package:<apk path>" line per APK, the base APK first and
+    // then any splits. Empty when the package has no APK on the device.
+    public static IReadOnlyList<string> ParsePmPath(string output) =>
+        Lines(output)
+            .Where(line => line.StartsWith("package:/", StringComparison.Ordinal))
+            .Select(line => line["package:".Length..])
+            .ToList();
+
     // From "pm list packages -f": package:<apk path>=<package>. A package known to the system
     // but with no APK on the device (e.g. a preload stub that was removed) is listed with the
     // literal path "null" and left out.

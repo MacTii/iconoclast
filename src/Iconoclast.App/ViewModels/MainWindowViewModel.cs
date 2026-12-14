@@ -22,6 +22,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _manager = manager;
         _appearance = new AppAppearanceLoader(manager);
+        Details = new AppDetailsViewModel(manager);
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -81,6 +82,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(BrandFilterText))]
     private Device? _selectedDevice;
     [ObservableProperty] private AppRowViewModel? _selectedApp;
+
+    public AppDetailsViewModel Details { get; }
+
+    // Details are read-only and per row, so they load outside the device-operation queue:
+    // moving the highlight should never wait behind a long batch action.
+    partial void OnSelectedAppChanged(AppRowViewModel? value) =>
+        _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null ? null : value);
 
     // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
     public string WifiButtonText =>
@@ -213,7 +221,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusMessage = $"Undone: {last.PackageName}.";
     });
 
-    // Actions apply to every checked row, or to the focused row when nothing is checked.
     private Task ApplyToSelectedAsync(ChangeAction action, string verb) => RunAsync(async () =>
     {
         if (SelectedDevice is not { } device)
@@ -222,9 +229,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var targets = CheckedRows();
-        if (targets.Count == 0 && SelectedApp is { } focused)
-            targets = [focused];
+        var targets = TargetRows();
         if (targets.Count == 0)
         {
             StatusMessage = "Select an app (or tick several) first.";
@@ -270,6 +275,91 @@ public sealed partial class MainWindowViewModel : ObservableObject
     });
 
     private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
+
+    // What an action applies to: every ticked row, or the highlighted row when none is ticked.
+    private List<AppRowViewModel> TargetRows()
+    {
+        var targets = CheckedRows();
+        if (targets.Count == 0 && SelectedApp is { } focused)
+            targets = [focused];
+        return targets;
+    }
+
+    // Called by the view once the user has picked a folder. Worth doing before removing an app
+    // the phone cannot reinstall by itself (e.g. one that came from an APK file).
+    public Task BackupApksToAsync(string localDirectory) => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device)
+            return;
+        var targets = TargetRows();
+        if (targets.Count == 0)
+        {
+            StatusMessage = "Select an app (or tick several) to back up.";
+            return;
+        }
+
+        int saved = 0, files = 0, failed = 0;
+        foreach (var row in targets)
+        {
+            StatusMessage = $"Backing up {row.DisplayName} ({saved + failed + 1}/{targets.Count})…";
+            try
+            {
+                var written = await _manager.BackupApkAsync(device.Serial, row.PackageName, localDirectory);
+                if (written.Count == 0)
+                {
+                    failed++;
+                    continue;
+                }
+                saved++;
+                files += written.Count;
+            }
+            catch (Exception) when (targets.Count > 1)
+            {
+                // In a batch one unreadable APK should not abort the rest; a single app reports why.
+                failed++;
+            }
+        }
+
+        StatusMessage = failed == 0
+            ? $"Backed up {saved} app(s), {files} APK file(s), to {localDirectory}."
+            : $"Backed up {saved} app(s) to {localDirectory}; {failed} could not be copied (no APK on the phone or no access).";
+    });
+
+    public string? ExportSelection()
+    {
+        var packages = CheckedRows().Select(r => r.PackageName).ToList();
+        if (packages.Count == 0)
+        {
+            StatusMessage = "Tick the apps to export first.";
+            return null;
+        }
+        StatusMessage = $"Exported {packages.Count} ticked apps.";
+        return SelectionFile.Write(packages, SelectedDevice?.DisplayName);
+    }
+
+    public void ImportSelection(string json)
+    {
+        IReadOnlyList<string> packages;
+        try
+        {
+            packages = SelectionFile.Read(json);
+        }
+        catch (FormatException ex)
+        {
+            StatusMessage = ex.Message;
+            return;
+        }
+
+        var wanted = packages.ToHashSet(StringComparer.Ordinal);
+        foreach (var app in _allApps)
+            app.IsSelected = wanted.Contains(app.PackageName);
+        UpdateSelectedCount();
+
+        var missing = wanted.Count - SelectedCount;
+        StatusMessage = missing == 0
+            ? $"Ticked {SelectedCount} apps from the file. Review, then pick an action."
+            : $"Ticked {SelectedCount} apps from the file; {missing} are not on this phone.";
+    }
 
     // Tick apps by risk tier so a whole profile can be actioned in one go.
     [RelayCommand]

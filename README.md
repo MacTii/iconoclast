@@ -77,6 +77,9 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
 - 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
 - 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** (MB), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
+- 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
+- 💾 **APK backup** — copy the APKs of the highlighted or ticked apps (base + splits) to the PC before removing them, so they can be reinstalled even after a factory reset.
+- 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
 - ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
@@ -152,6 +155,7 @@ Invariants:
 - [x] Per-manufacturer filtering (brand-only app view)
 - [x] Live Logcat (color-coded, filterable)
 - [x] Connect over Wi-Fi (ADB TCP/IP)
+- [x] App details panel with permissions, APK backup, selection export/import
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

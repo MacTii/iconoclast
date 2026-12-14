@@ -268,7 +268,7 @@
                       ToolTip.Tip="Show only the phone maker's own preinstalled packages — the usual bloat." />
           </Grid>
 
-          <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="0,0,0,8">
+          <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8">
             <TextBlock Grid.Column="0" Text="Quick select:" VerticalAlignment="Center" Opacity="0.7" Margin="0,0,8,0" />
             <Button Grid.Column="1" Content="Safe" Command="{Binding SelectProfileCommand}" CommandParameter="Safe"
                     ToolTip.Tip="Tick every app that is safe to remove." />
@@ -278,12 +278,17 @@
                     ToolTip.Tip="Tick everything debloatable, experts-only included — review carefully." />
             <Button Grid.Column="4" Content="Clear" Margin="6,0,0,0" Command="{Binding SelectProfileCommand}" CommandParameter="None"
                     ToolTip.Tip="Untick all apps." />
-            <TextBlock Grid.Column="6" VerticalAlignment="Center" FontWeight="SemiBold">
+            <Button Grid.Column="6" Content="Export…" Click="ExportSelection_Click"
+                    ToolTip.Tip="Save the ticked apps to a file, to repeat the same debloat on another phone." />
+            <Button Grid.Column="7" Content="Import…" Margin="6,0,16,0" Click="ImportSelection_Click"
+                    ToolTip.Tip="Tick the apps listed in a saved selection file. Nothing changes until you pick an action." />
+            <TextBlock Grid.Column="8" VerticalAlignment="Center" FontWeight="SemiBold">
               <Run Text="{Binding SelectedCount}" /><Run Text=" selected" />
             </TextBlock>
           </Grid>
 
-          <DataGrid Grid.Row="2"
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+          <DataGrid Grid.Column="0"
                     x:Name="AppsGrid"
                     ItemsSource="{Binding Apps}"
                     SelectedItem="{Binding SelectedApp}"
@@ -313,10 +318,11 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="App" Width="2*" SortMemberPath="DisplayName">
+              <DataGridTemplateColumn Header="App" Width="*" MinWidth="230" SortMemberPath="DisplayName">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10"
+                                ToolTip.Tip="{Binding RiskDescription}">
                       <Panel Width="32" Height="32">
                         <Border CornerRadius="16" Background="{Binding AvatarBrush}"
                                 IsVisible="{Binding Icon, Converter={StaticResource IsNull}}">
@@ -352,18 +358,78 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="What it is" Width="2*">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding RiskDescription}" TextWrapping="Wrap"
-                               MaxLines="2" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" Margin="0,4"
-                               ToolTip.Tip="{Binding RiskDescription}" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
+
+          <!-- Details of the highlighted row. -->
+          <Border Grid.Column="1" Width="300" Margin="8,0,0,0" Padding="14" CornerRadius="10"
+                  Background="#1E1E24" IsVisible="{Binding Details.HasApp}">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+              <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,10">
+                <TextBlock Text="{Binding Details.App.DisplayName}" FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details.App.PackageName}" Opacity="0.5" FontSize="11" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details.App.RiskDescription}" FontSize="12" Opacity="0.85" Margin="0,6,0,0"
+                           TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Details.App.RiskDescription}"
+                           IsVisible="{Binding Details.App.RiskDescription, Converter={StaticResource IsNotNull}}" />
+              </StackPanel>
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+                <Grid.Styles>
+                  <Style Selector="TextBlock">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Margin" Value="0,2" />
+                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                  </Style>
+                </Grid.Styles>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Details.Version}" ToolTip.Tip="{Binding Details.Version}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Android" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Details.Sdk}" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Source" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Details.Source}" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Installed" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Details.Installed}" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Updated" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Details.Updated}" />
+              </Grid>
+              <StackPanel Grid.Row="2" Spacing="2" Margin="0,0,0,6">
+                <TextBlock Text="Permissions" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Details.PermissionSummary}" Opacity="0.6" FontSize="11" />
+              </StackPanel>
+              <StackPanel Grid.Row="3">
+                <TextBlock Text="Loading…" Opacity="0.6" FontSize="12" IsVisible="{Binding Details.IsLoading}" />
+                <TextBlock Text="{Binding Details.Error}" Foreground="#EF5350" FontSize="12" TextWrapping="Wrap"
+                           IsVisible="{Binding Details.Error, Converter={StaticResource IsNotNull}}" />
+              </StackPanel>
+              <ScrollViewer Grid.Row="4">
+                <ItemsControl ItemsSource="{Binding Details.Permissions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*" Margin="0,2" ToolTip.Tip="{Binding Name}">
+                        <Panel Grid.Column="0" Width="18">
+                          <TextBlock Text="●" Foreground="#66BB6A" FontSize="10" VerticalAlignment="Center"
+                                     IsVisible="{Binding Granted}" />
+                          <TextBlock Text="○" Opacity="0.4" FontSize="10" VerticalAlignment="Center"
+                                     IsVisible="{Binding !Granted}" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding ShortName}" FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Classes.sensitive="{Binding IsSensitive}">
+                          <TextBlock.Styles>
+                            <Style Selector="TextBlock.sensitive">
+                              <Setter Property="Foreground" Value="#FFB74D" />
+                              <Setter Property="FontWeight" Value="SemiBold" />
+                            </Style>
+                          </TextBlock.Styles>
+                        </TextBlock>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+          </Grid>
 
           <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <TextBlock Text="Applies to ticked apps, or the highlighted row:" VerticalAlignment="Center"
@@ -376,6 +442,8 @@
                     ToolTip.Tip="Deactivates the app — it stops running and disappears from the menu, but stays in the system." />
             <Button Content="Enable" Command="{Binding EnableCommand}"
                     ToolTip.Tip="Reactivates a previously disabled app." />
+            <Button Content="Back up APK…" Click="BackupApk_Click" Margin="8,0,0,0"
+                    ToolTip.Tip="Copy the app's APK files (with splits) to this PC, so it can be reinstalled even after a factory reset." />
           </StackPanel>
         </Grid>
       </TabItem>

@@ -183,6 +183,35 @@ internal sealed class DemoDeviceService : IDeviceService
         => Task.FromResult(serial.Contains(':') ? serial : "192.168.1.50:5555");
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default) => Task.CompletedTask;
     public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
+    {
+        const string p = "android.permission.";
+        return Task.FromResult(new AppDetails
+        {
+            VersionName = "412.0.0.31.104",
+            VersionCode = 412003104,
+            MinSdk = 28,
+            TargetSdk = 34,
+            FirstInstalled = new DateTime(2026, 1, 12, 9, 30, 0),
+            LastUpdated = new DateTime(2026, 11, 28, 18, 4, 0),
+            Installer = "com.android.vending",
+            Permissions =
+            [
+                new AppPermission(p + "ACCESS_FINE_LOCATION", true, true),
+                new AppPermission(p + "CAMERA", true, true),
+                new AppPermission(p + "READ_CONTACTS", true, true),
+                new AppPermission(p + "RECORD_AUDIO", false, true),
+                new AppPermission(p + "READ_PHONE_STATE", false, true),
+                new AppPermission(p + "INTERNET", true, false),
+                new AppPermission(p + "RECEIVE_BOOT_COMPLETED", true, false),
+                new AppPermission(p + "WAKE_LOCK", true, false)
+            ]
+        });
+    }
+
+    public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
+        => throw new InvalidOperationException("APK backup needs a real phone — demo apps have no APK files.");
+
     // Demo apps already carry their labels and have no real APKs to read icons from.
     public Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
         => Task.FromResult<AppAppearance?>(null);

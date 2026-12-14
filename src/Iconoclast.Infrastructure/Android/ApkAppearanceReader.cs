@@ -62,16 +62,8 @@ internal sealed class ApkAppearanceReader
         return new ApkSource(archive, table);
     }
 
-    // `pm path` lists the base APK first, then any splits.
-    private async Task<IReadOnlyList<string>> ListApkPathsAsync(string serial, string package, CancellationToken ct)
-    {
-        var output = await _adb.ShellAsync(serial, $"pm path {Shell.Package(package)}", ct);
-        return output.Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => line.StartsWith("package:", StringComparison.Ordinal))
-            .Select(line => line["package:".Length..])
-            .ToList();
-    }
+    private async Task<IReadOnlyList<string>> ListApkPathsAsync(string serial, string package, CancellationToken ct) =>
+        AndroidOutputParser.ParsePmPath(await _adb.ShellAsync(serial, $"pm path {Shell.Package(package)}", ct));
 
     private static bool IsDensitySplit(string path)
     {

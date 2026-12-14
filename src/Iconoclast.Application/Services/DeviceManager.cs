@@ -82,6 +82,13 @@ public sealed class DeviceManager
     public Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
         => _device.GetAppAppearanceAsync(serial, package, apkPath, ct);
 
+    public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
+        => _device.GetAppDetailsAsync(serial, package, ct);
+
+    // Copies files off the phone without changing it, so nothing goes to the change log.
+    public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
+        => _device.BackupApkAsync(serial, package, localDirectory, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 

@@ -341,6 +341,39 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
         => _appearance.ReadAsync(serial, package, apkPath, ct);
 
+    public async Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
+        => PackageDumpParser.Parse(await _adb.ShellAsync(serial, $"dumpsys package {Shell.Package(package)}", ct));
+
+    public async Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
+    {
+        var remotePaths = AndroidOutputParser.ParsePmPath(
+            await _adb.ShellAsync(serial, $"pm path {Shell.Package(package)}", ct));
+        if (remotePaths.Count == 0)
+            return [];
+
+        // One folder per app keeps a split set together, which is how it must be reinstalled
+        // (adb install-multiple). The package name was validated above, so it is safe as a folder.
+        var target = Directory.CreateDirectory(Path.Combine(localDirectory, package)).FullName;
+        var written = new List<string>();
+        foreach (var remote in remotePaths)
+        {
+            var local = Path.Combine(target, SafeLocalName(remote));
+            await _adb.PullAsync(serial, remote, local, ct);
+            written.Add(local);
+        }
+        return written;
+    }
+
+    // The remote file name comes from the device, so it must not be able to step outside the
+    // backup folder or carry characters Windows rejects.
+    private static string SafeLocalName(string remotePath)
+    {
+        var name = remotePath[(remotePath.LastIndexOf('/') + 1)..];
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim('.', ' ');
+        return cleaned.Length == 0 ? "base.apk" : cleaned;
+    }
+
     private async Task<string?> GetWifiIpAsync(string serial, CancellationToken ct)
     {
         var ip = AndroidOutputParser.ParseWlanIp(await _adb.ShellAsync(serial, "ip -o -f inet addr show wlan0", ct));

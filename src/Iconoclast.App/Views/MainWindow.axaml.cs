@@ -88,6 +88,66 @@ public partial class MainWindow : Window
         await vm.Screen.SaveScreenshotToAsync(localDir);
     }
 
+    private async void BackupApk_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Back up APKs to folder",
+            AllowMultiple = false
+        });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } localDir)
+            return;
+
+        await vm.BackupApksToAsync(localDir);
+    }
+
+    private static readonly FilePickerFileType SelectionFileType = new("Iconoclast selection") { Patterns = ["*.json"] };
+
+    private async void ExportSelection_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || vm.ExportSelection() is not { } json)
+            return;
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export selection",
+            SuggestedFileName = "iconoclast-selection.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [SelectionFileType]
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return;
+
+        await File.WriteAllTextAsync(path, json);
+        vm.StatusMessage = $"Selection saved to {path}.";
+    }
+
+    private async void ImportSelection_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import selection",
+            AllowMultiple = false,
+            FileTypeFilter = [SelectionFileType]
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path)
+            return;
+
+        // A selection is a short list of names; anything far bigger is not one of ours.
+        if (new FileInfo(path).Length > 1024 * 1024)
+        {
+            vm.StatusMessage = "This file is too large to be a selection file.";
+            return;
+        }
+        vm.ImportSelection(await File.ReadAllTextAsync(path));
+    }
+
     private void FilesList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && vm.Files.OpenCommand.CanExecute(null))

@@ -70,4 +70,11 @@ public interface IDeviceService
     // as opposed to an AppAppearance whose parts are null because the app declares none.
     // apkPath is a hint that saves resolving the path again.
     Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default);
+
+    // Version, install dates and permissions as the package manager reports them.
+    Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default);
+
+    // Copy the app's APK files (the base APK plus any splits) into localDirectory. Returns the
+    // local paths written; empty when the app has no APK on the device.
+    Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default);
 }
