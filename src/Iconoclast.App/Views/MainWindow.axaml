@@ -78,9 +78,9 @@
 
               <Grid>
                 <!-- Connected device -->
-                <StackPanel Orientation="Horizontal" Spacing="24" IsVisible="{Binding HasDevice}">
+                <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasDevice}">
                   <!-- Phone silhouette -->
-                  <Border Width="122" Height="232" CornerRadius="24" Background="#14141A"
+                  <Border Grid.Column="0" Width="122" Height="232" CornerRadius="24" Background="#14141A"
                           BorderBrush="#3C3C48" BorderThickness="2" Padding="7">
                     <Grid RowDefinitions="Auto,*,Auto">
                       <Border Grid.Row="0" Height="4" Width="32" CornerRadius="2" Background="#3C3C48"
@@ -107,7 +107,7 @@
                   </Border>
 
                   <!-- Identity -->
-                  <StackPanel VerticalAlignment="Center" Spacing="8">
+                  <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" Spacing="8">
                     <TextBlock Text="{Binding SelectedDevice.Manufacturer}" FontSize="12"
                                FontWeight="SemiBold" Foreground="#9B8CFF" />
                     <TextBlock Text="{Binding SelectedDevice.Model}" FontSize="27" FontWeight="Bold" />
@@ -130,7 +130,16 @@
                     <TextBlock Text="{Binding SelectedDevice.Serial}" FontFamily="Consolas,Menlo,monospace"
                                FontSize="11" Opacity="0.5" Margin="0,2,0,0" />
                   </StackPanel>
-                </StackPanel>
+
+                  <!-- Device-level maintenance action, in the hero's spare space rather than orphaned below. -->
+                  <Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding TrimCachesCommand}"
+                          ToolTip.Tip="Deletes temporary cache files of all apps to free up space.">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="&#x1F9F9;" />
+                      <TextBlock Text="Clear app cache" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
 
                 <!-- No device -->
                 <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding !HasDevice}">
@@ -215,10 +224,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <Button Content="Clear app cache (all apps)" Command="{Binding TrimCachesCommand}"
-                    HorizontalAlignment="Left"
-                    ToolTip.Tip="Deletes temporary cache files of all apps to free up space." />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
