@@ -76,7 +76,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
 - 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
-- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** (MB), and each app's **real launcher icon** read straight from its APK on the device.
+- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** (MB), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
 - ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
@@ -122,10 +122,11 @@ src/
   Iconoclast.Application      contracts (IDeviceService, IChangeLog, IPackageCatalog)
                              + DeviceManager  (action → log → undo)
   Iconoclast.Infrastructure   AdvancedSharpAdbClient behind IAdb, AndroidDeviceService,
-                             SQLite (change log), risk catalog, DemoDeviceService
+                             SQLite (change log), risk catalog, DemoDeviceService,
+                             APK reader (manifest + resources.arsc, SkiaSharp icon renderer)
   Iconoclast.App              UI: Avalonia + MVVM (CommunityToolkit.Mvvm)
 tests/
-  Iconoclast.Infrastructure.Tests   tests for the pm/dumpsys/df output parser
+  Iconoclast.Infrastructure.Tests   tests for the device output parsers and shell quoting
 ```
 
 Invariants:
