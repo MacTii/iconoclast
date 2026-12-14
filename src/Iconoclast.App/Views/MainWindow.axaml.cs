@@ -71,6 +71,23 @@ public partial class MainWindow : Window
         vm.Photos.Status = vm.Files.Status;
     }
 
+    private async void ScreenSaveButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Save screenshot to folder",
+            AllowMultiple = false
+        });
+
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } localDir)
+            return;
+
+        await vm.Screen.SaveScreenshotToAsync(localDir);
+    }
+
     private void FilesList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && vm.Files.OpenCommand.CanExecute(null))

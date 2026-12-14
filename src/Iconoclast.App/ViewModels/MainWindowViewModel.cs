@@ -22,6 +22,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _manager = manager;
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
+        Screen = new ScreenViewModel(manager);
         Console = new ConsoleViewModel(manager);
         History = new HistoryViewModel(manager);
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
@@ -34,6 +35,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public FilesViewModel Files { get; }
     public PhotosViewModel Photos { get; }
+    public ScreenViewModel Screen { get; }
     public ConsoleViewModel Console { get; }
     public HistoryViewModel History { get; }
 
@@ -164,6 +166,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Specs.Clear();
             Files.SetDevice(null);
             Photos.SetDevice(null);
+            Screen.SetDevice(null);
             Console.SetDevice(null);
             History.SetDevice(null);
             return;
@@ -174,6 +177,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         Files.SetDevice(device.Serial);
         Photos.SetDevice(device.Serial);
+        Screen.SetDevice(device.Serial);
         Console.SetDevice(device.Serial);
         History.SetDevice(device.Serial);
 

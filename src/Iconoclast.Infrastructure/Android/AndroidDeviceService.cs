@@ -106,6 +106,26 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
         => _adb.PushAsync(serial, localPath, remoteDirectory, ct);
 
+    private const string ScreenshotRemote = "/sdcard/iconoclast_screen.png";
+    private const string RecordingRemote = "/sdcard/iconoclast_rec.mp4";
+
+    public async Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default)
+    {
+        await _adb.ShellAsync(serial, $"screencap -p {ScreenshotRemote}", ct);
+        await _adb.PullAsync(serial, ScreenshotRemote, localPath, ct);
+        try { await _adb.ShellAsync(serial, $"rm -f {ScreenshotRemote}", ct); } catch { /* best effort */ }
+    }
+
+    public Task StartScreenRecordingAsync(string serial, CancellationToken ct = default)
+        => _adb.StartScreenRecordAsync(serial, RecordingRemote, ct);
+
+    public async Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default)
+    {
+        await _adb.StopScreenRecordAsync(serial, ct);
+        await _adb.PullAsync(serial, RecordingRemote, localPath, ct);
+        try { await _adb.ShellAsync(serial, $"rm -f {RecordingRemote}", ct); } catch { /* best effort */ }
+    }
+
     public async Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
     {
         var flag = isDirectory ? "-rf" : "-f";

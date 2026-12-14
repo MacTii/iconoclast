@@ -132,6 +132,11 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => Task.CompletedTask; // demo: nothing is actually transferred
 
+    // Demo: no real capture — the Screen tab shows a placeholder and a note instead.
+    public Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default) => Task.CompletedTask;
+    public Task StartScreenRecordingAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
+    public Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default) => Task.CompletedTask;
+
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
     {
         var key = remoteDirectory.TrimEnd('/');

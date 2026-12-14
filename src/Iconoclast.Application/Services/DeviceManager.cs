@@ -55,6 +55,15 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
         => _device.GetSpecificationAsync(serial, ct);
 
+    public Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default)
+        => _device.CaptureScreenshotAsync(serial, localPath, ct);
+
+    public Task StartScreenRecordingAsync(string serial, CancellationToken ct = default)
+        => _device.StartScreenRecordingAsync(serial, ct);
+
+    public Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default)
+        => _device.StopScreenRecordingAsync(serial, localPath, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 

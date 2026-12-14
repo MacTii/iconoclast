@@ -11,6 +11,7 @@ internal sealed class AdvancedSharpAdb : IAdb
     private readonly string? _adbPath;
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private bool _serverReady;
+    private Process? _recordProcess;
 
     public AdvancedSharpAdb()
     {
@@ -43,6 +44,43 @@ internal sealed class AdvancedSharpAdb : IAdb
 
     public Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default)
         => RunAdbAsync("push", ct, "-s", serial, "push", localPath, remotePath);
+
+    public async Task StartScreenRecordAsync(string serial, string remotePath, CancellationToken ct = default)
+    {
+        await EnsureServerAsync(ct);
+        if (_adbPath is null)
+            throw new AdbNotFoundException();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = _adbPath,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-s", serial, "shell", "screenrecord", "--bit-rate", "8000000", remotePath })
+            psi.ArgumentList.Add(arg);
+
+        _recordProcess = Process.Start(psi) ?? throw new AdbException("Could not start screenrecord.");
+    }
+
+    public async Task StopScreenRecordAsync(string serial, CancellationToken ct = default)
+    {
+        // Signal screenrecord to stop and flush the file; pkill returns non-zero if nothing
+        // matched, which ShellAsync does not treat as an error.
+        try { await ShellAsync(serial, "pkill -INT screenrecord", ct); } catch { /* best effort */ }
+
+        if (_recordProcess is { } proc)
+        {
+            try { await proc.WaitForExitAsync(ct); } catch { /* ignore */ }
+            proc.Dispose();
+            _recordProcess = null;
+        }
+
+        // Give the on-device muxer a moment to finalize the mp4 before it is pulled.
+        await Task.Delay(600, ct);
+    }
 
     private async Task RunAdbAsync(string verb, CancellationToken ct, params string[] args)
     {

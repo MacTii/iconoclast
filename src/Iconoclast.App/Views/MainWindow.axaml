@@ -267,6 +267,33 @@
         </Grid>
       </TabItem>
 
+      <!-- ===================== Screen ===================== -->
+      <TabItem Header="Screen">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding Screen}">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <Button Content="Capture screenshot" Command="{Binding CaptureCommand}" />
+            <Button Content="{Binding RecordButtonText}" Command="{Binding ToggleRecordingCommand}" />
+            <Button Content="Save screenshot to PC…" Click="ScreenSaveButton_Click"
+                    ToolTip.Tip="Copy the last screenshot to a folder on this PC." />
+          </StackPanel>
+
+          <Border Grid.Row="1" CornerRadius="10" Background="#1A1A20" Padding="8">
+            <Panel>
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                          IsVisible="{Binding Preview, Converter={StaticResource IsNull}}">
+                <TextBlock Text="&#x1F4F7;" FontSize="48" HorizontalAlignment="Center" Opacity="0.5" />
+                <TextBlock Text="Capture a screenshot to preview it here."
+                           Opacity="0.5" HorizontalAlignment="Center" />
+              </StackPanel>
+              <Image Source="{Binding Preview}" Stretch="Uniform"
+                     IsVisible="{Binding Preview, Converter={StaticResource IsNotNull}}" />
+            </Panel>
+          </Border>
+
+          <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+        </Grid>
+      </TabItem>
+
       <!-- ===================== Console ===================== -->
       <TabItem Header="Console">
         <Grid RowDefinitions="*,Auto" Margin="8" DataContext="{Binding Console}">

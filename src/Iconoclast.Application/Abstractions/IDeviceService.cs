@@ -42,4 +42,11 @@ public interface IDeviceService
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 
     Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default);
+
+    // Capture a screenshot to localPath on this PC.
+    Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default);
+
+    // Start/stop a screen recording; stop saves the resulting video to localPath on this PC.
+    Task StartScreenRecordingAsync(string serial, CancellationToken ct = default);
+    Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default);
 }

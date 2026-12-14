@@ -60,11 +60,12 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 ## Features
 
-Organized into tabs: **Dashboard · Apps · Files · Photos · Console · History**.
+Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console · History**.
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
 - 🖼️ **Photos** — DCIM gallery with thumbnails; save any photo to the PC.
+- 🖥️ **Screen** — capture a screenshot (with preview) or record the screen, then save to the PC.
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
@@ -132,7 +133,8 @@ Invariants:
 - [x] RAM reporting + device-spec dashboard
 - [x] File operations: pull to PC, upload (push), delete on the device
 - [x] Photos gallery (DCIM) with thumbnails + save to PC
-- [ ] Screen: screenshot + recording (and scrcpy mirror)
+- [x] Screen: screenshot (with preview) + screen recording, save to PC
+- [ ] Live screen mirror (scrcpy)
 - [ ] App sizes (MB), real APK icons, multi-select + batch actions, presets
 - [ ] Import the UAD-ng package database into SQLite (per manufacturer) + *Safe / Recommended / Aggressive* profiles
 - [ ] Live Logcat, connect over Wi-Fi

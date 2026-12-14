@@ -14,6 +14,11 @@ internal interface IAdb
     // the client's sync service, to avoid version-specific sync APIs.
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
     Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default);
+
+    // screenrecord runs until interrupted; Start spawns it, Stop signals it and waits for the
+    // file to finalize. One recording per IAdb instance.
+    Task StartScreenRecordAsync(string serial, string remotePath, CancellationToken ct = default);
+    Task StopScreenRecordAsync(string serial, CancellationToken ct = default);
 }
 
 internal sealed record AdbDevice(string Serial, string State, string? Model, string? Product, string? Name);
