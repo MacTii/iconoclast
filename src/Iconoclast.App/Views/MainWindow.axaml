@@ -145,9 +145,10 @@
               </Grid>
             </Border>
 
-            <!-- Live gauges -->
-            <Grid ColumnDefinitions="*,*,*">
-              <Border Grid.Column="0" Margin="0,0,8,0" Padding="16" CornerRadius="10" Background="#24242C">
+            <!-- Live gauges. Same 3-column geometry as the spec cards below so the columns line up:
+                 the panel's -12 right margin cancels the last card's 12 right gutter, flush to the edge. -->
+            <UniformGrid Columns="3" Margin="0,0,-12,0">
+              <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="&#x1F9E0;" FontSize="16" />
@@ -157,7 +158,7 @@
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="8" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="1" Margin="8,0" Padding="16" CornerRadius="10" Background="#24242C">
+              <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="&#x1F4BE;" FontSize="16" />
@@ -167,7 +168,7 @@
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="2" Margin="8,0,0,0" Padding="16" CornerRadius="10" Background="#24242C">
+              <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="&#x1F50B;" FontSize="16" />
@@ -177,15 +178,16 @@
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8" />
                 </StackPanel>
               </Border>
-            </Grid>
+            </UniformGrid>
 
             <!-- Grouped specifications -->
             <ItemsControl ItemsSource="{Binding SpecGroups}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <!-- UniformGrid gives every card the same width and height, so the tiles line up
-                       in an even grid instead of a ragged wrap. -->
-                  <UniformGrid Columns="3" />
+                       in an even grid instead of a ragged wrap. The -12 right margin cancels the last
+                       column's gutter so the grid is flush to the edge, aligned with the gauges above. -->
+                  <UniformGrid Columns="3" Margin="0,0,-12,0" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>

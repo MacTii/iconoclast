@@ -270,6 +270,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var android = string.IsNullOrWhiteSpace(device.AndroidVersion) ? "?" : device.AndroidVersion;
         DeviceSpec = $"{device.DisplayName} · Android {android} (SDK {device.SdkLevel})";
+        // Show the hero as soon as the device is known; it binds to the Device fields, not the
+        // slower specification load, so it should not wait for RebuildSpecGroups.
+        HasDevice = true;
 
         Files.SetDevice(device.Serial);
         Photos.SetDevice(device.Serial);
@@ -331,7 +334,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         foreach (var spec in specs)
             Specs.Add(spec);
         RebuildSpecGroups();
-        HasDevice = true;
     }
 
     private void ApplyFilter()
