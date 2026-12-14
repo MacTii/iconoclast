@@ -308,7 +308,10 @@ internal sealed class AndroidDeviceService : IDeviceService
         var psi = new ProcessStartInfo
         {
             FileName = scrcpy,
-            UseShellExecute = false
+            UseShellExecute = false,
+            // scrcpy.exe is a console app; without this it pops its own log console next to the
+            // mirror. The mirror is an SDL window and is unaffected.
+            CreateNoWindow = true
         };
         foreach (var arg in new[] { "-s", serial, "--window-title", $"Iconoclast — {serial}" })
             psi.ArgumentList.Add(arg);
