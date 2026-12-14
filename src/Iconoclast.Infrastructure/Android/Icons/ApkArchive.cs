@@ -21,6 +21,10 @@ internal sealed class RemoteApkArchive : IApkArchive
     private const uint CentralHeaderSignature = 0x02014b50;
     private const int LocalHeaderSize = 30;
 
+    // Upper bound for anything read out of an APK. The largest legitimate entry we read is the
+    // framework's resources.arsc at ~21 MB; the cap keeps a crafted size field from allocating GBs.
+    private const int MaxEntryBytes = 64 * 1024 * 1024;
+
     private readonly IAdb _adb;
     private readonly string _serial;
     private readonly string _path;
@@ -38,7 +42,7 @@ internal sealed class RemoteApkArchive : IApkArchive
 
     public static async Task<RemoteApkArchive?> OpenAsync(IAdb adb, string serial, string path, CancellationToken ct = default)
     {
-        var sizeText = await adb.ShellAsync(serial, $"stat -c %s {Quote(path)}", ct);
+        var sizeText = await adb.ShellAsync(serial, $"stat -c %s {Shell.Quote(path)}", ct);
         if (!long.TryParse(sizeText.Trim(), out var size) || size < 22)
             return null;
 
@@ -47,7 +51,8 @@ internal sealed class RemoteApkArchive : IApkArchive
         var tailLength = (int)Math.Min(size, 64 * 1024);
         var tailStart = size - tailLength;
         var tail = await ReadRangeAsync(adb, serial, path, tailStart, tailLength, ct);
-        if (!TryReadEocd(tail, out var cdOffset, out var cdSize) || cdSize <= 0)
+        if (!TryReadEocd(tail, out var cdOffset, out var cdSize) ||
+            cdSize <= 0 || cdSize > MaxEntryBytes || cdOffset + cdSize > size)
             return null;
 
         var directory = cdOffset >= tailStart && cdOffset - tailStart + cdSize <= tail.Length
@@ -59,7 +64,8 @@ internal sealed class RemoteApkArchive : IApkArchive
 
     public async Task<byte[]?> ReadAsync(string name, CancellationToken ct = default)
     {
-        if (!_entries.TryGetValue(name, out var entry))
+        if (!_entries.TryGetValue(name, out var entry) ||
+            entry.CompressedSize > MaxEntryBytes || entry.LocalHeaderOffset >= _size)
             return null;
 
         // One round trip for header + data: the local header's name/extra fields usually fit in
@@ -87,12 +93,21 @@ internal sealed class RemoteApkArchive : IApkArchive
         };
     }
 
-    private static byte[] Inflate(byte[] compressed)
+    // Bounded, because a deflate stream can expand a thousandfold: a crafted APK must not be
+    // able to exhaust memory. Over the cap the entry is treated as unreadable.
+    private static byte[]? Inflate(byte[] compressed)
     {
         using var source = new MemoryStream(compressed);
         using var inflate = new DeflateStream(source, CompressionMode.Decompress);
         using var result = new MemoryStream();
-        inflate.CopyTo(result);
+        var buffer = new byte[81920];
+        int read;
+        while ((read = inflate.Read(buffer)) > 0)
+        {
+            if (result.Length + read > MaxEntryBytes)
+                return null;
+            result.Write(buffer, 0, read);
+        }
         return result.ToArray();
     }
 
@@ -137,10 +152,7 @@ internal sealed class RemoteApkArchive : IApkArchive
 
     private static Task<byte[]> ReadRangeAsync(IAdb adb, string serial, string path, long start, int length, CancellationToken ct)
         // tail -c +N is 1-based from the file start, so skipping `start` bytes needs +(start+1).
-        => adb.ExecOutAsync(serial, $"tail -c +{start + 1} {Quote(path)} | head -c {length}", ct);
-
-    // Single-quote for the device shell; an embedded quote is closed, escaped and reopened.
-    private static string Quote(string path) => "'" + path.Replace("'", "'\\''") + "'";
+        => adb.ExecOutAsync(serial, $"tail -c +{start + 1} {Shell.Quote(path)} | head -c {length}", ct);
 
     private sealed record Entry(long LocalHeaderOffset, uint CompressedSize, ushort Method);
 }

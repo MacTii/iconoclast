@@ -91,7 +91,7 @@ internal sealed class AndroidDeviceService : IDeviceService
         const int chunk = 40;
         for (var i = 0; i < paths.Count; i += chunk)
         {
-            var quoted = string.Join(' ', paths.Skip(i).Take(chunk).Select(p => $"\"{p}\""));
+            var quoted = string.Join(' ', paths.Skip(i).Take(chunk).Select(Shell.Quote));
             try
             {
                 var output = await _adb.ShellAsync(serial, $"stat -c '%s|%n' {quoted}", ct);
@@ -107,16 +107,16 @@ internal sealed class AndroidDeviceService : IDeviceService
     }
 
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm uninstall -k --user 0 {packageName}", "Success", "Uninstall", ct);
+        => RunExpectAsync(serial, $"pm uninstall -k --user 0 {Shell.Package(packageName)}", "Success", "Uninstall", ct);
 
     public Task ReinstallAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"cmd package install-existing {packageName}", "installed", "Reinstall", ct);
+        => RunExpectAsync(serial, $"cmd package install-existing {Shell.Package(packageName)}", "installed", "Reinstall", ct);
 
     public Task DisableAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm disable-user --user 0 {packageName}", "disabled", "Disable", ct);
+        => RunExpectAsync(serial, $"pm disable-user --user 0 {Shell.Package(packageName)}", "disabled", "Disable", ct);
 
     public Task EnableAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm enable {packageName}", "enabled", "Enable", ct);
+        => RunExpectAsync(serial, $"pm enable {Shell.Package(packageName)}", "enabled", "Enable", ct);
 
     public async Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => await _adb.ShellAsync(serial, "pm trim-caches 9999999999999", ct);
@@ -164,8 +164,13 @@ internal sealed class AndroidDeviceService : IDeviceService
 
     public async Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
     {
+        // rm -rf on a mangled path is unrecoverable, so only absolute paths below the root pass.
+        var trimmed = remotePath.TrimEnd('/');
+        if (!trimmed.StartsWith('/') || trimmed.Length < 2)
+            throw new ArgumentException($"Refusing to delete \"{remotePath}\".", nameof(remotePath));
+
         var flag = isDirectory ? "-rf" : "-f";
-        var output = (await _adb.ShellAsync(serial, $"rm {flag} \"{remotePath}\"", ct)).Trim();
+        var output = (await _adb.ShellAsync(serial, $"rm {flag} {Shell.Quote(trimmed)}", ct)).Trim();
 
         // rm is silent on success; any output here signals a failure (permission, read-only, …).
         if (output.Length > 0)
@@ -349,7 +354,7 @@ internal sealed class AndroidDeviceService : IDeviceService
     public async Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
     {
         var normalized = string.IsNullOrWhiteSpace(path) ? "/" : path;
-        var output = await _adb.ShellAsync(serial, $"ls -1Ap \"{normalized}\"", ct);
+        var output = await _adb.ShellAsync(serial, $"ls -1Ap {Shell.Quote(normalized)}", ct);
         var basePath = normalized == "/" ? string.Empty : normalized.TrimEnd('/');
 
         return AndroidOutputParser.ParseLsNames(output)

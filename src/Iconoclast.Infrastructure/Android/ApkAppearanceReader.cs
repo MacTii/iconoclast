@@ -65,7 +65,7 @@ internal sealed class ApkAppearanceReader
     // `pm path` lists the base APK first, then any splits.
     private async Task<IReadOnlyList<string>> ListApkPathsAsync(string serial, string package, CancellationToken ct)
     {
-        var output = await _adb.ShellAsync(serial, $"pm path {package}", ct);
+        var output = await _adb.ShellAsync(serial, $"pm path {Shell.Package(package)}", ct);
         return output.Split('\n')
             .Select(line => line.Trim())
             .Where(line => line.StartsWith("package:", StringComparison.Ordinal))
