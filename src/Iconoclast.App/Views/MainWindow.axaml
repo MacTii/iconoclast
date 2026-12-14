@@ -87,6 +87,28 @@
                 </StackPanel>
               </Border>
             </Grid>
+            <Border Padding="16" CornerRadius="10" Background="#24242C">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Specifications" FontWeight="SemiBold" Opacity="0.7" />
+                <ItemsControl ItemsSource="{Binding Specs}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Width="360" ColumnDefinitions="140,*" Margin="0,4,24,4">
+                        <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.6" />
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
             <Button Content="Clear app cache (all apps)" Command="{Binding TrimCachesCommand}"
                     HorizontalAlignment="Left"
                     ToolTip.Tip="Deletes temporary cache files of all apps to free up space." />

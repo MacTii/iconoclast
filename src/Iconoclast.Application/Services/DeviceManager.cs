@@ -52,6 +52,9 @@ public sealed class DeviceManager
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => _device.RunShellAsync(serial, command, ct);
 
+    public Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
+        => _device.GetSpecificationAsync(serial, ct);
+
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 

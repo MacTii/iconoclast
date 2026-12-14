@@ -17,6 +17,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Apps tab · risk ratings, monogram icons and fully reversible actions</sub>
 
+![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
+
+<sub>Dashboard · full device specification with RAM / storage / battery meters</sub>
+
 ![Iconoclast — built-in file browser](docs/screenshot-files.png)
 
 <sub>Files tab · browse the phone's storage directly from the app</sub>
@@ -54,7 +58,7 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 Organized into tabs: **Dashboard · Apps · Files · Console · History**.
 
-- 📊 **Dashboard** — device spec (model, Android, SDK) with live RAM / storage / battery meters.
+- 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…) right in the app.
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 🕓 **History** — the full change log with per-entry undo.

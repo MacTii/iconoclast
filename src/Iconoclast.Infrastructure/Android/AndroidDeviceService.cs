@@ -100,6 +100,62 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => _adb.ShellAsync(serial, command, ct);
 
+    public async Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
+    {
+        var props = AndroidOutputParser.ParseGetProp(await _adb.ShellAsync(serial, "getprop", ct));
+        var resolution = AndroidOutputParser.ValueAfterColon(await _adb.ShellAsync(serial, "wm size", ct));
+        var density = AndroidOutputParser.ValueAfterColon(await _adb.ShellAsync(serial, "wm density", ct));
+        var kernel = (await _adb.ShellAsync(serial, "uname -r", ct)).Trim();
+        var uptime = AndroidOutputParser.ParseUptimeSeconds(await _adb.ShellAsync(serial, "cat /proc/uptime", ct));
+
+        string? Prop(params string[] keys)
+        {
+            foreach (var key in keys)
+                if (props.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v))
+                    return v;
+            return null;
+        }
+
+        var soc = Prop("ro.soc.model") is { } model
+            ? $"{Prop("ro.soc.manufacturer")} {model}".Trim()
+            : Prop("ro.board.platform", "ro.hardware");
+
+        var specs = new List<DeviceSpec>();
+        void Add(string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                specs.Add(new DeviceSpec(label, value!.Trim()));
+        }
+
+        Add("Manufacturer", Prop("ro.product.manufacturer"));
+        Add("Model", Prop("ro.product.model"));
+        Add("Code name", Prop("ro.product.device"));
+        Add("Android", Prop("ro.build.version.release"));
+        Add("API level", Prop("ro.build.version.sdk"));
+        Add("Security patch", Prop("ro.build.version.security_patch"));
+        Add("Build", Prop("ro.build.display.id", "ro.build.id"));
+        Add("Chipset", soc);
+        Add("CPU ABI", Prop("ro.product.cpu.abi"));
+        Add("Kernel", kernel.Length > 0 ? kernel : null);
+        Add("Resolution", resolution);
+        Add("Density", density is { } d ? $"{d} dpi" : null);
+        Add("Bootloader", Prop("ro.bootloader"));
+        Add("Serial", Prop("ro.serialno"));
+        Add("Uptime", FormatUptime(uptime));
+
+        return specs;
+    }
+
+    private static string? FormatUptime(double? seconds)
+    {
+        if (seconds is not { } s)
+            return null;
+        var span = TimeSpan.FromSeconds(s);
+        return span.TotalDays >= 1
+            ? $"{(int)span.TotalDays}d {span.Hours}h {span.Minutes}m"
+            : $"{span.Hours}h {span.Minutes}m";
+    }
+
     public async Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
     {
         var normalized = string.IsNullOrWhiteSpace(path) ? "/" : path;

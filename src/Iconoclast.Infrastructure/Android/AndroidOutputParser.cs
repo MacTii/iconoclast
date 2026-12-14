@@ -51,7 +51,7 @@ internal static class AndroidOutputParser
 
     public static Dictionary<string, string> ParseGetProp(string output)
     {
-        // Linie postaci: [ro.product.model]: [Pixel 7]
+        // Lines look like: [ro.product.model]: [Pixel 7]
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var line in Lines(output))
         {
@@ -179,6 +179,26 @@ internal static class AndroidOutputParser
         }
 
         return new StorageReport();
+    }
+
+    // "wm size" / "wm density" print "Physical size: 1080x2400" — return the part after ':'.
+    public static string? ValueAfterColon(string output)
+    {
+        foreach (var line in Lines(output))
+        {
+            var colon = line.IndexOf(':');
+            if (colon >= 0)
+                return line[(colon + 1)..].Trim();
+        }
+        return null;
+    }
+
+    // /proc/uptime starts with the uptime in seconds as a decimal.
+    public static double? ParseUptimeSeconds(string output)
+    {
+        var token = Lines(output).FirstOrDefault()?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return double.TryParse(token, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
     }
 
     private static int? ParseInt(string value)

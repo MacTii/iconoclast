@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public ObservableCollection<Device> Devices { get; } = [];
     public ObservableCollection<AppRowViewModel> Apps { get; } = [];
+    public ObservableCollection<DeviceSpec> Specs { get; } = [];
 
     public FilesViewModel Files { get; }
     public ConsoleViewModel Console { get; }
@@ -158,6 +159,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             MemorySummary = "—";
             DeviceSpec = "No device";
             MemoryPercent = StoragePercent = BatteryPercent = 0;
+            Specs.Clear();
             Files.SetDevice(null);
             Console.SetDevice(null);
             History.SetDevice(null);
@@ -206,6 +208,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ? $"{Gib(mUsed)} / {Gib(mTotal)} used"
             : "no data";
         MemoryPercent = (memory.UsedFraction ?? 0) * 100;
+
+        var specs = await _manager.GetSpecificationAsync(serial);
+        Specs.Clear();
+        foreach (var spec in specs)
+            Specs.Add(spec);
     }
 
     private void ApplyFilter()

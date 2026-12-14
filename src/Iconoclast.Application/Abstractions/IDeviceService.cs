@@ -31,4 +31,6 @@ public interface IDeviceService
     // log, so they must not be used for reversible mutations — those stay on the methods above.
     Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default);
     Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default);
+
+    Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default);
 }

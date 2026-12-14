@@ -91,6 +91,26 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => Task.FromResult($"demo-pixel-7:/ $ {command}\n(demo mode — connect a real device to run shell commands)");
 
+    public Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DeviceSpec>>(
+        [
+            new("Manufacturer", "Google"),
+            new("Model", "Pixel 7"),
+            new("Code name", "panther"),
+            new("Android", "14"),
+            new("API level", "34"),
+            new("Security patch", "2026-11-05"),
+            new("Build", "UP1A.231105.003"),
+            new("Chipset", "Google Tensor G2"),
+            new("CPU ABI", "arm64-v8a"),
+            new("Kernel", "5.10.157-android13-g1234567"),
+            new("Resolution", "1080x2400"),
+            new("Density", "420 dpi"),
+            new("Bootloader", "cloudripper-1.2-9876543"),
+            new("Serial", "1A2B3C4D5E"),
+            new("Uptime", "1d 4h 37m"),
+        ]);
+
     public Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
     {
         var key = string.IsNullOrWhiteSpace(path) || path == "/" ? "/sdcard" : path.TrimEnd('/');
