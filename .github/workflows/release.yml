@@ -1,0 +1,57 @@
+name: Release
+
+# A version tag (v1.0.0) publishes a GitHub release with the Windows build; running the workflow
+# by hand only builds it and attaches it to the run, for trying a build without releasing it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Test
+        run: dotnet test Iconoclast.sln --configuration Release
+
+      # Self-contained and single-file, so the user needs no .NET runtime: one exe to run.
+      # Native libraries (SQLite, Skia) are packed in too and unpacked on first start.
+      - name: Publish
+        run: >
+          dotnet publish src/Iconoclast.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
+          -o publish
+
+      # adb is not bundled: Google's platform tools have their own licence. The app finds it
+      # in tools/adb next to the exe, in ICONOCLAST_ADB, or on PATH (see README).
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "Iconoclast-$env:GITHUB_REF_NAME-win-x64" } else { "Iconoclast-$($env:GITHUB_SHA.Substring(0,7))-win-x64" }
+          New-Item -ItemType Directory -Force "dist/$name/tools/adb" | Out-Null
+          Copy-Item publish/Iconoclast.App.exe "dist/$name/Iconoclast.exe"
+          Copy-Item LICENSE "dist/$name/"
+          Set-Content "dist/$name/tools/adb/PUT-ADB-HERE.txt" "Put adb.exe, AdbWinApi.dll and AdbWinUsbApi.dll from Android platform-tools in this folder, or add adb to PATH."
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+          "ZIP=dist/$name.zip" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iconoclast-win-x64
+          path: ${{ env.ZIP }}
+
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" "${{ env.ZIP }}" --title "Iconoclast ${{ github.ref_name }}" --generate-notes

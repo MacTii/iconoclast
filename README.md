@@ -45,6 +45,7 @@ Take back control of a device the manufacturer treats as its own.
 
 - [Why Iconoclast](#why-iconoclast)
 - [Features](#features)
+- [Download](#download)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Architecture](#architecture)
@@ -95,11 +96,16 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
 - 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
+- 💡 **Remembers your setup** — window size and position, the app-list filters and whether the details panel is shown carry over to the next run.
 - 🧪 **Demo mode** (`--demo`) — explore the interface without a phone connected.
+
+## Download
+
+Each [release](https://github.com/MacTii/iconoclast/releases) has a ready-to-run Windows build: unzip it and start `Iconoclast.exe`, no .NET install needed. Put `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from Google's [platform tools](https://developer.android.com/tools/releases/platform-tools) into the `tools/adb` folder next to it (adb is not bundled, as it has its own licence), or have `adb` on your `PATH`.
 
 ## Requirements
 
-- **.NET 11 SDK**
+- **.NET 11 SDK** — only to build from source; the release build needs nothing installed.
 - **adb** — the program looks for it in this order:
   1. `tools/adb/adb.exe` next to the app (recommended — a bundled, known version),
   2. the `ICONOCLAST_ADB` environment variable,
@@ -166,6 +172,7 @@ Invariants:
 - [x] Per-app data/cache/RAM, permission revoke/grant (undoable), force stop
 - [x] Phone-wide privacy review by permission category
 - [x] Install APKs (drag and drop, split APKs included)
+- [x] Single-file Windows build published with each release
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

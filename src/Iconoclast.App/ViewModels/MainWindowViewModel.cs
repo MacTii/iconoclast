@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Iconoclast.App.Settings;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
@@ -111,6 +112,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseDetails() => ShowDetails = false;
+
+    public void ApplySettings(UserSettings settings)
+    {
+        ShowSystem = settings.ShowSystem;
+        ShowUser = settings.ShowUser;
+        BrandOnly = settings.BrandOnly;
+        ShowDetails = settings.ShowDetails;
+    }
+
+    public UserSettings CaptureSettings(UserSettings window) => window with
+    {
+        ShowSystem = ShowSystem,
+        ShowUser = ShowUser,
+        BrandOnly = BrandOnly,
+        ShowDetails = ShowDetails
+    };
 
     // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
     public string WifiButtonText =>

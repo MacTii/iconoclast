@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Iconoclast.App.Settings;
 using Iconoclast.App.ViewModels;
 
 namespace Iconoclast.App.Views;
@@ -13,6 +15,33 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragOverEvent, Window_DragOver);
         AddHandler(DragDrop.DropEvent, Window_Drop);
     }
+
+    private UserSettings _placement = new();
+
+    // Called before the window is shown. A saved position is used only if it still lands on a
+    // connected screen, so unplugging a monitor cannot open the window out of sight.
+    public void ApplyPlacement(UserSettings settings)
+    {
+        _placement = settings;
+        if (settings is { Width: > 0, Height: > 0 })
+        {
+            Width = Math.Max(settings.Width.Value, MinWidth);
+            Height = Math.Max(settings.Height.Value, MinHeight);
+        }
+        if (settings is { X: { } x, Y: { } y } && Screens.All.Any(s => s.WorkingArea.Contains(new PixelPoint(x + 50, y + 50))))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(x, y);
+        }
+        if (settings.Maximized)
+            WindowState = WindowState.Maximized;
+    }
+
+    // A maximized window keeps the normal placement it was loaded with, so un-maximizing on the
+    // next run returns to the size the user last chose.
+    public UserSettings CapturePlacement() => WindowState == WindowState.Normal
+        ? _placement with { Width = Width, Height = Height, X = Position.X, Y = Position.Y, Maximized = false }
+        : _placement with { Maximized = WindowState == WindowState.Maximized };
 
     // Only files and folders are accepted (folders for what Back up APK… saved); which of them
     // are installable APKs is decided on drop, where the reason can be shown.

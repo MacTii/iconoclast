@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Iconoclast.App.Composition;
+using Iconoclast.App.Settings;
 using Iconoclast.App.ViewModels;
 using Iconoclast.App.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +19,20 @@ public partial class App : Avalonia.Application
         {
             var demo = desktop.Args?.Contains("--demo") == true;
             var services = ServiceConfiguration.Build(demo);
-            desktop.MainWindow = new MainWindow
+            var viewModel = services.GetRequiredService<MainWindowViewModel>();
+            var window = new MainWindow { DataContext = viewModel };
+
+            // Demo mode keeps the defaults, so README screenshots come out the same every time.
+            if (!demo)
             {
-                DataContext = services.GetRequiredService<MainWindowViewModel>()
-            };
+                var settings = SettingsStore.Load(SettingsStore.DefaultPath);
+                viewModel.ApplySettings(settings);
+                window.ApplyPlacement(settings);
+                window.Closing += (_, _) =>
+                    SettingsStore.Save(SettingsStore.DefaultPath, viewModel.CaptureSettings(window.CapturePlacement()));
+            }
+
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
