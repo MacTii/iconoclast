@@ -40,6 +40,37 @@ internal sealed class AdvancedSharpAdb : IAdb
             ct);
     }
 
+    public async Task<byte[]> ExecOutAsync(string serial, string command, CancellationToken ct = default)
+    {
+        await EnsureServerAsync(ct);
+        if (_adbPath is null)
+            throw new AdbNotFoundException();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = _adbPath,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-s", serial, "exec-out", command })
+            psi.ArgumentList.Add(arg);
+
+        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb exec-out.");
+
+        // Read the raw byte stream directly; going through StandardOutput (a StreamReader) would
+        // decode text and corrupt binary payloads.
+        using var buffer = new MemoryStream();
+        var copy = proc.StandardOutput.BaseStream.CopyToAsync(buffer, ct);
+        var drainErr = proc.StandardError.ReadToEndAsync(ct);
+        await copy;
+        await proc.WaitForExitAsync(ct);
+        await drainErr;
+
+        return buffer.ToArray();
+    }
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => RunAdbAsync("pull", ct, "-s", serial, "pull", remotePath, localPath);
 

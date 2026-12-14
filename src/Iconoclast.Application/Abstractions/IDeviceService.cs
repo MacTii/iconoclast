@@ -64,4 +64,8 @@ public interface IDeviceService
     // Launch a live screen mirror (scrcpy) in its own window. Throws a clear message when
     // scrcpy is not installed. Returns once the external process has been started.
     Task StartScreenMirrorAsync(string serial, CancellationToken ct = default);
+
+    // Best-effort launcher icon (PNG/WEBP bytes) read from the app's APK, or null when the app
+    // has no conventional raster icon. apkPath is a hint to skip resolving the path again.
+    Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default);
 }

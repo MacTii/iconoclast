@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Iconoclast.Domain.Applications;
 
@@ -32,10 +33,17 @@ public sealed partial class AppRowViewModel : ObservableObject
 
     [ObservableProperty] private bool _isSelected;
 
+    // The real launcher icon pulled from the APK, shown over the monogram once it loads.
+    // Null means it is still loading or the app has no conventional raster icon.
+    [ObservableProperty] private Bitmap? _icon;
+
+    // Guards against re-fetching: the row is realized repeatedly as the grid virtualizes.
+    public bool IconRequested { get; set; }
+
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
 
-    // Placeholder avatar until real APK icons are pulled from the device: a colored
-    // monogram keyed on the package name, so each app keeps a stable color across runs.
+    // Placeholder shown until (or unless) the real APK icon loads: a colored monogram
+    // keyed on the package name, so each app keeps a stable color across runs.
     public string Initial
     {
         get

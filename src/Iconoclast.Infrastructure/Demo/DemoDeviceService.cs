@@ -183,6 +183,7 @@ internal sealed class DemoDeviceService : IDeviceService
         => Task.FromResult(serial.Contains(':') ? serial : "192.168.1.50:5555");
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default) => Task.CompletedTask;
     public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default) => Task.FromResult<byte[]?>(null);
 
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
     {

@@ -284,13 +284,15 @@
           </Grid>
 
           <DataGrid Grid.Row="2"
+                    x:Name="AppsGrid"
                     ItemsSource="{Binding Apps}"
                     SelectedItem="{Binding SelectedApp}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     GridLinesVisibility="Horizontal"
                     RowHeight="56"
-                    CanUserSortColumns="True">
+                    CanUserSortColumns="True"
+                    LoadingRow="AppsGrid_LoadingRow">
             <DataGrid.Styles>
               <!-- The white outline on a clicked cell is the cell's own border on the :current state,
                    not a selection highlight; zero it so only the row-selection background shows.
@@ -315,10 +317,17 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10">
-                      <Border Width="32" Height="32" CornerRadius="16" Background="{Binding AvatarBrush}">
-                        <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Border>
+                      <Panel Width="32" Height="32">
+                        <Border CornerRadius="16" Background="{Binding AvatarBrush}"
+                                IsVisible="{Binding Icon, Converter={StaticResource IsNull}}">
+                          <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border CornerRadius="8" ClipToBounds="True"
+                                IsVisible="{Binding Icon, Converter={StaticResource IsNotNull}}">
+                          <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="UniformToFill" />
+                        </Border>
+                      </Panel>
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding PackageName}" Opacity="0.5" FontSize="11" />

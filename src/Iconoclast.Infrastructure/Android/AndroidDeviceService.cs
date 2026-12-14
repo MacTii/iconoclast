@@ -11,8 +11,13 @@ namespace Iconoclast.Infrastructure.Android;
 internal sealed class AndroidDeviceService : IDeviceService
 {
     private readonly IAdb _adb;
+    private readonly ApkIconFetcher _icons;
 
-    public AndroidDeviceService(IAdb adb) => _adb = adb;
+    public AndroidDeviceService(IAdb adb)
+    {
+        _adb = adb;
+        _icons = new ApkIconFetcher(adb);
+    }
 
     public async Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default)
     {
@@ -325,6 +330,9 @@ internal sealed class AndroidDeviceService : IDeviceService
         Process.Start(psi);
         return Task.CompletedTask;
     }
+
+    public Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
+        => _icons.TryGetIconAsync(serial, package, apkPath, ct);
 
     private async Task<string?> GetWifiIpAsync(string serial, CancellationToken ct)
     {

@@ -10,6 +10,10 @@ internal interface IAdb
     // Returns the full stdout text of the shell command (joined lines).
     Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
 
+    // Runs a shell command via `adb exec-out` and returns its raw stdout bytes untouched
+    // (no newline translation), for reading binary — e.g. byte ranges of an APK to extract an icon.
+    Task<byte[]> ExecOutAsync(string serial, string command, CancellationToken ct = default);
+
     // File transfer runs the bundled adb executable directly (adb pull / adb push) rather than
     // the client's sync service, to avoid version-specific sync APIs.
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);

@@ -78,6 +78,10 @@ public sealed class DeviceManager
     public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default)
         => _device.StartScreenMirrorAsync(serial, ct);
 
+    // Read-only: not written to the change log.
+    public Task<byte[]?> GetAppIconAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
+        => _device.GetAppIconAsync(serial, package, apkPath, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 
