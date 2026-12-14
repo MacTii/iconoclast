@@ -95,6 +95,35 @@ public class PackageDumpParserTests
     }
 
     [Fact]
+    public void ParseAll_SplitsEveryPackageAndIgnoresHiddenOnes()
+    {
+        var output = """
+            Packages:
+              Package [com.a] (1):
+                versionName=1.0
+                requested permissions:
+                  android.permission.CAMERA
+                User 0: installed=true
+                  runtime permissions:
+                    android.permission.CAMERA: granted=true
+              Package [com.b] (2):
+                versionName=2.0
+                install permissions:
+                  android.permission.INTERNET: granted=true
+            Hidden system packages:
+              Package [com.a] (3):
+                versionName=0.9
+            """;
+
+        var all = PackageDumpParser.ParseAll(output);
+
+        Assert.Equal(2, all.Count);
+        Assert.Equal("1.0", all["com.a"].VersionName); // not the hidden 0.9 copy
+        Assert.True(all["com.a"].Permissions.Single().Granted);
+        Assert.Equal("INTERNET", all["com.b"].Permissions.Single().ShortName);
+    }
+
+    [Fact]
     public void ParseDiskStats_JoinsTheParallelArrays()
     {
         var output = """

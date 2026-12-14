@@ -469,6 +469,121 @@
         </Grid>
       </TabItem>
 
+      <!-- ===================== Privacy ===================== -->
+      <TabItem Header="Privacy">
+        <Grid RowDefinitions="Auto,Auto,*" Margin="8">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBlock Grid.Column="0" Text="{Binding Privacy.Status}" VerticalAlignment="Center" Opacity="0.75"
+                       TextWrapping="Wrap" />
+            <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshPrivacyCommand}" Margin="8,0,0,0" />
+          </Grid>
+
+          <!-- One tile per kind of access; clicking narrows the list to apps that have it. -->
+          <ItemsControl Grid.Row="1" ItemsSource="{Binding Privacy.Tiles}" Margin="0,0,0,10">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Margin="0,0,8,8" Padding="14,8" MinWidth="104"
+                        Classes.active="{Binding IsActive}"
+                        Command="{Binding $parent[ItemsControl].DataContext.Privacy.ToggleFilterCommand}"
+                        CommandParameter="{Binding Category}">
+                  <Button.Styles>
+                    <Style Selector="Button.active">
+                      <Setter Property="Background" Value="#0078D4" />
+                    </Style>
+                  </Button.Styles>
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Count}" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{Binding Title}" FontSize="12" Opacity="0.8" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <ListBox Grid.Column="0" ItemsSource="{Binding Privacy.Rows}" SelectedItem="{Binding Privacy.SelectedRow}"
+                     Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,240,*" Margin="0,4">
+                    <Panel Grid.Column="0" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center">
+                      <Border CornerRadius="16" Background="{Binding App.AvatarBrush}"
+                              IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                        <TextBlock Text="{Binding App.Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <Border CornerRadius="8" ClipToBounds="True"
+                              IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                        <Image Source="{Binding App.Icon}" Width="32" Height="32" Stretch="UniformToFill" />
+                      </Border>
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding App.PackageName}" Opacity="0.5" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <ItemsControl Grid.Column="2" ItemsSource="{Binding CategoryTitles}" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="0,2,6,2" Padding="8,2" CornerRadius="10" BorderThickness="1"
+                                  BorderBrush="#FFB74D">
+                            <TextBlock Text="{Binding}" FontSize="11" Foreground="#FFB74D" />
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- What the selected app holds, with a Revoke per runtime permission. -->
+            <Border Grid.Column="1" Width="320" Margin="8,0,0,0" Padding="14" CornerRadius="10"
+                    Background="#1E1E24" IsVisible="{Binding Privacy.SelectedRow, Converter={StaticResource IsNotNull}}">
+              <Grid RowDefinitions="Auto,Auto,*">
+                <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,10">
+                  <TextBlock Text="{Binding Privacy.SelectedRow.App.DisplayName}" FontWeight="Bold" FontSize="16"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Privacy.SelectedRow.App.PackageName}" Opacity="0.5" FontSize="11"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Revoking is logged and can be undone from History. Special access is switched off in the phone's Settings." />
+                <ScrollViewer Grid.Row="2">
+                  <ItemsControl ItemsSource="{Binding Privacy.SelectedRow.Access}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,3" ToolTip.Tip="{Binding Permission.Name}">
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="{Binding CategoryTitle}" FontSize="11" Opacity="0.6" />
+                            <TextBlock Text="{Binding Permission.ShortName}" FontSize="12" Foreground="#FFB74D"
+                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Content="Revoke" VerticalAlignment="Center"
+                                  FontSize="11" Padding="8,2" MinHeight="0" Margin="8,0,0,0"
+                                  IsVisible="{Binding CanRevoke}"
+                                  Command="{Binding $parent[ItemsControl].DataContext.Privacy.RevokeCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
+
       <!-- ===================== Files ===================== -->
       <TabItem Header="Files">
         <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding Files}">

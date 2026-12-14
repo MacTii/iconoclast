@@ -24,15 +24,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _appearance = new AppAppearanceLoader(manager);
         Details = new AppDetailsViewModel(manager)
         {
-            PermissionToggler = TogglePermissionAsync,
+            PermissionToggler = permission => Details!.App is { } row ? TogglePermissionAsync(row, permission) : Task.CompletedTask,
             ForceStopper = ForceStopSelectedAsync
         };
+        Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
         Console = new ConsoleViewModel(manager);
         Logcat = new LogcatViewModel(manager);
-        History = new HistoryViewModel(manager);
+        History = new HistoryViewModel(manager)
+        {
+            AfterUndo = () => SelectedDevice is { } device ? LoadAppsCoreAsync(device.Serial) : Task.CompletedTask
+        };
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
     }
@@ -91,6 +95,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private int _packageCount;
 
     public AppDetailsViewModel Details { get; }
+    public PrivacyViewModel Privacy { get; }
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -296,9 +301,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         await Details.ShowAsync(device.Serial, row);
     });
 
-    private Task TogglePermissionAsync(AppPermission permission) => RunAsync(async () =>
+    // Shared by the details panel and the Privacy tab, so both log the change and both refresh.
+    private Task TogglePermissionAsync(AppRowViewModel row, AppPermission permission) => RunAsync(async () =>
     {
-        if (SelectedDevice is not { } device || Details.App is not { } row)
+        if (SelectedDevice is not { } device)
             return;
 
         var grant = !permission.Granted;
@@ -308,8 +314,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             : $"Could not change {permission.ShortName}: {record.Detail}";
 
         History.SetDevice(device.Serial);
-        await Details.ShowAsync(device.Serial, row);
+        if (Details.App == row)
+            await Details.ShowAsync(device.Serial, row);
+        await Privacy.LoadAsync(device.Serial, _allApps.ToList());
     });
+
+    [RelayCommand]
+    private Task RefreshPrivacyAsync() =>
+        SelectedDevice is { } device ? Privacy.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
 
     // What an action applies to: every ticked row, or the highlighted row when none is ticked.
     private List<AppRowViewModel> TargetRows()
@@ -427,6 +439,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Apps.Clear();
             SelectedCount = 0;
             PackageCount = 0;
+            Privacy.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -478,6 +491,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ApplyFilter();
         StatusMessage = $"Loaded {_allApps.Count} packages.";
         _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
+        _ = Privacy.LoadAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

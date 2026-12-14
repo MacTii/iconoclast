@@ -17,6 +17,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Apps tab · sizes, risk ratings, multi-select with quick-select profiles, fully reversible actions</sub>
 
+![Iconoclast — privacy review](docs/screenshot-privacy.png)
+
+<sub>Privacy tab · which apps can reach location, microphone, contacts, SMS…, with one-click revoke</sub>
+
 ![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
 
 <sub>Dashboard · full device specification with RAM / storage / battery meters</sub>
@@ -79,6 +83,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
 - 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
 - 🛡️ **Revoke / grant permissions** — take a runtime permission (microphone, location, contacts…) away from an app with one click, logged and undoable from History like any other change. **Force stop** a running app from the same panel.
+- 🕵️ **Privacy review** — one screen for the whole phone: how many apps can reach your location, microphone, camera, contacts, SMS, calls, calendar and files, or hold special access (draw over other apps, install apps, read usage). Click a category to list those apps, pick one to see exactly what it holds and revoke it on the spot.
 - 💾 **APK backup** — copy the APKs of the highlighted or ticked apps (base + splits) to the PC before removing them, so they can be reinstalled even after a factory reset.
 - 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
@@ -158,6 +163,7 @@ Invariants:
 - [x] Connect over Wi-Fi (ADB TCP/IP)
 - [x] App details panel with permissions, APK backup, selection export/import
 - [x] Per-app data/cache/RAM, permission revoke/grant (undoable), force stop
+- [x] Phone-wide privacy review by permission category
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

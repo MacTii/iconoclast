@@ -21,9 +21,9 @@ internal sealed class RemoteApkArchive : IApkArchive
     private const uint CentralHeaderSignature = 0x02014b50;
     private const int LocalHeaderSize = 30;
 
-    // Upper bound for anything read out of an APK. The largest legitimate entry we read is the
-    // framework's resources.arsc at ~21 MB; the cap keeps a crafted size field from allocating GBs.
-    private const int MaxEntryBytes = 64 * 1024 * 1024;
+    // Upper bound for anything read out of an APK; it keeps a crafted size field from allocating
+    // GBs. Real resource tables get big: the Google app's resources.arsc is 79 MB, stored uncompressed.
+    private const int MaxEntryBytes = 128 * 1024 * 1024;
 
     private readonly IAdb _adb;
     private readonly string _serial;

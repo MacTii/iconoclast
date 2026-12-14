@@ -82,6 +82,9 @@ public interface IDeviceService
     // Version, install dates and permissions as the package manager reports them.
     Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default);
 
+    // Every app's permissions in one go, keyed by package name: the data behind the privacy review.
+    Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default);
+
     // Copy the app's APK files (the base APK plus any splits) into localDirectory. Returns the
     // local paths written; empty when the app has no APK on the device.
     Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default);

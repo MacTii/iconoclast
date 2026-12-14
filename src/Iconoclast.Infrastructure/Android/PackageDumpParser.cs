@@ -34,9 +34,36 @@ internal static partial class PackageDumpParser
         "BIND_ACCESSIBILITY_SERVICE", "BIND_NOTIFICATION_LISTENER_SERVICE", "BIND_DEVICE_ADMIN"
     };
 
-    public static AppDetails Parse(string output)
+    // `dumpsys package <name>`: the "Packages:" section holds just that app.
+    public static AppDetails Parse(string output) => ParseBlock(PackagesSection(output));
+
+    // `dumpsys package packages`: every installed app, one "  Package [name] (hash):" block each.
+    // One call for the whole phone takes under a second, where one per app would take a minute.
+    public static Dictionary<string, AppDetails> ParseAll(string output)
     {
-        var lines = PackagesSection(output);
+        var result = new Dictionary<string, AppDetails>(StringComparer.Ordinal);
+        string? current = null;
+        var block = new List<string>();
+
+        foreach (var line in PackagesSection(output))
+        {
+            if (PackageHeaderPattern().Match(line) is { Success: true } header)
+            {
+                if (current is not null)
+                    result[current] = ParseBlock(block);
+                current = header.Groups["name"].Value;
+                block = [];
+                continue;
+            }
+            block.Add(line);
+        }
+        if (current is not null)
+            result[current] = ParseBlock(block);
+        return result;
+    }
+
+    private static AppDetails ParseBlock(IEnumerable<string> lines)
+    {
         var requested = new List<string>();
         var granted = new Dictionary<string, bool>(StringComparer.Ordinal);
         // Listed under "runtime permissions:" — which holds only those already asked about.
@@ -152,6 +179,9 @@ internal static partial class PackageDumpParser
 
     [GeneratedRegex(@"(?<key>\w+)=(?<value>\S*)")]
     private static partial Regex KeyValuePattern();
+
+    [GeneratedRegex(@"^  Package \[(?<name>[\w.]+)\]")]
+    private static partial Regex PackageHeaderPattern();
 
     [GeneratedRegex(@"^(?<name>[\w.]+): granted=(?<granted>true|false)")]
     private static partial Regex GrantPattern();

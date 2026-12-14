@@ -15,6 +15,9 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public ObservableCollection<ChangeRecord> Records { get; } = [];
 
+    // Set by the owner: an undo changes the phone, so the app list and privacy review must reload.
+    public Func<Task>? AfterUndo { get; set; }
+
     [ObservableProperty] private ChangeRecord? _selectedRecord;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _status = "No device.";
@@ -51,6 +54,8 @@ public sealed partial class HistoryViewModel : ObservableObject
             await _manager.UndoAsync(record);
             await LoadAsync();
             Status = $"Undone: {record.PackageName}";
+            if (AfterUndo is { } refresh)
+                await refresh();
         }
         catch (Exception ex)
         {

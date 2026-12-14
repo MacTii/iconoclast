@@ -85,6 +85,9 @@ public sealed class DeviceManager
     public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
         => _device.GetAppDetailsAsync(serial, package, ct);
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
+        => _device.GetAllPermissionsAsync(serial, ct);
+
     // Copies files off the phone without changing it, so nothing goes to the change log.
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
         => _device.BackupApkAsync(serial, package, localDirectory, ct);

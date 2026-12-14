@@ -386,6 +386,12 @@ internal sealed class AndroidDeviceService : IDeviceService
         return details with { MemoryBytes = memoryKb * 1024 };
     }
 
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
+    {
+        var all = PackageDumpParser.ParseAll(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
+        return all.ToDictionary(p => p.Key, p => p.Value.Permissions, StringComparer.Ordinal);
+    }
+
     public async Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
     {
         var remotePaths = AndroidOutputParser.ParsePmPath(

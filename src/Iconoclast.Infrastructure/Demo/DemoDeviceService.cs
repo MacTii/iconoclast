@@ -193,6 +193,38 @@ internal sealed class DemoDeviceService : IDeviceService
     // Grants changed in the demo, so toggling a permission shows its new state on reload.
     private readonly Dictionary<(string Package, string Permission), bool> _grants = [];
 
+    // A plausible spread for the privacy review: what each kind of demo app typically holds.
+    private static readonly Dictionary<string, string[]> DemoGrants = new(StringComparer.Ordinal)
+    {
+        ["com.facebook.katana"] = ["ACCESS_FINE_LOCATION", "CAMERA", "RECORD_AUDIO", "READ_CONTACTS", "READ_EXTERNAL_STORAGE"],
+        ["com.facebook.appmanager"] = ["READ_PHONE_STATE", "REQUEST_INSTALL_PACKAGES"],
+        ["com.netflix.mediaclient"] = ["READ_EXTERNAL_STORAGE"],
+        ["com.microsoft.skydrive"] = ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "CAMERA"],
+        ["com.google.android.apps.tachyon"] = ["CAMERA", "RECORD_AUDIO", "READ_CONTACTS", "READ_PHONE_STATE"],
+        ["com.google.android.googlequicksearchbox"] = ["ACCESS_FINE_LOCATION", "RECORD_AUDIO", "READ_CONTACTS", "READ_CALENDAR", "PACKAGE_USAGE_STATS"],
+        ["com.android.chrome"] = ["ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO"],
+        ["com.spotify.music"] = ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE"],
+        ["com.whatsapp"] = ["READ_CONTACTS", "CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "READ_SMS", "READ_PHONE_STATE"],
+        ["com.miui.analytics"] = ["READ_PHONE_STATE", "ACCESS_COARSE_LOCATION"],
+        ["com.miui.msa.global"] = ["SYSTEM_ALERT_WINDOW", "READ_PHONE_STATE"],
+        ["com.android.phone"] = ["CALL_PHONE", "READ_CONTACTS", "READ_CALL_LOG", "SEND_SMS"]
+    };
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
+    {
+        const string p = "android.permission.";
+        var special = new HashSet<string> { "SYSTEM_ALERT_WINDOW", "PACKAGE_USAGE_STATS", "REQUEST_INSTALL_PACKAGES" };
+        IReadOnlyDictionary<string, IReadOnlyList<AppPermission>> result = DemoGrants.ToDictionary(
+            app => app.Key,
+            app => (IReadOnlyList<AppPermission>)app.Value
+                .Select(name => new AppPermission(p + name,
+                    _grants.GetValueOrDefault((app.Key, p + name), true),
+                    IsSensitive: true,
+                    IsRuntime: !special.Contains(name)))
+                .ToList());
+        return Task.FromResult(result);
+    }
+
     public Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default) => Task.CompletedTask;
 
     public Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default)
