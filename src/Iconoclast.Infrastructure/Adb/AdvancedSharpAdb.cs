@@ -129,6 +129,43 @@ internal sealed class AdvancedSharpAdb : IAdb
         }
     }
 
+    public Task<string> EnableTcpIpAsync(string serial, int port, CancellationToken ct = default)
+        => RunAdbCaptureAsync(ct, "-s", serial, "tcpip", port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public Task<string> ConnectAsync(string endpoint, CancellationToken ct = default)
+        => RunAdbCaptureAsync(ct, "connect", endpoint);
+
+    public Task<string> DisconnectAsync(string endpoint, CancellationToken ct = default)
+        => RunAdbCaptureAsync(ct, "disconnect", endpoint);
+
+    // Like RunAdbAsync but returns the command's output instead of throwing on a non-zero exit;
+    // used for connect/tcpip, whose result must be read from the text (adb connect exits zero
+    // even when it prints "failed to connect").
+    private async Task<string> RunAdbCaptureAsync(CancellationToken ct, params string[] args)
+    {
+        await EnsureServerAsync(ct);
+        if (_adbPath is null)
+            throw new AdbNotFoundException();
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = _adbPath,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in args)
+            psi.ArgumentList.Add(arg);
+
+        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb.");
+        var stdout = await proc.StandardOutput.ReadToEndAsync(ct);
+        var stderr = await proc.StandardError.ReadToEndAsync(ct);
+        await proc.WaitForExitAsync(ct);
+
+        return (string.IsNullOrWhiteSpace(stdout) ? stderr : stdout).Trim();
+    }
+
     private async Task RunAdbAsync(string verb, CancellationToken ct, params string[] args)
     {
         await EnsureServerAsync(ct);

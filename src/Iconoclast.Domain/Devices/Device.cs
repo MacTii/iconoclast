@@ -17,4 +17,7 @@ public sealed record Device
             return string.IsNullOrWhiteSpace(name) ? Serial : name;
         }
     }
+
+    // adb addresses a wireless device as "ip:port"; a USB serial never contains a colon.
+    public bool IsWireless => Serial.Contains(':');
 }

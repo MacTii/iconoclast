@@ -208,6 +208,44 @@ internal static class AndroidOutputParser
         return null;
     }
 
+    // Pulls the IPv4 address out of `ip -o -f inet addr show wlan0` ("... inet 192.168.1.23/24 ...")
+    // or the older `ifconfig wlan0` ("inet addr:192.168.1.23 ..." / "inet 192.168.1.23 ..."). Loopback
+    // is skipped so a stray lo line never wins.
+    public static string? ParseWlanIp(string output)
+    {
+        foreach (var line in Lines(output))
+        {
+            var tokens = line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 0; i < tokens.Length - 1; i++)
+            {
+                if (!tokens[i].Equals("inet", StringComparison.Ordinal))
+                    continue;
+
+                var candidate = tokens[i + 1];
+                if (candidate.StartsWith("addr:", StringComparison.Ordinal))
+                    candidate = candidate["addr:".Length..];
+                var slash = candidate.IndexOf('/');
+                if (slash >= 0)
+                    candidate = candidate[..slash];
+
+                if (IsIpv4(candidate) && !candidate.StartsWith("127.", StringComparison.Ordinal))
+                    return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsIpv4(string value)
+    {
+        var parts = value.Split('.');
+        if (parts.Length != 4)
+            return false;
+        foreach (var part in parts)
+            if (!byte.TryParse(part, out _))
+                return false;
+        return true;
+    }
+
     // /proc/uptime starts with the uptime in seconds as a decimal.
     public static double? ParseUptimeSeconds(string output)
     {

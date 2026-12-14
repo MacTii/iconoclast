@@ -67,6 +67,14 @@ public sealed class DeviceManager
     public IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default)
         => _device.StreamLogcatAsync(serial, ct);
 
+    // Wireless debugging is a connectivity action, not a reversible device change, so it does not
+    // go through the change log.
+    public Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default)
+        => _device.ConnectOverWifiAsync(serial, ct);
+
+    public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)
+        => _device.DisconnectWifiAsync(endpoint, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 

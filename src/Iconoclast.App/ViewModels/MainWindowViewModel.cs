@@ -74,8 +74,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public LogcatViewModel Logcat { get; }
     public HistoryViewModel History { get; }
 
-    [ObservableProperty] private Device? _selectedDevice;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WifiButtonText))]
+    private Device? _selectedDevice;
     [ObservableProperty] private AppRowViewModel? _selectedApp;
+
+    // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
+    public string WifiButtonText =>
+        SelectedDevice?.Serial.Contains(':') == true ? "Disconnect Wi-Fi" : "Connect over Wi-Fi";
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private bool _showSystem = true;
     [ObservableProperty] private bool _showUser = true;
@@ -115,6 +121,42 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _ => $"Detected {Devices.Count} devices."
         };
     });
+
+    [RelayCommand]
+    private Task ToggleWifiAsync() => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device)
+        {
+            StatusMessage = "Select a device first.";
+            return;
+        }
+
+        if (device.Serial.Contains(':'))
+        {
+            await _manager.DisconnectWifiAsync(device.Serial);
+            await ReloadDevicesCoreAsync();
+            SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
+                             ?? Devices.FirstOrDefault();
+            StatusMessage = $"Disconnected {device.Serial}.";
+            return;
+        }
+
+        StatusMessage = "Enabling wireless debugging…";
+        var endpoint = await _manager.ConnectOverWifiAsync(device.Serial);
+        await ReloadDevicesCoreAsync();
+        // Prefer the new wireless endpoint so the user can unplug straight away.
+        SelectedDevice = Devices.FirstOrDefault(d => d.Serial == endpoint) ?? SelectedDevice;
+        StatusMessage = $"Connected over Wi-Fi ({endpoint}). You can unplug the USB cable now.";
+    });
+
+    // Repopulates the device list without re-selecting; callers set SelectedDevice themselves.
+    private async Task ReloadDevicesCoreAsync()
+    {
+        var devices = await _manager.GetDevicesAsync();
+        Devices.Clear();
+        foreach (var d in devices)
+            Devices.Add(d);
+    }
 
     [RelayCommand]
     private Task RefreshDiagnosticsAsync() => RunAsync(async () =>

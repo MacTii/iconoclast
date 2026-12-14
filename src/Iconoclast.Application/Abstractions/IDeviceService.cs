@@ -52,4 +52,12 @@ public interface IDeviceService
 
     // Live logcat stream; cancel the token to stop.
     IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default);
+
+    // Switch the USB-connected device's adbd to TCP and connect to it over Wi-Fi, so the cable
+    // can be unplugged. Returns the "ip:port" endpoint; throws if the phone has no Wi-Fi address
+    // or the connection is refused. The device keeps listening on TCP until it reboots.
+    Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default);
+
+    // Drop a Wi-Fi connection (adb disconnect ip:port). The device keeps listening.
+    Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default);
 }

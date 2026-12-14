@@ -265,6 +265,48 @@ internal sealed class AndroidDeviceService : IDeviceService
             : $"{span.Hours}h {span.Minutes}m";
     }
 
+    private const int WifiPort = 5555;
+
+    public async Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default)
+    {
+        // Already a wireless endpoint ("ip:port") — nothing to switch.
+        if (serial.Contains(':'))
+            return serial;
+
+        var ip = await GetWifiIpAsync(serial, ct)
+            ?? throw new AdbException(
+                "The phone has no Wi-Fi (wlan0) address. Connect it to the same Wi-Fi network as this PC, then try again.");
+
+        await _adb.EnableTcpIpAsync(serial, WifiPort, ct);
+        // adbd restarts to listen on TCP; it refuses connections for a moment while it comes back.
+        await Task.Delay(1500, ct);
+
+        var endpoint = $"{ip}:{WifiPort}";
+        var result = await _adb.ConnectAsync(endpoint, ct);
+
+        // adb connect exits zero even on failure, so the status text is authoritative.
+        if (result.Contains("unable", StringComparison.OrdinalIgnoreCase)
+            || result.Contains("failed", StringComparison.OrdinalIgnoreCase)
+            || result.Contains("cannot", StringComparison.OrdinalIgnoreCase)
+            || result.Contains("refused", StringComparison.OrdinalIgnoreCase))
+            throw new AdbException($"Wi-Fi connect failed: {result}");
+
+        return endpoint;
+    }
+
+    public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)
+        => _adb.DisconnectAsync(endpoint, ct);
+
+    private async Task<string?> GetWifiIpAsync(string serial, CancellationToken ct)
+    {
+        var ip = AndroidOutputParser.ParseWlanIp(await _adb.ShellAsync(serial, "ip -o -f inet addr show wlan0", ct));
+        if (ip is not null)
+            return ip;
+
+        // Fallback for devices whose toybox lacks `ip -o`.
+        return AndroidOutputParser.ParseWlanIp(await _adb.ShellAsync(serial, "ifconfig wlan0", ct));
+    }
+
     public async Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default)
     {
         var normalized = string.IsNullOrWhiteSpace(path) ? "/" : path;

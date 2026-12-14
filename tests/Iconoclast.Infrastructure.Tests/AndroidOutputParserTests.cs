@@ -21,6 +21,28 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParseWlanIp_ReadsIpDashOFormat()
+    {
+        var output = "23: wlan0    inet 192.168.1.23/24 brd 192.168.1.255 scope global wlan0";
+
+        Assert.Equal("192.168.1.23", AndroidOutputParser.ParseWlanIp(output));
+    }
+
+    [Fact]
+    public void ParseWlanIp_ReadsIfconfigAddrForm()
+    {
+        var output = "wlan0     Link encap:Ethernet\n          inet addr:10.0.0.42  Bcast:10.0.0.255  Mask:255.255.255.0";
+
+        Assert.Equal("10.0.0.42", AndroidOutputParser.ParseWlanIp(output));
+    }
+
+    [Fact]
+    public void ParseWlanIp_SkipsLoopbackAndReturnsNullWhenAbsent()
+    {
+        Assert.Null(AndroidOutputParser.ParseWlanIp("1: lo    inet 127.0.0.1/8 scope host lo"));
+    }
+
+    [Fact]
     public void ParsePackagePaths_MapsPackageToApkPath()
     {
         var output = "package:/system/app/Chrome/Chrome.apk=com.android.chrome";

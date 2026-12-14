@@ -22,6 +22,13 @@ internal interface IAdb
 
     // Live logcat; enumeration ends (and the process is killed) when the token is cancelled.
     IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default);
+
+    // Wireless-debugging host commands. Each returns adb's own stdout (or stderr when stdout is
+    // empty) so the caller can read its status line — adb connect reports failure in text while
+    // still exiting zero, so the text, not the exit code, is authoritative.
+    Task<string> EnableTcpIpAsync(string serial, int port, CancellationToken ct = default);
+    Task<string> ConnectAsync(string endpoint, CancellationToken ct = default);
+    Task<string> DisconnectAsync(string endpoint, CancellationToken ct = default);
 }
 
 internal sealed record AdbDevice(string Serial, string State, string? Model, string? Product, string? Name);
