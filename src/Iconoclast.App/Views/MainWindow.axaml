@@ -66,51 +66,151 @@
       <TabItem Header="Dashboard">
         <ScrollViewer>
           <StackPanel Margin="12" Spacing="16">
-            <TextBlock Text="{Binding DeviceSpec}" FontSize="20" FontWeight="Bold" />
-            <Grid ColumnDefinitions="*,*,*" >
+
+            <!-- Hero: device illustration + identity -->
+            <Border CornerRadius="14" Padding="20" BorderThickness="1" BorderBrush="#33343F">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#2A2838" Offset="0" />
+                  <GradientStop Color="#222230" Offset="1" />
+                </LinearGradientBrush>
+              </Border.Background>
+
+              <Grid>
+                <!-- Connected device -->
+                <StackPanel Orientation="Horizontal" Spacing="24" IsVisible="{Binding HasDevice}">
+                  <!-- Phone silhouette -->
+                  <Border Width="122" Height="232" CornerRadius="24" Background="#14141A"
+                          BorderBrush="#3C3C48" BorderThickness="2" Padding="7">
+                    <Grid RowDefinitions="Auto,*,Auto">
+                      <Border Grid.Row="0" Height="4" Width="32" CornerRadius="2" Background="#3C3C48"
+                              HorizontalAlignment="Center" Margin="0,2,0,6" />
+                      <Border Grid.Row="1" CornerRadius="13">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                            <GradientStop Color="#352E63" Offset="0" />
+                            <GradientStop Color="#1D2A4D" Offset="1" />
+                          </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="1">
+                          <TextBlock Text="ANDROID" FontSize="10" Opacity="0.55" HorizontalAlignment="Center" />
+                          <TextBlock Text="{Binding SelectedDevice.AndroidVersion}" FontSize="30"
+                                     FontWeight="Bold" HorizontalAlignment="Center" />
+                          <TextBlock HorizontalAlignment="Center" Opacity="0.7" FontSize="11">
+                            <Run Text="SDK " /><Run Text="{Binding SelectedDevice.SdkLevel}" />
+                          </TextBlock>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Row="2" Height="4" Width="40" CornerRadius="2" Background="#3C3C48"
+                              HorizontalAlignment="Center" Margin="0,6,0,2" />
+                    </Grid>
+                  </Border>
+
+                  <!-- Identity -->
+                  <StackPanel VerticalAlignment="Center" Spacing="8">
+                    <TextBlock Text="{Binding SelectedDevice.Manufacturer}" FontSize="12"
+                               FontWeight="SemiBold" Foreground="#9B8CFF" />
+                    <TextBlock Text="{Binding SelectedDevice.Model}" FontSize="27" FontWeight="Bold" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                      <Border Background="#1C2E22" CornerRadius="11" Padding="9,4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Ellipse Width="8" Height="8" Fill="#34D399" VerticalAlignment="Center" />
+                          <TextBlock Text="Connected" FontSize="12" Foreground="#34D399" />
+                        </StackPanel>
+                      </Border>
+                      <Border Background="#2C2C38" CornerRadius="11" Padding="9,4">
+                        <TextBlock FontSize="12">
+                          <Run Text="Android " /><Run Text="{Binding SelectedDevice.AndroidVersion}" />
+                        </TextBlock>
+                      </Border>
+                      <Border Background="#2C2C38" CornerRadius="11" Padding="9,4">
+                        <TextBlock FontSize="12" Text="{Binding Apps.Count, StringFormat='{}{0} packages'}" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedDevice.Serial}" FontFamily="Consolas,Menlo,monospace"
+                               FontSize="11" Opacity="0.5" Margin="0,2,0,0" />
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- No device -->
+                <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding !HasDevice}">
+                  <Border Width="90" Height="170" CornerRadius="18" Background="#1A1A20"
+                          BorderBrush="#30303A" BorderThickness="2" Opacity="0.6" />
+                  <StackPanel VerticalAlignment="Center" Spacing="6">
+                    <TextBlock Text="No phone connected" FontSize="20" FontWeight="Bold" Opacity="0.85" />
+                    <TextBlock Text="Enable USB debugging and click Refresh to scan."
+                               Opacity="0.55" FontSize="13" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Live gauges -->
+            <Grid ColumnDefinitions="*,*,*">
               <Border Grid.Column="0" Margin="0,0,8,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="&#x1F9E0;" FontSize="16" />
+                    <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
                   <TextBlock Text="{Binding MemorySummary}" FontSize="18" FontWeight="Bold" />
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="8" />
                 </StackPanel>
               </Border>
               <Border Grid.Column="1" Margin="8,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="&#x1F4BE;" FontSize="16" />
+                    <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
                   <TextBlock Text="{Binding StorageSummary}" FontSize="18" FontWeight="Bold" />
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8" />
                 </StackPanel>
               </Border>
               <Border Grid.Column="2" Margin="8,0,0,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="&#x1F50B;" FontSize="16" />
+                    <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
                   <TextBlock Text="{Binding BatterySummary}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8" />
                 </StackPanel>
               </Border>
             </Grid>
-            <Border Padding="16" CornerRadius="10" Background="#24242C">
-              <StackPanel Spacing="10">
-                <TextBlock Text="Specifications" FontWeight="SemiBold" Opacity="0.7" />
-                <ItemsControl ItemsSource="{Binding Specs}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <Grid Width="360" ColumnDefinitions="140,*" Margin="0,4,24,4">
-                        <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.6" />
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
+
+            <!-- Grouped specifications -->
+            <ItemsControl ItemsSource="{Binding SpecGroups}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Width="332" Margin="0,0,12,12" Padding="16" CornerRadius="10" Background="#24242C">
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Icon}" FontSize="15" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <Rectangle Height="1" Fill="#33343F" />
+                      <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Grid ColumnDefinitions="118,*" Margin="0,3">
+                              <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.55" VerticalAlignment="Top" />
+                              <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold"
+                                         TextWrapping="Wrap" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <Button Content="Clear app cache (all apps)" Command="{Binding TrimCachesCommand}"
                     HorizontalAlignment="Left"
@@ -154,15 +254,15 @@
                     RowHeight="56"
                     CanUserSortColumns="True">
             <DataGrid.Styles>
-              <!-- Remove the white cell focus/current outline shown on click. -->
+              <!-- The white outline on a clicked cell is the cell's own border on the :current state,
+                   not a selection highlight; zero it so only the row-selection background shows.
+                   (Avalonia 11.3: the named FocusVisual template parts don't drive it.) -->
               <Style Selector="DataGridCell">
+                <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="FocusAdorner" Value="{x:Null}" />
               </Style>
-              <Style Selector="DataGridCell /template/ Grid#FocusVisual">
-                <Setter Property="IsVisible" Value="False" />
-              </Style>
-              <Style Selector="DataGridCell /template/ Rectangle#CurrencyVisual">
-                <Setter Property="IsVisible" Value="False" />
+              <Style Selector="DataGridCell:current">
+                <Setter Property="BorderBrush" Value="Transparent" />
               </Style>
             </DataGrid.Styles>
             <DataGrid.Columns>

@@ -33,6 +33,39 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<Device> Devices { get; } = [];
     public ObservableCollection<AppRowViewModel> Apps { get; } = [];
     public ObservableCollection<DeviceSpec> Specs { get; } = [];
+    public ObservableCollection<SpecGroupVm> SpecGroups { get; } = [];
+
+    // Buckets the flat spec rows into Dashboard cards. Manufacturer/Model are shown in the
+    // hero header instead, so they are omitted here; anything unmatched lands in a trailing group.
+    private static readonly (string Icon, string Title, string[] Labels)[] SpecGroupDefs =
+    [
+        ("\U0001F527", "Hardware", ["Chipset", "CPU cores", "CPU ABI", "Baseband"]),
+        ("\U0001F916", "Software", ["Android", "API level", "Build", "Build date", "Security patch", "Kernel"]),
+        ("\U0001F5A5", "Display", ["Resolution", "Density"]),
+        ("⚡", "Power", ["Battery voltage", "Battery type"]),
+        ("\U0001F512", "Security", ["Encryption", "SELinux", "Secure boot", "Bootloader"]),
+        ("\U0001F3F7", "Device", ["Code name", "Serial", "Uptime"]),
+    ];
+
+    private void RebuildSpecGroups()
+    {
+        SpecGroups.Clear();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Manufacturer", "Model" };
+        foreach (var (icon, title, labels) in SpecGroupDefs)
+        {
+            var items = new List<DeviceSpec>();
+            foreach (var label in labels)
+            {
+                var spec = Specs.FirstOrDefault(s => string.Equals(s.Label, label, StringComparison.OrdinalIgnoreCase));
+                if (spec is not null) { items.Add(spec); used.Add(label); }
+            }
+            if (items.Count > 0)
+                SpecGroups.Add(new SpecGroupVm(icon, title, items));
+        }
+        var leftover = Specs.Where(s => !used.Contains(s.Label)).ToList();
+        if (leftover.Count > 0)
+            SpecGroups.Add(new SpecGroupVm("\U0001F4CB", "More", leftover));
+    }
 
     public FilesViewModel Files { get; }
     public PhotosViewModel Photos { get; }
@@ -56,6 +89,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private double _memoryPercent;
     [ObservableProperty] private double _storagePercent;
     [ObservableProperty] private double _batteryPercent;
+    [ObservableProperty] private bool _hasDevice;
 
     partial void OnSelectedDeviceChanged(Device? value) => _ = LoadSelectedDeviceAsync();
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -222,7 +256,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             MemorySummary = "—";
             DeviceSpec = "No device";
             MemoryPercent = StoragePercent = BatteryPercent = 0;
+            HasDevice = false;
             Specs.Clear();
+            SpecGroups.Clear();
             Files.SetDevice(null);
             Photos.SetDevice(null);
             Screen.SetDevice(null);
@@ -294,6 +330,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Specs.Clear();
         foreach (var spec in specs)
             Specs.Add(spec);
+        RebuildSpecGroups();
+        HasDevice = true;
     }
 
     private void ApplyFilter()
