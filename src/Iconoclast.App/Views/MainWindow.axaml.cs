@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Iconoclast.App.ViewModels;
@@ -154,7 +154,7 @@ public partial class MainWindow : Window
             vm.Files.OpenCommand.Execute(null);
     }
 
-    // The grid virtualizes rows, so this fires only for rows scrolled into view â€” the right
+    // The grid virtualizes rows, so this fires only for rows scrolled into view — the right
     // moment to fetch that app's real icon lazily instead of all of them up front.
     private void AppsGrid_LoadingRow(object? sender, DataGridRowEventArgs e)
     {
