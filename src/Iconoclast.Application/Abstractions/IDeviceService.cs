@@ -24,6 +24,13 @@ public interface IDeviceService
     // cannot be changed this way; the device rejects them and this throws.
     Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default);
 
+    // Installs APKs from the PC: one file, or a base APK with its splits (they go in together).
+    // Replaces an installed app of the same package, keeping its data.
+    Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default);
+
+    // Removes the app together with its data, for every user.
+    Task UninstallAsync(string serial, string packageName, CancellationToken ct = default);
+
     // Kill all of the app's processes (am force-stop). It starts again the next time it is
     // opened or woken, so there is nothing to undo.
     Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default);

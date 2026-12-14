@@ -8,5 +8,22 @@ public enum ChangeAction
     Disable,
     Enable,
     RevokePermission,
-    GrantPermission
+    GrantPermission,
+
+    // An APK from the PC for a package the phone did not have; undone by uninstalling it.
+    Install,
+
+    // An APK from the PC over an app already on the phone. Not undoable: Android refuses to
+    // downgrade, and the old APK is gone.
+    Update,
+
+    // A full uninstall (app and its data). Only ever run as the undo of Install.
+    Uninstall
+}
+
+public static class ChangeActions
+{
+    public static bool IsReversible(this ChangeAction action) => action is
+        ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
+        or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install;
 }

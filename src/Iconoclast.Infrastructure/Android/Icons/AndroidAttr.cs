@@ -9,6 +9,7 @@ internal readonly record struct AndroidAttr(uint Id, string Name)
     public static readonly AndroidAttr Icon = new(0x01010002, "icon");
     public static readonly AndroidAttr RoundIcon = new(0x0101052C, "roundIcon");
     public static readonly AndroidAttr NameAttribute = new(0x01010003, "name");
+    public static readonly AndroidAttr VersionName = new(0x0101021C, "versionName");
     public static readonly AndroidAttr Drawable = new(0x01010199, "drawable");
     public static readonly AndroidAttr Color = new(0x010101A5, "color");
     public static readonly AndroidAttr Src = new(0x01010119, "src");

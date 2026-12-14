@@ -14,12 +14,14 @@ public sealed class DeviceManager
     private readonly IDeviceService _device;
     private readonly IChangeLog _log;
     private readonly IPackageCatalog _catalog;
+    private readonly IApkInspector _apks;
 
-    public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog)
+    public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog, IApkInspector apks)
     {
         _device = device;
         _log = log;
         _catalog = catalog;
+        _apks = apks;
     }
 
     public Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default)
@@ -112,21 +114,39 @@ public sealed class DeviceManager
         => _device.TrimCachesAsync(serial, ct);
 
     public Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
-        => ApplyAndLogAsync(serial, app.PackageName, action, target: null, app.State, ct);
+        => ApplyAndLogAsync(serial, app.PackageName, action, target: null, app.State,
+            () => ExecuteAsync(serial, app.PackageName, action, target: null, ct), ct);
 
     public Task<ChangeRecord> SetPermissionAsync(string serial, InstalledApp app, string permission, bool granted, CancellationToken ct = default)
-        => ApplyAndLogAsync(serial, app.PackageName,
-            granted ? ChangeAction.GrantPermission : ChangeAction.RevokePermission, permission, app.State, ct);
+    {
+        var action = granted ? ChangeAction.GrantPermission : ChangeAction.RevokePermission;
+        return ApplyAndLogAsync(serial, app.PackageName, action, permission, app.State,
+            () => ExecuteAsync(serial, app.PackageName, action, permission, ct), ct);
+    }
+
+    public ApkInfo? InspectApk(string localPath) => _apks.Inspect(localPath);
+
+    // `existing` is the app as the phone has it now, or null when the package is new to it: that
+    // decides whether the change can be undone (see ChangeAction.Install and Update).
+    public Task<ChangeRecord> InstallAsync(
+        string serial, ApkInfo apk, IReadOnlyList<string> localApks, InstalledApp? existing, CancellationToken ct = default)
+    {
+        var action = existing is null ? ChangeAction.Install : ChangeAction.Update;
+        var target = apk.VersionName is { } version ? $"version {version}" : null;
+        return ApplyAndLogAsync(serial, apk.PackageName, action, target, existing?.State ?? AppState.Unknown,
+            () => _device.InstallAsync(serial, localApks, ct), ct);
+    }
 
     private async Task<ChangeRecord> ApplyAndLogAsync(
-        string serial, string packageName, ChangeAction action, string? target, AppState previousState, CancellationToken ct)
+        string serial, string packageName, ChangeAction action, string? target, AppState previousState,
+        Func<Task> execute, CancellationToken ct)
     {
         bool succeeded = true;
         string? detail = null;
 
         try
         {
-            await ExecuteAsync(serial, packageName, action, target, ct);
+            await execute();
         }
         catch (Exception ex)
         {
@@ -170,6 +190,7 @@ public sealed class DeviceManager
         ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),
         ChangeAction.RevokePermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), false, ct),
         ChangeAction.GrantPermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), true, ct),
+        ChangeAction.Uninstall => _device.UninstallAsync(serial, packageName, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
 
@@ -184,6 +205,7 @@ public sealed class DeviceManager
         ChangeAction.Enable => ChangeAction.Disable,
         ChangeAction.RevokePermission => ChangeAction.GrantPermission,
         ChangeAction.GrantPermission => ChangeAction.RevokePermission,
+        ChangeAction.Install => ChangeAction.Uninstall,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

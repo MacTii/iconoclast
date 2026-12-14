@@ -20,6 +20,19 @@ public class AndroidOutputParserTests
         Assert.Equal(2, names.Count);
     }
 
+    [Theory]
+    [InlineData("Performing Streamed Install\nSuccess", null)]
+    [InlineData("Performing Streamed Install\nadb: failed to install a.apk: Failure [INSTALL_FAILED_VERSION_DOWNGRADE]",
+        "INSTALL_FAILED_VERSION_DOWNGRADE")]
+    [InlineData("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package x signatures do not match]",
+        "INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package x signatures do not match")]
+    [InlineData("adb: failed to stat a.apk: No such file or directory", "adb: failed to stat a.apk: No such file or directory")]
+    [InlineData("", "adb gave no answer.")]
+    public void ParseInstallFailure_ReadsTheReasonOrNullOnSuccess(string output, string? expected)
+    {
+        Assert.Equal(expected, AndroidOutputParser.ParseInstallFailure(output));
+    }
+
     [Fact]
     public void ParseWlanIp_ReadsIpDashOFormat()
     {

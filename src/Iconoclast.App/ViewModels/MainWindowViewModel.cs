@@ -28,6 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ForceStopper = ForceStopSelectedAsync
         };
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
+        Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -96,6 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public AppDetailsViewModel Details { get; }
     public PrivacyViewModel Privacy { get; }
+    public ApkInstallViewModel Install { get; }
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -230,7 +232,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
 
         var history = await _manager.GetHistoryAsync(device.Serial);
-        var last = history.FirstOrDefault(r => r.Succeeded && !r.Reverted && IsReversible(r.Action));
+        var last = history.FirstOrDefault(r => r.Succeeded && !r.Reverted && r.Action.IsReversible());
         if (last is null)
         {
             StatusMessage = "Nothing to undo.";
@@ -389,6 +391,45 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusMessage = failed == 0
             ? $"Backed up {saved} app(s), {files} APK file(s), to {localDirectory}."
             : $"Backed up {saved} app(s) to {localDirectory}; {failed} could not be copied (no APK on the phone or no access).";
+    });
+
+    // Files dropped on the window or picked with Install APK…: checked and described, then
+    // installed only once the user confirms in the bar above the list.
+    public void PrepareInstall(IEnumerable<string> paths)
+    {
+        if (SelectedDevice is null)
+        {
+            StatusMessage = "Connect a phone to install an APK.";
+            return;
+        }
+
+        var problem = Install.Prepare(paths,
+            package => _allApps.FirstOrDefault(r => r.PackageName == package));
+        StatusMessage = problem ?? "Check the app in the bar above the list and confirm to install it.";
+    }
+
+    private Task InstallPendingAsync(ApkInstallViewModel pending) => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device || pending.Apk is not { } apk)
+            return;
+
+        var name = apk.Label ?? apk.PackageName;
+        StatusMessage = $"Installing {name}…";
+        var record = await _manager.InstallAsync(device.Serial, apk, pending.Files, pending.Existing?.ToModel());
+        pending.CancelCommand.Execute(null);
+
+        History.SetDevice(device.Serial);
+        if (!record.Succeeded)
+        {
+            StatusMessage = $"Could not install {name}: {record.Detail}";
+            return;
+        }
+
+        await LoadAppsCoreAsync(device.Serial);
+        SearchText = apk.PackageName;
+        StatusMessage = record.Action == ChangeAction.Install
+            ? $"Installed {name}. Undo it from History to uninstall."
+            : $"Updated {name}.";
     });
 
     public string? ExportSelection()
@@ -646,10 +687,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ChangeAction.Enable => AppState.Enabled,
         _ => AppState.Unknown
     };
-
-    private static bool IsReversible(ChangeAction action) => action is
-        ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
-        or ChangeAction.RevokePermission or ChangeAction.GrantPermission;
 
     private static string Gib(long bytes) => $"{bytes / 1024d / 1024d / 1024d:0.0} GiB";
 }

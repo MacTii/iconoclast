@@ -148,6 +148,23 @@ internal sealed class AndroidDeviceService : IDeviceService
             throw new AdbException($"Could not {verb} {permission}: {FirstLine(output)}");
     }
 
+    public async Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
+    {
+        if (localApks.Count == 0)
+            throw new ArgumentException("No APK to install.", nameof(localApks));
+
+        var output = await _adb.InstallAsync(serial, localApks, ct);
+        if (AndroidOutputParser.ParseInstallFailure(output) is { } failure)
+            throw new AdbException($"Install failed: {failure}");
+    }
+
+    public async Task UninstallAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        var output = (await _adb.ShellAsync(serial, $"pm uninstall {Shell.Package(packageName)}", ct)).Trim();
+        if (!output.StartsWith("Success", StringComparison.Ordinal))
+            throw new AdbException($"Could not uninstall {packageName}: {FirstLine(output)}");
+    }
+
     public async Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default)
     {
         var output = (await _adb.ShellAsync(serial, $"am force-stop {Shell.Package(packageName)}", ct)).Trim();

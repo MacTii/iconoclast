@@ -70,6 +70,12 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task EnableAsync(string serial, string packageName, CancellationToken ct = default)
         => Set(packageName, AppState.Enabled);
 
+    public Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
+        => throw new InvalidOperationException("Installing APKs needs a real phone; demo mode has none.");
+
+    public Task UninstallAsync(string serial, string packageName, CancellationToken ct = default)
+        => Set(packageName, AppState.UninstalledForUser);
+
     public Task TrimCachesAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
 
     public Task<BatteryReport> GetBatteryAsync(string serial, CancellationToken ct = default)

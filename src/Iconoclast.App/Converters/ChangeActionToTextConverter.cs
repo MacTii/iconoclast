@@ -14,6 +14,9 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.Enable => "Enable",
         ChangeAction.RevokePermission => "Revoke permission",
         ChangeAction.GrantPermission => "Grant permission",
+        ChangeAction.Install => "Install",
+        ChangeAction.Update => "Update",
+        ChangeAction.Uninstall => "Uninstall",
         _ => value?.ToString() ?? string.Empty
     };
 

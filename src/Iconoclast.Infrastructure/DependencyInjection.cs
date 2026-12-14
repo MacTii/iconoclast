@@ -28,6 +28,8 @@ public static class DependencyInjection
 
         services.AddSingleton<IChangeLog>(_ => new SqliteChangeLog(databasePath));
         services.AddSingleton<IPackageCatalog, EmbeddedPackageCatalog>();
+        // Reads files on the PC only, so demo mode uses the real one too.
+        services.AddSingleton<IApkInspector, LocalApkInspector>();
         services.AddSingleton<DeviceManager>();
 
         return services;

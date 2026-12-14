@@ -5,7 +5,8 @@
         Width="1180" Height="780"
         MinWidth="900" MinHeight="580"
         Icon="/Assets/icon.png"
-        Title="Iconoclast">
+        Title="Iconoclast"
+        DragDrop.AllowDrop="True">
 
   <Window.Resources>
     <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
@@ -67,7 +68,7 @@
     </Grid>
 
     <!-- Tabs -->
-    <TabControl Grid.Row="2" Margin="8,0,8,0">
+    <TabControl Grid.Row="2" Margin="8,0,8,0" x:Name="Tabs">
 
       <!-- ===================== Dashboard ===================== -->
       <TabItem Header="Dashboard">
@@ -257,8 +258,8 @@
       </TabItem>
 
       <!-- ===================== Apps ===================== -->
-      <TabItem Header="Apps">
-        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="8">
+      <TabItem Header="Apps" x:Name="AppsTab">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="8">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
             <TextBox Grid.Column="0" Watermark="Search apps by name or identifier…" Text="{Binding SearchText}" />
             <CheckBox Grid.Column="1" Content="System" Margin="8,0,0,0" IsChecked="{Binding ShowSystem}"
@@ -290,7 +291,18 @@
                           ToolTip.Tip="Show or hide the details panel of the highlighted app." />
           </Grid>
 
-          <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+          <!-- A dropped or picked APK waits here for the user's go-ahead. -->
+          <Border Grid.Row="2" IsVisible="{Binding Install.IsPending}" Margin="0,0,0,8" Padding="12,8"
+                  CornerRadius="8" Background="#1F3A5F" BorderBrush="#0078D4" BorderThickness="1">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock Grid.Column="0" Text="{Binding Install.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Install" Margin="12,0,0,0" Command="{Binding Install.ConfirmCommand}"
+                      Background="#0078D4" />
+              <Button Grid.Column="2" Content="Cancel" Margin="6,0,0,0" Command="{Binding Install.CancelCommand}" />
+            </Grid>
+          </Border>
+
+          <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
           <DataGrid Grid.Column="0"
                     x:Name="AppsGrid"
                     ItemsSource="{Binding Apps}"
@@ -461,7 +473,7 @@
           </Border>
           </Grid>
 
-          <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
             <TextBlock Text="Applies to ticked apps, or the highlighted row:" VerticalAlignment="Center"
                        Opacity="0.6" FontSize="12" Margin="0,0,4,0" />
             <Button Content="Remove from phone" Command="{Binding UninstallCommand}"
@@ -474,6 +486,8 @@
                     ToolTip.Tip="Reactivates a previously disabled app." />
             <Button Content="Back up APK…" Click="BackupApk_Click" Margin="8,0,0,0"
                     ToolTip.Tip="Copy the app's APK files (with splits) to this PC, so it can be reinstalled even after a factory reset." />
+            <Button Content="Install APK…" Click="InstallApk_Click"
+                    ToolTip.Tip="Install an app from APK files on this PC: one .apk, or a base APK with its splits. You can also drop them on the window." />
           </StackPanel>
         </Grid>
       </TabItem>
@@ -792,7 +806,7 @@
               <DataGridTextColumn Header="Action" Width="Auto"
                                   Binding="{Binding Action, Mode=OneWay, Converter={StaticResource ActionText}}" />
               <DataGridTextColumn Header="Package" Width="2*" Binding="{Binding PackageName}" />
-              <DataGridTextColumn Header="Permission" Width="2*" Binding="{Binding Target}" />
+              <DataGridTextColumn Header="Details" Width="2*" Binding="{Binding Target}" />
               <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />
               <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted}" />
             </DataGrid.Columns>

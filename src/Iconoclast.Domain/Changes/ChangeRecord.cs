@@ -11,8 +11,8 @@ public sealed record ChangeRecord
     public required string PackageName { get; init; }
     public ChangeAction Action { get; init; }
 
-    // What within the package the action touched, when it is not the whole app: the
-    // permission name for RevokePermission/GrantPermission. Undo needs it.
+    // What within the package the action touched: the permission name for
+    // RevokePermission/GrantPermission (undo needs it), the installed version for Install/Update.
     public string? Target { get; init; }
     public AppState PreviousState { get; init; }
     public DateTimeOffset TimestampUtc { get; init; }

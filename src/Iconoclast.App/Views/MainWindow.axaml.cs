@@ -7,7 +7,45 @@ namespace Iconoclast.App.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(DragDrop.DragOverEvent, Window_DragOver);
+        AddHandler(DragDrop.DropEvent, Window_Drop);
+    }
+
+    // Only files and folders are accepted (folders for what Back up APK… saved); which of them
+    // are installable APKs is decided on drop, where the reason can be shown.
+    private static void Window_DragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+
+    private void Window_Drop(object? sender, DragEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm || e.DataTransfer.TryGetFiles() is not { } items)
+            return;
+
+        var paths = items.Select(i => i.TryGetLocalPath()).OfType<string>().ToList();
+        Tabs.SelectedItem = AppsTab;
+        vm.PrepareInstall(paths);
+    }
+
+    private static readonly FilePickerFileType ApkFileType = new("Android app (APK)") { Patterns = ["*.apk"] };
+
+    private async void InstallApk_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Install APK (select the base APK and any splits)",
+            AllowMultiple = true,
+            FileTypeFilter = [ApkFileType]
+        });
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count > 0)
+            vm.PrepareInstall(paths);
+    }
 
     private async void PullButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

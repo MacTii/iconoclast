@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Infrastructure.Android;
@@ -6,7 +7,7 @@ namespace Iconoclast.Infrastructure.Android;
 // Parses the text output of shell commands. Kept separate from the service
 // because it is the most fragile part (different manufacturers, different Android
 // versions) and we want to test it without a device.
-internal static class AndroidOutputParser
+internal static partial class AndroidOutputParser
 {
     private static readonly char[] NewLines = ['\n', '\r'];
 
@@ -76,6 +77,23 @@ internal static class AndroidOutputParser
         }
         return null;
     }
+
+    // adb install reports its outcome in text: a "Success" line, or "Failure [INSTALL_FAILED_…]"
+    // (sometimes prefixed "adb: failed to install x.apk:"). Returns the reason, or null on success.
+    // Output with neither is a failure too, e.g. adb's own error for a missing file.
+    public static string? ParseInstallFailure(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Any(l => l == "Success"))
+            return null;
+
+        if (lines.Select(l => InstallFailurePattern().Match(l)).FirstOrDefault(m => m.Success) is { } failure)
+            return failure.Groups["reason"].Value;
+        return lines.LastOrDefault() ?? "adb gave no answer.";
+    }
+
+    [GeneratedRegex(@"Failure \[(?<reason>[^\]]+)\]")]
+    private static partial Regex InstallFailurePattern();
 
     // From "pm path <package>": one "package:<apk path>" line per APK, the base APK first and
     // then any splits. Empty when the package has no APK on the device.

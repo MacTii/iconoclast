@@ -47,6 +47,13 @@ public sealed partial class HistoryViewModel : ObservableObject
             Status = "This entry cannot be undone.";
             return;
         }
+        if (!record.Action.IsReversible())
+        {
+            Status = record.Action == ChangeAction.Update
+                ? "An update cannot be undone: Android does not allow going back to the older version."
+                : "This kind of change cannot be undone.";
+            return;
+        }
 
         IsBusy = true;
         try

@@ -169,35 +169,37 @@ internal sealed class AdvancedSharpAdb : IAdb
     public Task<string> DisconnectAsync(string endpoint, CancellationToken ct = default)
         => RunAdbCaptureAsync(ct, "disconnect", endpoint);
 
+    // install prints its progress to stdout and the reason for a failure ("Failure [INSTALL_…]")
+    // to stderr, so both are returned for the caller to judge.
+    public async Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
+    {
+        string[] args = ["-s", serial, localApks.Count > 1 ? "install-multiple" : "install", "-r", .. localApks];
+        var (stdout, stderr, _) = await RunAdbProcessAsync(ct, args);
+        return $"{stdout}\n{stderr}".Trim();
+    }
+
     // Like RunAdbAsync but returns the command's output instead of throwing on a non-zero exit;
     // used for connect/tcpip, whose result must be read from the text (adb connect exits zero
     // even when it prints "failed to connect").
     private async Task<string> RunAdbCaptureAsync(CancellationToken ct, params string[] args)
     {
-        await EnsureServerAsync(ct);
-        if (_adbPath is null)
-            throw new AdbNotFoundException();
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = _adbPath,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var arg in args)
-            psi.ArgumentList.Add(arg);
-
-        using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb.");
-        var stdout = await proc.StandardOutput.ReadToEndAsync(ct);
-        var stderr = await proc.StandardError.ReadToEndAsync(ct);
-        await proc.WaitForExitAsync(ct);
-
+        var (stdout, stderr, _) = await RunAdbProcessAsync(ct, args);
         return (string.IsNullOrWhiteSpace(stdout) ? stderr : stdout).Trim();
     }
 
     private async Task RunAdbAsync(string verb, CancellationToken ct, params string[] args)
+    {
+        var (stdout, stderr, exitCode) = await RunAdbProcessAsync(ct, args);
+        if (exitCode != 0)
+        {
+            var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+            throw new AdbException($"adb {verb} failed: {reason.Trim()}");
+        }
+    }
+
+    // Runs the adb executable itself (not the client library) with each argument passed as-is:
+    // ArgumentList quotes them, so a path with spaces or quotes stays one argument.
+    private async Task<(string Stdout, string Stderr, int ExitCode)> RunAdbProcessAsync(CancellationToken ct, string[] args)
     {
         await EnsureServerAsync(ct);
         if (_adbPath is null)
@@ -214,16 +216,13 @@ internal sealed class AdvancedSharpAdb : IAdb
         foreach (var arg in args)
             psi.ArgumentList.Add(arg);
 
-        using var proc = Process.Start(psi) ?? throw new AdbException($"Could not start adb for {verb}.");
-        var stderr = await proc.StandardError.ReadToEndAsync(ct);
-        var stdout = await proc.StandardOutput.ReadToEndAsync(ct);
+        using var proc = Process.Start(psi) ?? throw new AdbException($"Could not start adb for {args.FirstOrDefault()}.");
+        // Both streams are drained at once: reading one to the end first can deadlock when adb
+        // fills the other's pipe buffer.
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = proc.StandardError.ReadToEndAsync(ct);
         await proc.WaitForExitAsync(ct);
-
-        if (proc.ExitCode != 0)
-        {
-            var reason = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-            throw new AdbException($"adb {verb} failed: {reason.Trim()}");
-        }
+        return (await stdoutTask, await stderrTask, proc.ExitCode);
     }
 
     private async Task EnsureServerAsync(CancellationToken ct)
