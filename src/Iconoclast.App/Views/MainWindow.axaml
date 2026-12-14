@@ -151,6 +151,7 @@
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     GridLinesVisibility="Horizontal"
+                    RowHeight="56"
                     CanUserSortColumns="True">
             <DataGrid.Columns>
               <DataGridTemplateColumn Width="Auto">
@@ -192,7 +193,16 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="What it is" Binding="{Binding RiskDescription}" Width="2*" />
+              <DataGridTemplateColumn Header="What it is" Width="2*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding RiskDescription}" TextWrapping="Wrap"
+                               MaxLines="2" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,4"
+                               ToolTip.Tip="{Binding RiskDescription}" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
 
