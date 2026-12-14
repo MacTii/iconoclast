@@ -99,6 +99,7 @@ public sealed partial class AppRowViewModel : ObservableObject
         AppState.Enabled => "Enabled",
         AppState.Disabled => "Disabled",
         AppState.UninstalledForUser => "Uninstalled (restorable)",
+        AppState.ApkMissing => "APK missing",
         _ => "—"
     };
 

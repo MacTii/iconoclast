@@ -99,8 +99,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
-    partial void OnSelectedAppChanged(AppRowViewModel? value) =>
-        _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null ? null : value);
+    partial void OnSelectedAppChanged(AppRowViewModel? value) => ShowDetailsOfSelection();
+
+    // A closed panel skips the dumpsys round trips; reopening it loads the current row.
+    partial void OnShowDetailsChanged(bool value) => ShowDetailsOfSelection();
+
+    private void ShowDetailsOfSelection() =>
+        _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null || !ShowDetails ? null : SelectedApp);
+
+    [RelayCommand]
+    private void CloseDetails() => ShowDetails = false;
 
     // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
     public string WifiButtonText =>
@@ -112,6 +120,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _showSystem = true;
     [ObservableProperty] private bool _showUser = true;
     [ObservableProperty] private bool _brandOnly;
+    [ObservableProperty] private bool _showDetails = true;
     [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage;
@@ -244,10 +253,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var targets = TargetRows();
-        if (targets.Count == 0)
+        var picked = TargetRows();
+        if (picked.Count == 0)
         {
             StatusMessage = "Select an app (or tick several) first.";
+            return;
+        }
+
+        // Without its APK there is nothing to restore, disable or remove; pm would only fail.
+        var targets = picked.Where(r => r.State != AppState.ApkMissing).ToList();
+        if (targets.Count == 0)
+        {
+            StatusMessage = picked.Count == 1
+                ? $"{picked[0].DisplayName}: its APK is not on the phone (e.g. on a removed SD card), so there is nothing to change."
+                : "None of these apps has its APK on the phone, so there is nothing to change.";
             return;
         }
 

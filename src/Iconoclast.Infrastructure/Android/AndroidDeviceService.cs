@@ -61,15 +61,17 @@ internal sealed class AndroidDeviceService : IDeviceService
         var apps = new List<InstalledApp>();
         foreach (var pkg in known)
         {
-            var isInstalled = installed.Contains(pkg);
-            var state = !isInstalled
-                ? AppState.UninstalledForUser
-                : disabled.Contains(pkg) ? AppState.Disabled : AppState.Enabled;
+            var apkPath = paths.GetValueOrDefault(pkg);
+            // `pm list packages` also leaves out packages whose APK is unreadable, so "not listed"
+            // only means "uninstalled for the user" when the APK is still there to restore from.
+            var state = installed.Contains(pkg)
+                ? disabled.Contains(pkg) ? AppState.Disabled : AppState.Enabled
+                : apkPath is null ? AppState.ApkMissing : AppState.UninstalledForUser;
 
             apps.Add(new InstalledApp
             {
                 PackageName = pkg,
-                ApkPath = paths.GetValueOrDefault(pkg),
+                ApkPath = apkPath,
                 Type = system.Contains(pkg) ? AppType.System : AppType.User,
                 State = state
             });

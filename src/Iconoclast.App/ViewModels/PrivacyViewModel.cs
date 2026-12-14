@@ -35,9 +35,9 @@ public sealed partial class PrivacyViewModel : ObservableObject
             var permissions = await _manager.GetAllPermissionsAsync(serial);
             var selected = SelectedRow?.App.PackageName;
 
-            // An app removed for the user keeps its grants on record but cannot use them.
+            // An app removed for the user, or with no APK, keeps its grants on record but cannot use them.
             _allRows = apps
-                .Where(app => app.State != AppState.UninstalledForUser)
+                .Where(app => app.State is not (AppState.UninstalledForUser or AppState.ApkMissing))
                 .Select(app => new PrivacyRowViewModel(app,
                     permissions.TryGetValue(app.PackageName, out var list) ? list : []))
                 .Where(row => row.Access.Count > 0)
