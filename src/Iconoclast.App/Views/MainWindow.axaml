@@ -15,6 +15,8 @@
     <conv:IsNullConverter x:Key="IsNull" />
     <conv:IsNotNullConverter x:Key="IsNotNull" />
     <conv:LogLevelToBrushConverter x:Key="LogLevelBrush" />
+    <conv:MeterBrushConverter x:Key="MeterBrush" />
+    <conv:SpecValueBrushConverter x:Key="SpecValueBrush" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -159,32 +161,46 @@
             <UniformGrid Columns="3" Margin="0,0,-12,0">
               <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="&#x1F9E0;" FontSize="16" />
-                    <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  </StackPanel>
+                  <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                      <TextBlock Text="&#x1F9E0;" FontSize="16" />
+                      <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding MemoryPercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                               VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+                  </Grid>
                   <TextBlock Text="{Binding MemorySummary}" FontSize="18" FontWeight="Bold" />
                   <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="8" />
                 </StackPanel>
               </Border>
               <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="&#x1F4BE;" FontSize="16" />
-                    <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  </StackPanel>
+                  <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                      <TextBlock Text="&#x1F4BE;" FontSize="16" />
+                      <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StoragePercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                               VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+                  </Grid>
                   <TextBlock Text="{Binding StorageSummary}" FontSize="18" FontWeight="Bold" />
-                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8" />
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8"
+                               Foreground="{Binding StoragePercent, Converter={StaticResource MeterBrush}, ConverterParameter=good-low}" />
                 </StackPanel>
               </Border>
               <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="&#x1F50B;" FontSize="16" />
-                    <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  </StackPanel>
+                  <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                      <TextBlock Text="&#x1F50B;" FontSize="16" />
+                      <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding BatteryPercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                               VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+                  </Grid>
                   <TextBlock Text="{Binding BatterySummary}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
-                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8" />
+                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8"
+                               Foreground="{Binding BatteryPercent, Converter={StaticResource MeterBrush}, ConverterParameter=good-high}" />
                 </StackPanel>
               </Border>
             </UniformGrid>
@@ -214,7 +230,14 @@
                             <Grid ColumnDefinitions="118,*" Margin="0,3">
                               <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.55" VerticalAlignment="Top" />
                               <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold"
-                                         TextWrapping="Wrap" />
+                                         TextWrapping="Wrap">
+                                <TextBlock.Foreground>
+                                  <MultiBinding Converter="{StaticResource SpecValueBrush}">
+                                    <Binding Path="Label" />
+                                    <Binding Path="Value" />
+                                  </MultiBinding>
+                                </TextBlock.Foreground>
+                              </TextBlock>
                             </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
