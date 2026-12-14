@@ -14,6 +14,7 @@ public sealed partial class AppRowViewModel : ObservableObject
         Type = app.Type;
         Risk = app.Risk;
         RiskDescription = app.RiskDescription;
+        SizeBytes = app.SizeBytes;
         _state = app.State;
     }
 
@@ -23,10 +24,13 @@ public sealed partial class AppRowViewModel : ObservableObject
     public AppType Type { get; }
     public RiskLevel Risk { get; }
     public string? RiskDescription { get; }
+    public long? SizeBytes { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StateText))]
     private AppState _state;
+
+    [ObservableProperty] private bool _isSelected;
 
     public string DisplayName => string.IsNullOrWhiteSpace(Label) ? PackageName : Label!;
 

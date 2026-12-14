@@ -10,4 +10,5 @@ public sealed record InstalledApp
     public AppState State { get; init; } = AppState.Enabled;
     public RiskLevel Risk { get; init; } = RiskLevel.Unknown;
     public string? RiskDescription { get; init; }
+    public long? SizeBytes { get; init; }
 }

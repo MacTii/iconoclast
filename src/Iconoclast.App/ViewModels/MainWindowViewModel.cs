@@ -44,6 +44,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private bool _showSystem = true;
     [ObservableProperty] private bool _showUser = true;
+    [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage;
     [ObservableProperty] private string _batterySummary = "—";
@@ -126,6 +127,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusMessage = $"Undone: {last.PackageName}.";
     });
 
+    // Actions apply to every checked row, or to the focused row when nothing is checked.
     private Task ApplyToSelectedAsync(ChangeAction action, string verb) => RunAsync(async () =>
     {
         if (SelectedDevice is not { } device)
@@ -133,24 +135,78 @@ public sealed partial class MainWindowViewModel : ObservableObject
             StatusMessage = "Select a device first.";
             return;
         }
-        if (SelectedApp is not { } row)
+
+        var targets = CheckedRows();
+        if (targets.Count == 0 && SelectedApp is { } focused)
+            targets = [focused];
+        if (targets.Count == 0)
         {
-            StatusMessage = "Select an app from the list first.";
+            StatusMessage = "Select an app (or tick several) first.";
             return;
         }
 
-        var record = await _manager.ApplyAsync(device.Serial, row.ToModel(), action);
-        if (record.Succeeded)
+        if (targets.Count == 1)
         {
-            row.State = StateAfter(action);
-            StatusMessage = $"{verb}: {row.PackageName} — OK.";
+            var row = targets[0];
+            var record = await _manager.ApplyAsync(device.Serial, row.ToModel(), action);
+            if (record.Succeeded)
+            {
+                row.State = StateAfter(action);
+                StatusMessage = $"{verb}: {row.PackageName} — OK.";
+            }
+            else
+            {
+                StatusMessage = $"{verb}: {row.PackageName} — error: {record.Detail}";
+            }
         }
         else
         {
-            StatusMessage = $"{verb}: {row.PackageName} — error: {record.Detail}";
+            int ok = 0, failed = 0;
+            foreach (var row in targets)
+            {
+                var record = await _manager.ApplyAsync(device.Serial, row.ToModel(), action);
+                if (record.Succeeded)
+                {
+                    row.State = StateAfter(action);
+                    ok++;
+                }
+                else
+                {
+                    failed++;
+                }
+            }
+            StatusMessage = failed == 0
+                ? $"{verb}: {ok} apps — OK."
+                : $"{verb}: {ok} OK, {failed} failed.";
         }
+
         History.SetDevice(device.Serial);
     });
+
+    private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
+
+    // Tick apps by risk tier so a whole profile can be actioned in one go.
+    [RelayCommand]
+    private void SelectProfile(string profile)
+    {
+        var tiers = profile switch
+        {
+            "Safe" => new[] { RiskLevel.Recommended },
+            "Recommended" => [RiskLevel.Recommended, RiskLevel.Advanced],
+            "Aggressive" => [RiskLevel.Recommended, RiskLevel.Advanced, RiskLevel.Expert],
+            _ => Array.Empty<RiskLevel>()
+        };
+
+        foreach (var app in _allApps)
+            app.IsSelected = tiers.Contains(app.Risk);
+
+        UpdateSelectedCount();
+        StatusMessage = SelectedCount == 0
+            ? "Selection cleared."
+            : $"Selected {SelectedCount} apps ({profile}). Review, then pick an action.";
+    }
+
+    private void UpdateSelectedCount() => SelectedCount = _allApps.Count(a => a.IsSelected);
 
     private Task LoadSelectedDeviceAsync() => RunAsync(async () =>
     {
@@ -158,6 +214,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             _allApps.Clear();
             Apps.Clear();
+            SelectedCount = 0;
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -190,9 +247,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         var apps = await _manager.GetAppsAsync(serial);
         _allApps.Clear();
-        _allApps.AddRange(apps.Select(a => new AppRowViewModel(a)));
+        foreach (var app in apps)
+        {
+            var row = new AppRowViewModel(app);
+            row.PropertyChanged += OnAppRowChanged;
+            _allApps.Add(row);
+        }
+        UpdateSelectedCount();
         ApplyFilter();
         StatusMessage = $"Loaded {_allApps.Count} packages.";
+    }
+
+    private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppRowViewModel.IsSelected))
+            UpdateSelectedCount();
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)

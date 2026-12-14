@@ -97,6 +97,18 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
+    public void ParseStatSizes_ReadsSizeAndPathAndSkipsErrors()
+    {
+        var output = "36864|/data/app/com.a/base.apk\n9437184|/data/app/com.b/base.apk\nstat: '/x': No such file";
+
+        var sizes = AndroidOutputParser.ParseStatSizes(output).ToDictionary(p => p.Path, p => p.Size);
+
+        Assert.Equal(2, sizes.Count);
+        Assert.Equal(36864L, sizes["/data/app/com.a/base.apk"]);
+        Assert.Equal(9437184L, sizes["/data/app/com.b/base.apk"]);
+    }
+
+    [Fact]
     public void ParseMemInfo_ReadsTotalAndAvailableInBytes()
     {
         var output = """

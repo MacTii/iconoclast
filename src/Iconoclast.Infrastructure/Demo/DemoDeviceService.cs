@@ -44,7 +44,8 @@ internal sealed class DemoDeviceService : IDeviceService
                 Label = s.Label,
                 Type = s.Type,
                 State = _states[s.Package],
-                ApkPath = $"/data/app/{s.Package}/base.apk"
+                ApkPath = $"/data/app/{s.Package}/base.apk",
+                SizeBytes = (Math.Abs(s.Package.GetHashCode()) % 240 + 8) * 1024L * 1024L
             })
             .ToList();
         return Task.FromResult<IReadOnlyList<InstalledApp>>(apps);

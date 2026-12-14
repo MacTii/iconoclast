@@ -15,7 +15,7 @@ Take back control of a device the manufacturer treats as its own.
 
 ![Iconoclast — Apps tab in demo mode](docs/screenshot-demo.png)
 
-<sub>Apps tab · risk ratings, monogram icons and fully reversible actions</sub>
+<sub>Apps tab · sizes, risk ratings, multi-select with quick-select profiles, fully reversible actions</sub>
 
 ![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
 
@@ -69,7 +69,8 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
-- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable).
+- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable) and **app size** (MB).
+- ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
 - 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
 - 🔌 **Disable / enable** apps you do not want to remove.
 - 🎚️ **Risk rating** per app (UAD-ng scale): `Safe to remove` · `Advanced` · `Experts only` · `Do not remove`.
@@ -135,8 +136,9 @@ Invariants:
 - [x] Photos gallery (DCIM) with thumbnails + save to PC
 - [x] Screen: screenshot (with preview) + screen recording, save to PC
 - [ ] Live screen mirror (scrcpy)
-- [ ] App sizes (MB), real APK icons, multi-select + batch actions, presets
-- [ ] Import the UAD-ng package database into SQLite (per manufacturer) + *Safe / Recommended / Aggressive* profiles
+- [x] App sizes (MB), multi-select + batch actions, *Safe / Recommended / Aggressive* quick-select profiles
+- [ ] Real APK icons (on-device extraction)
+- [ ] Import the UAD-ng package database into SQLite (per manufacturer)
 - [ ] Live Logcat, connect over Wi-Fi
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 

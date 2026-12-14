@@ -128,6 +128,19 @@ internal static class AndroidOutputParser
         return result;
     }
 
+    // "stat -c '%s|%n'" prints "<size>|<path>" per file.
+    public static IEnumerable<(string Path, long Size)> ParseStatSizes(string output)
+    {
+        foreach (var line in Lines(output))
+        {
+            var bar = line.IndexOf('|');
+            if (bar <= 0)
+                continue;
+            if (long.TryParse(line[..bar], out var size))
+                yield return (line[(bar + 1)..], size);
+        }
+    }
+
     // /proc/meminfo lines look like "MemTotal:       11408716 kB" (values in kibibytes).
     public static MemoryReport ParseMemInfo(string output)
     {

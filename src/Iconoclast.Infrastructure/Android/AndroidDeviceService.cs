@@ -67,10 +67,35 @@ internal sealed class AndroidDeviceService : IDeviceService
             });
         }
 
+        var sizes = await FetchApkSizesAsync(serial, apps.Where(a => a.ApkPath is not null).Select(a => a.ApkPath!).ToList(), ct);
+
         return apps
+            .Select(a => a.ApkPath is { } p && sizes.TryGetValue(p, out var size) ? a with { SizeBytes = size } : a)
             .OrderBy(a => a.Type)
             .ThenBy(a => a.PackageName, StringComparer.Ordinal)
             .ToList();
+    }
+
+    // APK (code) size via a batched stat. Best-effort: on any failure the apps keep a null size.
+    private async Task<Dictionary<string, long>> FetchApkSizesAsync(string serial, IReadOnlyList<string> paths, CancellationToken ct)
+    {
+        var result = new Dictionary<string, long>(StringComparer.Ordinal);
+        const int chunk = 40;
+        for (var i = 0; i < paths.Count; i += chunk)
+        {
+            var quoted = string.Join(' ', paths.Skip(i).Take(chunk).Select(p => $"\"{p}\""));
+            try
+            {
+                var output = await _adb.ShellAsync(serial, $"stat -c '%s|%n' {quoted}", ct);
+                foreach (var (path, size) in AndroidOutputParser.ParseStatSizes(output))
+                    result[path] = size;
+            }
+            catch
+            {
+                // leave these sizes unknown
+            }
+        }
+        return result;
     }
 
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
