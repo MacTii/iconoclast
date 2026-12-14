@@ -11,4 +11,8 @@ public sealed record InstalledApp
     public RiskLevel Risk { get; init; } = RiskLevel.Unknown;
     public string? RiskDescription { get; init; }
     public long? SizeBytes { get; init; }
+
+    // What the app keeps on the phone besides its APK, as of the system's last storage scan.
+    public long? DataBytes { get; init; }
+    public long? CacheBytes { get; init; }
 }

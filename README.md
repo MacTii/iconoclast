@@ -76,8 +76,8 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🕓 **History** — the full change log with per-entry undo.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
 - 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
-- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** (MB), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
-- 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
+- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
+- 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
 - 💾 **APK backup** — copy the APKs of the highlighted or ticked apps (base + splits) to the PC before removing them, so they can be reinstalled even after a factory reset.
 - 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.

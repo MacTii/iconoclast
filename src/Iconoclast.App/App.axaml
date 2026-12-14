@@ -5,5 +5,16 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+    <!-- The white frame on a clicked grid row is the focused cell's FocusVisual (white and dark
+         outlines) plus the current-cell CurrencyVisual. Grids here select whole rows, which are
+         already highlighted, so both are hidden. Opacity, because the theme itself toggles their
+         IsVisible and stroke and would win over a setter on those. -->
+    <Style Selector="DataGridCell /template/ Grid#FocusVisual">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="DataGridCell /template/ Rectangle#CurrencyVisual">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
   </Application.Styles>
 </Application>

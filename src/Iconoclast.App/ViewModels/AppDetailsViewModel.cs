@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Iconoclast.App.Converters;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
 
@@ -22,6 +23,8 @@ public sealed partial class AppDetailsViewModel : ObservableObject
     [ObservableProperty] private string _installed = "—";
     [ObservableProperty] private string _updated = "—";
     [ObservableProperty] private string _source = "—";
+    [ObservableProperty] private string _storage = "—";
+    [ObservableProperty] private string _memory = "—";
     [ObservableProperty] private string _permissionSummary = "";
 
     public ObservableCollection<AppPermission> Permissions { get; } = [];
@@ -37,6 +40,7 @@ public sealed partial class AppDetailsViewModel : ObservableObject
         Clear();
         if (row is null)
             return;
+        Storage = DescribeStorage(row);
 
         var loading = _loading = new CancellationTokenSource();
         IsLoading = true;
@@ -65,7 +69,7 @@ public sealed partial class AppDetailsViewModel : ObservableObject
     private void Clear()
     {
         Error = null;
-        Version = Sdk = Installed = Updated = Source = "—";
+        Version = Sdk = Installed = Updated = Source = Storage = Memory = "—";
         PermissionSummary = "";
         Permissions.Clear();
     }
@@ -79,6 +83,7 @@ public sealed partial class AppDetailsViewModel : ObservableObject
         Installed = FormatDate(details.FirstInstalled);
         Updated = FormatDate(details.LastUpdated);
         Source = DescribeInstaller(details.Installer);
+        Memory = details.MemoryBytes is { } memory ? $"Running · {FileSizeConverter.Format(memory)}" : "Not running";
 
         foreach (var permission in details.Permissions)
             Permissions.Add(permission);
@@ -88,6 +93,12 @@ public sealed partial class AppDetailsViewModel : ObservableObject
             ? "No permissions requested."
             : $"{details.Permissions.Count} requested · {sensitive} sensitive granted";
     }
+
+    private static string DescribeStorage(AppRowViewModel row) => (row.DataBytes, row.CacheBytes) switch
+    {
+        (null, null) => "—",
+        var (data, cache) => $"data {FileSizeConverter.Format(data ?? 0)} · cache {FileSizeConverter.Format(cache ?? 0)}"
+    };
 
     // A first-install date of 2008/2009 is the build's epoch for preloads, not a real install.
     private static string FormatDate(DateTime? date) =>

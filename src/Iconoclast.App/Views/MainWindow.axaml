@@ -298,18 +298,6 @@
                     RowHeight="56"
                     CanUserSortColumns="True"
                     LoadingRow="AppsGrid_LoadingRow">
-            <DataGrid.Styles>
-              <!-- The white outline on a clicked cell is the cell's own border on the :current state,
-                   not a selection highlight; zero it so only the row-selection background shows.
-                   (Avalonia 11.3: the named FocusVisual template parts don't drive it.) -->
-              <Style Selector="DataGridCell">
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="FocusAdorner" Value="{x:Null}" />
-              </Style>
-              <Style Selector="DataGridCell:current">
-                <Setter Property="BorderBrush" Value="Transparent" />
-              </Style>
-            </DataGrid.Styles>
             <DataGrid.Columns>
               <DataGridTemplateColumn Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>
@@ -318,7 +306,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="App" Width="*" MinWidth="230" SortMemberPath="DisplayName">
+              <DataGridTemplateColumn Header="App" Width="*" MinWidth="210" SortMemberPath="DisplayName">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,6" Spacing="10"
@@ -343,7 +331,10 @@
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Kind" Binding="{Binding TypeText}" Width="Auto" />
-              <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Converter={StaticResource FileSize}}" Width="Auto" />
+              <DataGridTextColumn Header="Size" Binding="{Binding SizeBytes, Converter={StaticResource FileSize}}" Width="Auto"
+                                  SortMemberPath="SizeBytes" />
+              <DataGridTextColumn Header="Data" Binding="{Binding DataBytes, Converter={StaticResource FileSize}}" Width="Auto"
+                                  SortMemberPath="DataBytes" />
               <DataGridTextColumn Header="State" Binding="{Binding StateText}" Width="Auto" />
               <DataGridTemplateColumn Header="Risk" Width="Auto" SortMemberPath="Risk">
                 <DataGridTemplateColumn.CellTemplate>
@@ -373,7 +364,7 @@
                            ToolTip.Tip="{Binding Details.App.RiskDescription}"
                            IsVisible="{Binding Details.App.RiskDescription, Converter={StaticResource IsNotNull}}" />
               </StackPanel>
-              <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,10">
                 <Grid.Styles>
                   <Style Selector="TextBlock">
                     <Setter Property="FontSize" Value="12" />
@@ -391,6 +382,11 @@
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Details.Installed}" />
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="Updated" Opacity="0.6" Margin="0,2,12,2" />
                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Details.Updated}" />
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Storage" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Details.Storage}"
+                           ToolTip.Tip="From Android's last storage scan; it can lag a few hours behind." />
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="Memory" Opacity="0.6" Margin="0,2,12,2" />
+                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Details.Memory}" />
               </Grid>
               <StackPanel Grid.Row="2" Spacing="2" Margin="0,0,0,6">
                 <TextBlock Text="Permissions" FontWeight="SemiBold" />

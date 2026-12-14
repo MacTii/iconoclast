@@ -15,10 +15,10 @@ public sealed class FileGlyphConverter : IValueConverter
 public sealed class FileSizeConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not long bytes)
-            return string.Empty;
+        => value is long bytes ? Format(bytes) : string.Empty;
 
+    public static string Format(long bytes)
+    {
         string[] units = ["B", "KB", "MB", "GB", "TB"];
         double size = bytes;
         var unit = 0;

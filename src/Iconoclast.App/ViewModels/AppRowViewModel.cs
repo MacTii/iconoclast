@@ -16,6 +16,8 @@ public sealed partial class AppRowViewModel : ObservableObject
         Risk = app.Risk;
         RiskDescription = app.RiskDescription;
         SizeBytes = app.SizeBytes;
+        DataBytes = app.DataBytes;
+        CacheBytes = app.CacheBytes;
         _state = app.State;
     }
 
@@ -25,6 +27,8 @@ public sealed partial class AppRowViewModel : ObservableObject
     public RiskLevel Risk { get; }
     public string? RiskDescription { get; }
     public long? SizeBytes { get; }
+    public long? DataBytes { get; }
+    public long? CacheBytes { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StateText))]

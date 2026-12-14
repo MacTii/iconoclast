@@ -76,9 +76,11 @@ internal sealed class AndroidDeviceService : IDeviceService
         }
 
         var sizes = await FetchApkSizesAsync(serial, apps.Where(a => a.ApkPath is not null).Select(a => a.ApkPath!).ToList(), ct);
+        var storage = await FetchStorageAsync(serial, ct);
 
         return apps
             .Select(a => a.ApkPath is { } p && sizes.TryGetValue(p, out var size) ? a with { SizeBytes = size } : a)
+            .Select(a => storage.TryGetValue(a.PackageName, out var s) ? a with { DataBytes = s.Data, CacheBytes = s.Cache } : a)
             .OrderBy(a => a.Type)
             .ThenBy(a => a.PackageName, StringComparer.Ordinal)
             .ToList();
@@ -104,6 +106,21 @@ internal sealed class AndroidDeviceService : IDeviceService
             }
         }
         return result;
+    }
+
+    // Data and cache per app come from the system's periodic storage scan, so they can lag a few
+    // hours behind; good enough to spot the heavy apps. Best-effort, like the APK sizes.
+    private async Task<Dictionary<string, (long Data, long Cache)>> FetchStorageAsync(string serial, CancellationToken ct)
+    {
+        try
+        {
+            return AndroidOutputParser.ParseDiskStats(await _adb.ShellAsync(serial, "dumpsys diskstats", ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The ADB client throws its own exception types; any of them just means "unknown".
+            return [];
+        }
     }
 
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
@@ -342,7 +359,12 @@ internal sealed class AndroidDeviceService : IDeviceService
         => _appearance.ReadAsync(serial, package, apkPath, ct);
 
     public async Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
-        => PackageDumpParser.Parse(await _adb.ShellAsync(serial, $"dumpsys package {Shell.Package(package)}", ct));
+    {
+        var name = Shell.Package(package);
+        var details = PackageDumpParser.Parse(await _adb.ShellAsync(serial, $"dumpsys package {name}", ct));
+        var memoryKb = AndroidOutputParser.ParseMemInfoTotalKb(await _adb.ShellAsync(serial, $"dumpsys meminfo {name}", ct));
+        return details with { MemoryBytes = memoryKb * 1024 };
+    }
 
     public async Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
     {

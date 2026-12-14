@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Iconoclast.Domain.Diagnostics;
 
 namespace Iconoclast.Infrastructure.Android;
@@ -25,6 +26,55 @@ internal static class AndroidOutputParser
             result.Add(eq >= 0 ? value[(eq + 1)..] : value);
         }
         return result;
+    }
+
+    // From "dumpsys diskstats": parallel JSON arrays "Package Names", "App Data Sizes" and
+    // "Cache Sizes", indexed alike. Missing on devices older than Android 8 (empty result).
+    public static Dictionary<string, (long Data, long Cache)> ParseDiskStats(string output)
+    {
+        var result = new Dictionary<string, (long, long)>(StringComparer.Ordinal);
+        string[]? names = null;
+        long[]? data = null, cache = null;
+        foreach (var line in Lines(output))
+        {
+            var colon = line.IndexOf(':');
+            if (colon < 0)
+                continue;
+            var value = line[(colon + 1)..].Trim();
+            try
+            {
+                switch (line[..colon])
+                {
+                    case "Package Names": names = JsonSerializer.Deserialize<string[]>(value); break;
+                    case "App Data Sizes": data = JsonSerializer.Deserialize<long[]>(value); break;
+                    case "Cache Sizes": cache = JsonSerializer.Deserialize<long[]>(value); break;
+                }
+            }
+            catch (JsonException)
+            {
+                // A truncated or reformatted array: leave that column unknown.
+            }
+        }
+
+        if (names is null || data is null || cache is null || data.Length != names.Length || cache.Length != names.Length)
+            return result;
+        for (var i = 0; i < names.Length; i++)
+            result[names[i]] = (data[i], cache[i]);
+        return result;
+    }
+
+    // From "dumpsys meminfo <package>": the first "TOTAL" row's first number is the app's PSS in
+    // KiB. Null when the app is not running ("No process found for: ...").
+    public static long? ParseMemInfoTotalKb(string output)
+    {
+        foreach (var line in Lines(output))
+        {
+            if (!line.StartsWith("TOTAL", StringComparison.Ordinal))
+                continue;
+            var parts = line.Split([' ', ':'], StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length > 1 && long.TryParse(parts[1], out var kb) ? kb : null;
+        }
+        return null;
     }
 
     // From "pm path <package>": one "package:<apk path>" line per APK, the base APK first and

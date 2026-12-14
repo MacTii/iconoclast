@@ -85,6 +85,45 @@ public class PackageDumpParserTests
     }
 
     [Fact]
+    public void ParseDiskStats_JoinsTheParallelArrays()
+    {
+        var output = """
+            App Size: 1972453376
+            Package Names: ["com.a","com.b"]
+            App Sizes: [4096,8192]
+            App Data Sizes: [73728,15175680]
+            Cache Sizes: [16384,45056]
+            """;
+
+        var stats = AndroidOutputParser.ParseDiskStats(output);
+
+        Assert.Equal((73728L, 16384L), stats["com.a"]);
+        Assert.Equal((15175680L, 45056L), stats["com.b"]);
+    }
+
+    [Fact]
+    public void ParseDiskStats_MismatchedArraysYieldNothing()
+    {
+        var stats = AndroidOutputParser.ParseDiskStats("Package Names: [\"com.a\"]\nApp Data Sizes: [1,2]\nCache Sizes: [1]");
+
+        Assert.Empty(stats);
+    }
+
+    [Fact]
+    public void ParseMemInfoTotalKb_ReadsPssOrNullWhenNotRunning()
+    {
+        var running = """
+            ** MEMINFO in pid 21726 [com.google.android.gms] **
+                             Total    Dirty    Clean
+                    TOTAL    60550    18796    18380
+                   TOTAL:    60550       TOTAL SWAP PSS:    10550
+            """;
+
+        Assert.Equal(60550, AndroidOutputParser.ParseMemInfoTotalKb(running));
+        Assert.Null(AndroidOutputParser.ParseMemInfoTotalKb("No process found for: com.x"));
+    }
+
+    [Fact]
     public void ParsePmPath_ListsBaseThenSplits()
     {
         var paths = AndroidOutputParser.ParsePmPath(

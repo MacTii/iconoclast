@@ -16,6 +16,9 @@ public sealed record AppDetails
     public string? Installer { get; init; }
 
     public IReadOnlyList<AppPermission> Permissions { get; init; } = [];
+
+    // Memory the app's main process uses right now (PSS); null when it is not running.
+    public long? MemoryBytes { get; init; }
 }
 
 // IsSensitive marks permissions that reach private data or the device's sensors (Android's

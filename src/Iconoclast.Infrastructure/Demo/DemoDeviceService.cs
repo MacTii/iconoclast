@@ -45,11 +45,18 @@ internal sealed class DemoDeviceService : IDeviceService
                 Type = s.Type,
                 State = _states[s.Package],
                 ApkPath = $"/data/app/{s.Package}/base.apk",
-                SizeBytes = (Math.Abs(s.Package.GetHashCode()) % 240 + 8) * 1024L * 1024L
+                SizeBytes = (StableHash(s.Package) % 240 + 8) * 1024L * 1024L,
+                DataBytes = (StableHash(s.Package + "data") % 400 + 1) * 1024L * 1024L,
+                CacheBytes = (StableHash(s.Package + "cache") % 60) * 1024L * 1024L
             })
             .ToList();
         return Task.FromResult<IReadOnlyList<InstalledApp>>(apps);
     }
+
+    // string.GetHashCode is randomized per process, which would make demo sizes (and README
+    // screenshots) change on every launch.
+    private static long StableHash(string text) =>
+        text.Aggregate(17L, (hash, c) => (hash * 31 + c) % 1_000_003);
 
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
         => Set(packageName, AppState.UninstalledForUser);
@@ -195,6 +202,7 @@ internal sealed class DemoDeviceService : IDeviceService
             FirstInstalled = new DateTime(2026, 1, 12, 9, 30, 0),
             LastUpdated = new DateTime(2026, 11, 28, 18, 4, 0),
             Installer = "com.android.vending",
+            MemoryBytes = 184L * 1024 * 1024,
             Permissions =
             [
                 new AppPermission(p + "ACCESS_FINE_LOCATION", true, true),
