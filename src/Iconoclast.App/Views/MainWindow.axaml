@@ -1109,7 +1109,7 @@
         </Grid>
 
         <!-- Contacts and Texts share the search box and the data read from the phone -->
-        <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="8" DataContext="{Binding Messages.Browser}">
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="8" DataContext="{Binding Messages.Browser}">
           <Grid.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="$parent[TabItem].DataContext.Messages.IsContactsMode" />
@@ -1126,8 +1126,52 @@
                     IsEnabled="{Binding !IsBusy}" />
           </Grid>
 
+          <!-- Contacts: adding one by hand, or copying the missing ones from another phone or a vCard file -->
+          <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,10" IsEnabled="{Binding CanEditContacts}"
+                      IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsContactsMode}">
+            <WrapPanel>
+              <Button Content="Add contact…" Command="{Binding ToggleAddFormCommand}" Margin="0,0,8,0" />
+              <ItemsControl ItemsSource="{Binding $parent[TabItem].DataContext.OtherDevices}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Margin="0,0,8,0" Content="{Binding DisplayName, StringFormat='Copy contacts from {0}'}"
+                            Command="{Binding $parent[TabItem].DataContext.CopyContactsFromCommand}" CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="Import vCard file…" Click="ImportVCard_Click" Margin="0,0,8,0" />
+              <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.6" TextWrapping="Wrap"
+                         Text="Added contacts are saved on the phone itself, not in a Google account, and can be undone from History." />
+            </WrapPanel>
+
+            <Border IsVisible="{Binding IsAddFormOpen}" Background="#26272F" CornerRadius="6" Padding="12">
+              <Grid ColumnDefinitions="*,*,Auto,Auto">
+                <TextBox Text="{Binding NewName}" Watermark="Name" Margin="0,0,8,0" />
+                <TextBox Grid.Column="1" Text="{Binding NewNumber}" Watermark="Phone number, e.g. +48 600 100 200" Margin="0,0,8,0" />
+                <Button Grid.Column="2" Content="Save to phone" Classes="accent" Margin="0,0,8,0"
+                        Command="{Binding $parent[TabItem].DataContext.SaveNewContactCommand}" />
+                <Button Grid.Column="3" Content="Cancel" Command="{Binding ToggleAddFormCommand}" />
+              </Grid>
+            </Border>
+
+            <Border IsVisible="{Binding HasPendingImport}" Background="#26272F" CornerRadius="6" Padding="12">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Text="{Binding ImportSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="Add them" Classes="accent" Margin="12,0,8,0"
+                        IsVisible="{Binding HasContactsToImport}"
+                        Command="{Binding $parent[TabItem].DataContext.ConfirmImportCommand}" />
+                <Button Grid.Column="2" Content="Close" Command="{Binding CancelImportCommand}" />
+              </Grid>
+            </Border>
+          </StackPanel>
+
           <!-- Contacts -->
-          <ListBox Grid.Row="1" ItemsSource="{Binding Contacts}" Background="Transparent"
+          <ListBox Grid.Row="2" ItemsSource="{Binding Contacts}" Background="Transparent"
                    IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsContactsMode}">
             <ListBox.ItemTemplate>
               <DataTemplate>
@@ -1143,7 +1187,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.65"
+          <TextBlock Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.65"
                      Text="This phone did not let the computer read its contacts.">
             <TextBlock.IsVisible>
               <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -1154,7 +1198,7 @@
           </TextBlock>
 
           <!-- Texts: conversations on the left, the selected one on the right -->
-          <Grid Grid.Row="1" ColumnDefinitions="320,*" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsTextsMode}">
+          <Grid Grid.Row="2" ColumnDefinitions="320,*" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsTextsMode}">
             <ListBox ItemsSource="{Binding Conversations}" SelectedItem="{Binding SelectedConversation}" Margin="0,0,10,0"
                      IsVisible="{Binding !TextsUnavailable}">
               <ListBox.ItemTemplate>
@@ -1208,7 +1252,7 @@
             </StackPanel>
           </Grid>
 
-          <views:LoadingOverlay Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding IsBusy}" Text="Reading contacts and texts…" />
+          <views:LoadingOverlay Grid.Row="0" Grid.RowSpan="3" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
         </Grid>
         </Grid>
       </TabItem>

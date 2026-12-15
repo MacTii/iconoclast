@@ -126,6 +126,11 @@ public interface IDeviceService
     Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default);
     Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default);
 
+    // Saves a contact in the phone's own address book (not a Google account) and returns its raw
+    // contact id, which is what RemoveContactsAsync takes to delete exactly that entry again.
+    Task<long> AddContactAsync(string serial, NewContact contact, CancellationToken ct = default);
+    Task RemoveContactsAsync(string serial, IReadOnlyList<long> rawContactIds, CancellationToken ct = default);
+
     // Every app's permissions in one go, keyed by package name: the data behind the privacy review.
     Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default);
 

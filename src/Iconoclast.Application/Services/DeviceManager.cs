@@ -122,6 +122,41 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default)
         => _device.GetContactsAsync(serial, ct);
 
+    // One change-log entry for the whole batch, so a single undo takes back everything it added.
+    // Contacts added before a failure still count as a (partial) success, so they can be undone.
+    public async Task<ChangeRecord> AddContactsAsync(string serial, IReadOnlyList<NewContact> contacts,
+        IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        var added = new List<long>();
+        string? error = null;
+        try
+        {
+            foreach (var contact in contacts)
+            {
+                added.Add(await _device.AddContactAsync(serial, contact, ct));
+                progress?.Report(added.Count);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            error = ex.Message;
+        }
+
+        var record = new ChangeRecord
+        {
+            DeviceSerial = serial,
+            PackageName = added.Count == 1 ? contacts[0].Name : $"{added.Count} contacts",
+            Action = ChangeAction.AddContacts,
+            Target = string.Join(',', added),
+            PreviousState = AppState.Unknown,
+            TimestampUtc = DateTimeOffset.UtcNow,
+            Succeeded = added.Count > 0,
+            Detail = error is null ? null : $"Added {added.Count} of {contacts.Count}: {error}"
+        };
+        var id = await _log.AppendAsync(record, ct);
+        return record with { Id = id };
+    }
+
     public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
         => _device.GetAllPermissionsAsync(serial, ct);
 
@@ -318,8 +353,12 @@ public sealed class DeviceManager
         ChangeAction.Uninstall => _device.UninstallAsync(serial, packageName, ct),
         ChangeAction.RestrictBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, true, ct),
         ChangeAction.AllowBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, false, ct),
+        ChangeAction.RemoveContacts => _device.RemoveContactsAsync(serial, RawContactIds(target), ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
+
+    private static IReadOnlyList<long> RawContactIds(string? target) =>
+        (target ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToList();
 
     private static string RequireTarget(string? target) =>
         target ?? throw new InvalidOperationException("This change log entry does not say which permission it changed.");
@@ -335,6 +374,7 @@ public sealed class DeviceManager
         ChangeAction.Install => ChangeAction.Uninstall,
         ChangeAction.RestrictBackgroundData => ChangeAction.AllowBackgroundData,
         ChangeAction.AllowBackgroundData => ChangeAction.RestrictBackgroundData,
+        ChangeAction.AddContacts => ChangeAction.RemoveContacts,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

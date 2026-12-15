@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
@@ -578,6 +579,56 @@ internal sealed class AndroidDeviceService : IDeviceService
             .Select(r => new PhoneContact(r["display_name"] ?? r["data1"]!, r["data1"]!, r["contact_id"]))
             .ToList();
     }
+
+    private const string RawContactsUri = "content://com.android.contacts/raw_contacts";
+
+    public async Task<long> AddContactAsync(string serial, NewContact contact, CancellationToken ct = default)
+    {
+        // A null account is the phone's own address book; Samsung files it under its "Phone" account.
+        // The new row's id is read back in the same shell call, as the largest one, so nothing can
+        // slip in between; it is printed first, so a contact that fails halfway can still be found.
+        var script = new StringBuilder()
+            .Append($"content insert --uri {RawContactsUri} --bind account_type:n: --bind account_name:n: && ")
+            .Append($"id=$(content query --uri {RawContactsUri} --projection _id --sort '_id DESC' | head -n 1 | sed 's/.*_id=//') && ")
+            .Append("echo RAW=$id && ")
+            .Append(InsertData("vnd.android.cursor.item/name", contact.Name, extra: ""));
+        foreach (var number in contact.Numbers)
+            // data2=2 is Phone.TYPE_MOBILE.
+            script.Append(" && ").Append(InsertData("vnd.android.cursor.item/phone_v2", number, extra: " --bind data2:i:2"));
+        script.Append(" && echo DONE");
+
+        var output = await _adb.ShellAsync(serial, script.ToString(), ct);
+        var raw = ContactIdPattern.Match(output);
+        if (!raw.Success)
+            throw new AdbException($"The phone did not accept the contact {contact.Name}: {FirstLine(output.Trim())}");
+        var id = long.Parse(raw.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        if (!output.Contains("DONE", StringComparison.Ordinal))
+        {
+            await RemoveContactsAsync(serial, [id], ct);
+            throw new AdbException($"The phone did not accept the contact {contact.Name}: {FirstLine(output.Trim())}");
+        }
+        return id;
+
+        static string InsertData(string mimeType, string value, string extra) =>
+            "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$id "
+            + $"--bind mimetype:s:{mimeType} --bind {Shell.Quote("data1:s:" + value)}{extra}";
+    }
+
+    public async Task RemoveContactsAsync(string serial, IReadOnlyList<long> rawContactIds, CancellationToken ct = default)
+    {
+        if (rawContactIds.Count == 0)
+            return;
+        // As a sync adapter the rows are deleted outright instead of being flagged for a sync that,
+        // for a phone-only contact, never comes.
+        var ids = string.Join(',', rawContactIds);
+        await _adb.ShellAsync(serial,
+            $"content delete --uri '{RawContactsUri}?caller_is_syncadapter=true' --where '_id IN ({ids})'", ct);
+        var left = await _adb.ShellAsync(serial, $"content query --uri {RawContactsUri} --projection _id --where '_id IN ({ids})'", ct);
+        if (left.Contains("Row:", StringComparison.Ordinal))
+            throw new AdbException("Some of the added contacts could not be deleted from the phone.");
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ContactIdPattern = new(@"RAW=(?<id>\d+)");
 
     private async Task<List<Dictionary<string, string?>>?> QueryContentAsync(
         string serial, string uri, IReadOnlyList<string> projection, CancellationToken ct)

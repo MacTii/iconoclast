@@ -357,9 +357,26 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.FromResult<IReadOnlyList<SmsMessage>?>(texts);
     }
 
+    private readonly Dictionary<long, NewContact> _addedContacts = [];
+    private long _nextRawContactId = 5000;
+
+    public Task<long> AddContactAsync(string serial, NewContact contact, CancellationToken ct = default)
+    {
+        var id = _nextRawContactId++;
+        _addedContacts[id] = contact;
+        return Task.FromResult(id);
+    }
+
+    public Task RemoveContactsAsync(string serial, IReadOnlyList<long> rawContactIds, CancellationToken ct = default)
+    {
+        foreach (var id in rawContactIds)
+            _addedContacts.Remove(id);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default)
     {
-        IReadOnlyList<PhoneContact> contacts =
+        List<PhoneContact> contacts =
         [
             new("Mum", "+48 600 100 200"),
             new("Anna Nowak", "+48 601 234 567"),
@@ -369,6 +386,8 @@ internal sealed class DemoDeviceService : IDeviceService
             new("Dentist", "+48 22 123 45 67"),
             new("Sailing club sat phone", "+882 1612 3456")
         ];
+        foreach (var (id, added) in _addedContacts)
+            contacts.AddRange(added.Numbers.Select(n => new PhoneContact(added.Name, n, $"added-{id}")));
         return Task.FromResult<IReadOnlyList<PhoneContact>?>(contacts);
     }
 

@@ -22,7 +22,13 @@ public enum ChangeAction
 
     // Keeps the app off mobile data unless it is on screen (Android's per-app "Background data" switch).
     RestrictBackgroundData,
-    AllowBackgroundData
+    AllowBackgroundData,
+
+    // Contacts written to the phone's address book; the target lists their raw contact ids.
+    AddContacts,
+
+    // Deletes exactly the contacts an AddContacts entry added. Only ever run as its undo.
+    RemoveContacts
 }
 
 public static class ChangeActions
@@ -30,5 +36,5 @@ public static class ChangeActions
     public static bool IsReversible(this ChangeAction action) => action is
         ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
         or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install
-        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData;
+        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts;
 }

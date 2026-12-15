@@ -3,10 +3,12 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Iconoclast.App.Settings;
+using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
 using Iconoclast.Domain.Devices;
+using Iconoclast.Domain.Messaging;
 
 namespace Iconoclast.App.ViewModels;
 
@@ -32,7 +34,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
-        Devices.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDevices));
+        Devices.CollectionChanged += (_, _) => NotifyDeviceListChanged();
         Messages = new MessagesViewModel(manager) { SerialProvider = () => SelectedDevice?.Serial };
         Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
@@ -47,13 +49,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Logcat = new LogcatViewModel(manager);
         History = new HistoryViewModel(manager)
         {
-            AfterUndo = () => SelectedDevice is { } device ? LoadAppsCoreAsync(device.Serial) : Task.CompletedTask
+            AfterUndo = AfterUndoAsync
         };
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
     }
 
     public ObservableCollection<Device> Devices { get; } = [];
+
+    // An undone change may be to the apps or to the contacts; whichever view is already showing
+    // phone data is read again.
+    private async Task AfterUndoAsync()
+    {
+        if (SelectedDevice is not { } device)
+            return;
+        await LoadAppsCoreAsync(device.Serial);
+        if (Messages.Browser.IsLoaded)
+            await Messages.Browser.LoadAsync(device.Serial);
+    }
 
     // An empty device list would still open as a blank drop-down; it is disabled and says why instead.
     public bool HasDevices => Devices.Count > 0;
@@ -217,6 +230,108 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private Task ReloadMessageBrowserAsync() =>
         SelectedDevice is { } device ? Messages.Browser.LoadAsync(device.Serial) : Task.CompletedTask;
 
+    // The other connected phones, offered as sources for copying contacts onto the selected one.
+    public IEnumerable<Device> OtherDevices => Devices.Where(d => d.Serial != SelectedDevice?.Serial);
+    public bool HasOtherDevices => OtherDevices.Any();
+
+    [RelayCommand]
+    private async Task SaveNewContactAsync()
+    {
+        var browser = Messages.Browser;
+        var name = browser.NewName.Trim();
+        var number = browser.NewNumber.Trim();
+        if (name.Length == 0 || !number.Any(char.IsAsciiDigit))
+        {
+            StatusMessage = "Enter a name and a phone number.";
+            return;
+        }
+        if (browser.OwnerOf(number) is { } owner)
+        {
+            StatusMessage = $"This number is already saved as {owner}.";
+            return;
+        }
+
+        await AddContactsAsync([new NewContact(name, [number])]);
+        browser.ToggleAddFormCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task CopyContactsFromAsync(Device source)
+    {
+        try
+        {
+            StatusMessage = $"Reading contacts on {source.DisplayName}…";
+            if (await _manager.GetContactsAsync(source.Serial) is not { } contacts)
+            {
+                StatusMessage = $"{source.DisplayName} does not let the computer read its contacts.";
+                return;
+            }
+            Messages.Browser.OfferImport(contacts, source.DisplayName);
+            StatusMessage = Messages.Browser.ImportSummary;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not read contacts on {source.DisplayName}: {ex.Message}";
+        }
+    }
+
+    public async Task ImportVCardAsync(string path)
+    {
+        try
+        {
+            var contacts = ContactImport.ReadVCard(await File.ReadAllTextAsync(path));
+            if (contacts.Count == 0)
+            {
+                StatusMessage = "That file has no contacts with a phone number.";
+                return;
+            }
+            Messages.Browser.OfferImport(contacts, Path.GetFileName(path));
+            StatusMessage = Messages.Browser.ImportSummary;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Could not read the file: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ConfirmImportAsync()
+    {
+        var contacts = Messages.Browser.PendingImport;
+        Messages.Browser.CancelImportCommand.Execute(null);
+        if (contacts.Count > 0)
+            await AddContactsAsync(contacts);
+    }
+
+    private async Task AddContactsAsync(IReadOnlyList<NewContact> contacts)
+    {
+        if (SelectedDevice is not { } device)
+            return;
+
+        var browser = Messages.Browser;
+        browser.BusyText = "Saving contacts to the phone…";
+        browser.IsBusy = true;
+        try
+        {
+            var progress = new Progress<int>(done => StatusMessage = $"Adding contacts… {done} of {contacts.Count}");
+            var record = await _manager.AddContactsAsync(device.Serial, contacts, progress);
+            History.SetDevice(device.Serial);
+            await browser.LoadAsync(device.Serial);
+            // Set last: Progress<T> posts its reports late and would overwrite this.
+            await Task.Yield();
+            StatusMessage = (record.Succeeded, record.Detail) switch
+            {
+                (true, null) => $"Added {(contacts.Count == 1 ? contacts[0].Name : $"{contacts.Count} contacts")}. Undo it from History.",
+                (true, { } detail) => $"{detail}. The ones added can be undone from History.",
+                (false, var detail) => $"Could not add contacts: {detail}"
+            };
+        }
+        finally
+        {
+            browser.IsBusy = false;
+        }
+    }
+
     [RelayCommand]
     private Task ScanMessagesAsync() =>
         SelectedDevice is { } device ? Messages.ScanAsync(device.Serial) : Task.CompletedTask;
@@ -268,7 +383,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private double _batteryPercent;
     [ObservableProperty] private bool _hasDevice;
 
-    partial void OnSelectedDeviceChanged(Device? value) => _ = LoadSelectedDeviceAsync();
+    partial void OnSelectedDeviceChanged(Device? value)
+    {
+        NotifyDeviceListChanged();
+        _ = LoadSelectedDeviceAsync();
+    }
+
+    private void NotifyDeviceListChanged()
+    {
+        OnPropertyChanged(nameof(HasDevices));
+        OnPropertyChanged(nameof(OtherDevices));
+        OnPropertyChanged(nameof(HasOtherDevices));
+    }
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnShowSystemChanged(bool value) => ApplyFilter();
     partial void OnShowUserChanged(bool value) => ApplyFilter();
@@ -378,9 +504,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         await _manager.UndoAsync(last);
-        await LoadAppsCoreAsync(device.Serial);
+        await AfterUndoAsync();
         History.SetDevice(device.Serial);
-        StatusMessage = last.Target is { } target
+        // An AddContacts target is a list of row ids, meaningless to the user.
+        StatusMessage = last.Target is { } target && last.Action != ChangeAction.AddContacts
             ? $"Undone: {last.Action} {target} for {last.PackageName}."
             : $"Undone: {last.PackageName}.";
     });

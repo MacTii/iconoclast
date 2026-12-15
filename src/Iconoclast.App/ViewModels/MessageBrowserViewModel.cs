@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Messaging;
@@ -13,6 +14,7 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;
     private IReadOnlyList<ContactEntry> _contacts = [];
+    private IReadOnlyList<PhoneContact> _phoneContacts = [];
     private IReadOnlyList<Conversation> _conversations = [];
 
     public MessageBrowserViewModel(DeviceManager manager) => _manager = manager;
@@ -21,6 +23,8 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     public ObservableCollection<ConversationViewModel> Conversations { get; } = [];
 
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _busyText = ReadingText;
+    private const string ReadingText = "Reading contacts and texts…";
     [ObservableProperty] private bool _isLoaded;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _contactsSummary = "";
@@ -28,6 +32,52 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     [ObservableProperty] private bool _contactsUnavailable;
     [ObservableProperty] private bool _textsUnavailable;
     [ObservableProperty] private ConversationViewModel? _selectedConversation;
+
+    [ObservableProperty] private bool _isAddFormOpen;
+    [ObservableProperty] private string _newName = "";
+    [ObservableProperty] private string _newNumber = "";
+
+    // Contacts from another phone or a vCard file, shown for confirmation before they are written.
+    [ObservableProperty] private bool _hasPendingImport;
+    [ObservableProperty] private string _importSummary = "";
+    [ObservableProperty] private bool _hasContactsToImport;
+    public IReadOnlyList<NewContact> PendingImport { get; private set; } = [];
+
+    // Contact writing is open only once this phone's own contacts are known, since duplicates are
+    // found against them.
+    public bool CanEditContacts => IsLoaded && !ContactsUnavailable;
+    partial void OnIsLoadedChanged(bool value) => OnPropertyChanged(nameof(CanEditContacts));
+    partial void OnContactsUnavailableChanged(bool value) => OnPropertyChanged(nameof(CanEditContacts));
+
+    [RelayCommand]
+    private void ToggleAddForm()
+    {
+        IsAddFormOpen = !IsAddFormOpen;
+        NewName = NewNumber = "";
+    }
+
+    [RelayCommand]
+    private void CancelImport()
+    {
+        PendingImport = [];
+        HasPendingImport = HasContactsToImport = false;
+    }
+
+    // Returns who already has the number, so the caller can refuse a duplicate.
+    public string? OwnerOf(string number) => ContactImport.OwnerOf(_phoneContacts, number);
+
+    public void OfferImport(IReadOnlyList<PhoneContact> source, string from)
+    {
+        var people = AddressBook.Contacts(source).Count;
+        PendingImport = ContactImport.MissingOn(source, _phoneContacts);
+        var skipped = people - PendingImport.Count;
+        ImportSummary = PendingImport.Count == 0
+            ? $"All {people} contacts from {from} are already on this phone."
+            : $"{PendingImport.Count} of {people} contacts from {from} are missing on this phone"
+              + (skipped > 0 ? $" ({skipped} already saved here are skipped)." : ".");
+        HasContactsToImport = PendingImport.Count > 0;
+        HasPendingImport = true;
+    }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
@@ -39,6 +89,7 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
 
     public async Task LoadAsync(string serial)
     {
+        BusyText = ReadingText;
         IsBusy = true;
         try
         {
@@ -46,6 +97,7 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
             var contacts = await ReadOrNullAsync(() => _manager.GetContactsAsync(serial));
             var texts = await ReadOrNullAsync(() => _manager.GetTextMessagesAsync(serial));
 
+            _phoneContacts = contacts ?? [];
             _contacts = contacts is null ? [] : AddressBook.Contacts(contacts);
             _conversations = texts is null ? [] : AddressBook.Conversations(texts, contacts ?? []);
             ContactsUnavailable = contacts is null;
@@ -68,7 +120,10 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     public void Clear()
     {
         _contacts = [];
+        _phoneContacts = [];
         _conversations = [];
+        CancelImport();
+        IsAddFormOpen = false;
         Contacts.Clear();
         Conversations.Clear();
         SelectedConversation = null;

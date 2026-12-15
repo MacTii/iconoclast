@@ -18,6 +18,8 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.Update => "Update",
         ChangeAction.Uninstall => "Uninstall",
         ChangeAction.RestrictBackgroundData => "Restrict background data",
+        ChangeAction.AddContacts => "Add contacts",
+        ChangeAction.RemoveContacts => "Remove added contacts",
         ChangeAction.AllowBackgroundData => "Allow background data",
         _ => value?.ToString() ?? string.Empty
     };

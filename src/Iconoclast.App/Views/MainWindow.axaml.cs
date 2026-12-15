@@ -195,6 +195,21 @@ public partial class MainWindow : Window
     private static readonly FilePickerFileType VCardFileType = new("Contacts (vCard)") { Patterns = ["*.vcf"] };
     private static readonly FilePickerFileType CsvFileType = new("Spreadsheet (CSV)") { Patterns = ["*.csv"] };
 
+    private async void ImportVCard_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import contacts from a vCard file",
+            AllowMultiple = false,
+            FileTypeFilter = [VCardFileType]
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            await vm.ImportVCardAsync(path);
+    }
+
     private void ExportContacts_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         ExportMessagesData("contacts", "contacts.vcf", VCardFileType, (vm, serial) => vm.Messages.ExportContactsAsync(serial));
 
