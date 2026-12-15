@@ -762,7 +762,7 @@
             <TextBlock Text="Applies to ticked apps, or the highlighted row:" VerticalAlignment="Center"
                        Opacity="0.6" FontSize="12" Margin="0,0,4,0" />
             <Button Content="Remove from phone" Command="{Binding UninstallCommand}"
-                    ToolTip.Tip="Uninstalls for the current user. System data stays — it can be restored at any time." />
+                    ToolTip.Tip="Uninstalls for the current user. A system app stays on the phone and can be restored at any time; for an app you installed, a copy of its APK is kept on this PC first, so the removal can be undone." />
             <Button Content="Restore" Command="{Binding ReinstallCommand}"
                     ToolTip.Tip="Installs a previously removed app back." />
             <Button Content="Disable" Command="{Binding DisableCommand}"

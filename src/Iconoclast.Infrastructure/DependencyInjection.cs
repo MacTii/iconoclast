@@ -30,7 +30,10 @@ public static class DependencyInjection
         services.AddSingleton<IPackageCatalog, EmbeddedPackageCatalog>();
         // Reads files on the PC only, so demo mode uses the real one too.
         services.AddSingleton<IApkInspector, LocalApkInspector>();
-        services.AddSingleton<DeviceManager>();
+        services.AddSingleton(sp => new DeviceManager(
+            sp.GetRequiredService<IDeviceService>(), sp.GetRequiredService<IChangeLog>(),
+            sp.GetRequiredService<IPackageCatalog>(), sp.GetRequiredService<IApkInspector>(),
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "removed-apps")));
 
         return services;
     }

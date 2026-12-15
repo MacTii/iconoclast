@@ -23,13 +23,17 @@ public sealed class DeviceManager
     private readonly IChangeLog _log;
     private readonly IPackageCatalog _catalog;
     private readonly IApkInspector _apks;
+    private readonly string _removedAppsFolder;
 
-    public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog, IApkInspector apks)
+    // removedAppsFolder keeps the APKs of user apps removed from phones, so the removal can be undone.
+    public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog, IApkInspector apks,
+        string? removedAppsFolder = null)
     {
         _device = device;
         _log = log;
         _catalog = catalog;
         _apks = apks;
+        _removedAppsFolder = removedAppsFolder ?? Path.Combine(Path.GetTempPath(), "Iconoclast", "removed-apps");
     }
 
     public Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken ct = default)
@@ -180,8 +184,60 @@ public sealed class DeviceManager
         => _device.TrimCachesAsync(serial, ct);
 
     public Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
-        => ApplyAndLogAsync(serial, app.PackageName, action, target: null, app.State,
-            () => ExecuteAsync(serial, app.PackageName, action, target: null, ct), ct);
+    {
+        if (action == ChangeAction.UninstallForUser && app.Type == AppType.User)
+            return RemoveUserAppAsync(serial, app, ct);
+
+        // A user app removed earlier comes back from the copy kept then, if there is one.
+        var target = action == ChangeAction.Reinstall ? LatestRemovedCopy(serial, app.PackageName) : null;
+        return ApplyAndLogAsync(serial, app.PackageName, action, target, app.State,
+            () => ExecuteAsync(serial, app.PackageName, action, target, ct), ct);
+    }
+
+    // Removing a system app for the user leaves its APK on the system partition, so it can always be
+    // reinstalled. A user app has no such copy: when its only user removes it, Android deletes the APK
+    // (seen on Android 8.1), and only Google Play could bring it back. So its APK is copied to the PC
+    // first, and the removal is refused when that copy cannot be made.
+    private async Task<ChangeRecord> RemoveUserAppAsync(string serial, InstalledApp app, CancellationToken ct)
+    {
+        var folder = Path.Combine(_removedAppsFolder, SafeFolderName(serial), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}");
+        return await ApplyAndLogAsync(serial, app.PackageName, ChangeAction.UninstallForUser, Path.Combine(folder, app.PackageName),
+            app.State, async () =>
+            {
+                IReadOnlyList<string> copied;
+                try
+                {
+                    copied = await _device.BackupApkAsync(serial, app.PackageName, folder, ct);
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"Could not keep a copy of the app to undo with, so it was not removed: {ex.Message}");
+                }
+                if (copied.Count == 0)
+                    throw new InvalidOperationException("Could not keep a copy of the app to undo with, so it was not removed.");
+
+                await _device.UninstallForUserAsync(serial, app.PackageName, ct);
+            }, ct);
+    }
+
+    private string? LatestRemovedCopy(string serial, string packageName)
+    {
+        var root = Path.Combine(_removedAppsFolder, SafeFolderName(serial));
+        if (!Directory.Exists(root))
+            return null;
+        // Folder names are timestamps, so the last one in order is the newest copy.
+        return Directory.GetDirectories(root)
+            .OrderBy(d => d, StringComparer.Ordinal)
+            .Select(d => Path.Combine(d, packageName))
+            .LastOrDefault(HasApks);
+    }
+
+    private static bool HasApks(string folder) =>
+        Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.apk").Any();
+
+    // Serials over Wi-Fi are "192.168.1.20:5555"; a colon is not allowed in a Windows folder name.
+    private static string SafeFolderName(string serial) =>
+        string.Concat(serial.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ':' ? '_' : c));
 
     public Task<ChangeRecord> SetPermissionAsync(string serial, InstalledApp app, string permission, bool granted, CancellationToken ct = default)
     {
@@ -251,6 +307,9 @@ public sealed class DeviceManager
     private Task ExecuteAsync(string serial, string packageName, ChangeAction action, string? target, CancellationToken ct) => action switch
     {
         ChangeAction.UninstallForUser => _device.UninstallForUserAsync(serial, packageName, ct),
+        // The target, when set, is the copy of a removed user app's APKs kept on the PC.
+        ChangeAction.Reinstall when target is not null && HasApks(target) =>
+            _device.InstallAsync(serial, Directory.GetFiles(target, "*.apk"), ct),
         ChangeAction.Reinstall => _device.ReinstallAsync(serial, packageName, ct),
         ChangeAction.Disable => _device.DisableAsync(serial, packageName, ct),
         ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),

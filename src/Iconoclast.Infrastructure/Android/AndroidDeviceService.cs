@@ -131,8 +131,16 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
         => RunExpectAsync(serial, $"pm uninstall -k --user 0 {Shell.Package(packageName)}", "Success", "Uninstall", ct);
 
-    public Task ReinstallAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"cmd package install-existing {Shell.Package(packageName)}", "installed", "Reinstall", ct);
+    public async Task ReinstallAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        await RunExpectAsync(serial, $"cmd package install-existing {Shell.Package(packageName)}", "installed", "Reinstall", ct);
+        // install-existing reports "installed for user: 0" even when the phone no longer has the APK
+        // (a removed user app); only an APK path proves the app is really back.
+        var paths = AndroidOutputParser.ParsePmPath(await _adb.ShellAsync(serial, $"pm path {Shell.Package(packageName)}", ct));
+        if (paths.Count == 0)
+            throw new AdbException($"{packageName} could not be restored: the phone no longer has its APK. "
+                                   + "Install it again from Google Play or from an APK backup.");
+    }
 
     public Task DisableAsync(string serial, string packageName, CancellationToken ct = default)
         => RunExpectAsync(serial, $"pm disable-user --user 0 {Shell.Package(packageName)}", "disabled", "Disable", ct);

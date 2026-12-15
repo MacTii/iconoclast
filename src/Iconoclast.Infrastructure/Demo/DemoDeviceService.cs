@@ -72,8 +72,15 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task EnableAsync(string serial, string packageName, CancellationToken ct = default)
         => Set(packageName, AppState.Enabled);
 
+    // A demo app removed earlier comes back from its placeholder copy (see BackupApkAsync), whose
+    // folder is named after the package; anything else needs a real phone.
     public Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
-        => throw new InvalidOperationException("Installing APKs needs a real phone; demo mode has none.");
+    {
+        var package = localApks.Select(p => Path.GetFileName(Path.GetDirectoryName(p))).Distinct().SingleOrDefault();
+        if (package is null || !_states.ContainsKey(package))
+            throw new InvalidOperationException("Installing APKs needs a real phone; demo mode has none.");
+        return Set(package, AppState.Enabled);
+    }
 
     public Task UninstallAsync(string serial, string packageName, CancellationToken ct = default)
         => Set(packageName, AppState.UninstalledForUser);
@@ -365,8 +372,15 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.FromResult<IReadOnlyList<PhoneContact>?>(contacts);
     }
 
-    public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
-        => throw new InvalidOperationException("APK backup needs a real phone — demo apps have no APK files.");
+    // Demo apps have no APK, so the copy is a small placeholder file; it lets removing a user app,
+    // which keeps a copy first, work in demo mode too.
+    public async Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(localDirectory, package)).FullName;
+        var file = Path.Combine(folder, "base.apk");
+        await File.WriteAllTextAsync(file, "Iconoclast demo mode: placeholder, not a real APK.", ct);
+        return [file];
+    }
 
     // Demo apps already carry their labels and have no real APKs to read icons from.
     public Task<AppAppearance?> GetAppAppearanceAsync(string serial, string package, string? apkPath, CancellationToken ct = default)
