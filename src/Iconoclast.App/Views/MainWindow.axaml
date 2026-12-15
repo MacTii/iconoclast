@@ -798,12 +798,14 @@
           <ItemsControl Grid.Row="1" ItemsSource="{Binding Privacy.Tiles}" Margin="0,0,0,10">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <WrapPanel />
+                <!-- One even row whatever the count: newer Android adds categories (body sensors),
+                     and a wrapped lone tile on a second line looked like a different group. -->
+                <UniformGrid Rows="1" Margin="0,0,-8,0" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Button Margin="0,0,8,8" Padding="14,8" MinWidth="104"
+                <Button Margin="0,0,8,0" Padding="10,8" HorizontalAlignment="Stretch"
                         Classes.active="{Binding IsActive}"
                         Command="{Binding $parent[ItemsControl].DataContext.Privacy.ToggleFilterCommand}"
                         CommandParameter="{Binding Category}">
@@ -814,7 +816,8 @@
                   </Button.Styles>
                   <StackPanel Spacing="2">
                     <TextBlock Text="{Binding Count}" FontSize="20" FontWeight="Bold" />
-                    <TextBlock Text="{Binding Title}" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{Binding Title}" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Title}" />
                   </StackPanel>
                 </Button>
               </DataTemplate>
