@@ -772,37 +772,98 @@
 
       <!-- ===================== Files ===================== -->
       <TabItem Header="Files">
-        <Grid RowDefinitions="Auto,*,Auto" Margin="8" DataContext="{Binding Files}">
-          <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8">
-            <Button Grid.Column="0" Content="⬆ Up" Command="{Binding UpCommand}" />
-            <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshCommand}" />
-            <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding CurrentPath}" IsReadOnly="True" />
-            <Button Grid.Column="3" Content="Upload…" Margin="8,0,0,0" Click="PushButton_Click"
-                    ToolTip.Tip="Upload a file from this PC into the current folder on the phone." />
-            <Button Grid.Column="4" Content="Save to PC…" Margin="8,0,0,0" Click="PullButton_Click"
-                    ToolTip.Tip="Copy the selected file from the phone to a folder on this PC." />
-            <Button Grid.Column="5" Content="Delete" Margin="8,0,0,0" Command="{Binding DeleteCommand}"
-                    ToolTip.Tip="Permanently delete the selected item on the phone (click twice to confirm)." />
+        <Grid RowDefinitions="Auto,*">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="8,8,8,8">
+            <RadioButton GroupName="FilesMode" Content="Browse" IsChecked="{Binding !IsCleanupMode, Mode=OneWay}" />
+            <RadioButton GroupName="FilesMode" Content="Free up space" IsChecked="{Binding IsCleanupMode}" />
+          </StackPanel>
+
+          <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto" Margin="8,0,8,8" DataContext="{Binding Files}"
+                IsVisible="{Binding !$parent[TabItem].DataContext.IsCleanupMode}">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8">
+              <Button Grid.Column="0" Content="⬆ Up" Command="{Binding UpCommand}" />
+              <Button Grid.Column="1" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshCommand}" />
+              <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding CurrentPath}" IsReadOnly="True" />
+              <Button Grid.Column="3" Content="Upload…" Margin="8,0,0,0" Click="PushButton_Click"
+                      ToolTip.Tip="Upload a file from this PC into the current folder on the phone." />
+              <Button Grid.Column="4" Content="Save to PC…" Margin="8,0,0,0" Click="PullButton_Click"
+                      ToolTip.Tip="Copy the selected file from the phone to a folder on this PC." />
+              <Button Grid.Column="5" Content="Delete" Margin="8,0,0,0" Command="{Binding DeleteCommand}"
+                      ToolTip.Tip="Permanently delete the selected item on the phone (click twice to confirm)." />
+            </Grid>
+
+            <ListBox Grid.Row="1" x:Name="FilesList"
+                     ItemsSource="{Binding Entries}"
+                     SelectedItem="{Binding SelectedEntry}"
+                     DoubleTapped="FilesList_DoubleTapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="2">
+                    <TextBlock Grid.Column="0" Text="{Binding IsDirectory, Converter={StaticResource FileGlyph}}"
+                               FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource FileSize}}"
+                               Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
           </Grid>
 
-          <ListBox Grid.Row="1" x:Name="FilesList"
-                   ItemsSource="{Binding Entries}"
-                   SelectedItem="{Binding SelectedEntry}"
-                   DoubleTapped="FilesList_DoubleTapped">
-            <ListBox.ItemTemplate>
-              <DataTemplate>
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="2">
-                  <TextBlock Grid.Column="0" Text="{Binding IsDirectory, Converter={StaticResource FileGlyph}}"
-                             FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource FileSize}}"
-                             Opacity="0.55" FontSize="12" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+          <!-- Free up space -->
+          <Grid Grid.Row="1" RowDefinitions="Auto,*" ColumnDefinitions="*,300" Margin="8,0,8,8"
+                DataContext="{Binding Cleanup}" IsVisible="{Binding $parent[TabItem].DataContext.IsCleanupMode}">
+            <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+              <TextBlock Grid.Column="0" Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Scan again" Command="{Binding ScanCommand}" Margin="8,0,0,0"
+                      IsEnabled="{Binding !IsBusy}" />
+              <Button Grid.Column="2" Content="{Binding DeleteText}" Command="{Binding DeleteSelectedCommand}"
+                      IsEnabled="{Binding CanDelete}" Margin="8,0,0,0"
+                      ToolTip.Tip="Deleted files cannot be restored and are not in History. Click twice to confirm." />
+            </Grid>
 
-          <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+            <ListBox Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Items}" Margin="0,0,10,0">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="2,4">
+                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Top" />
+                    <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontSize="18" Margin="4,2,10,0" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="2" Spacing="2">
+                      <TextBlock Text="{Binding Candidate.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Folder}" FontSize="11" Opacity="0.5" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Reason}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Margin="12,0,4,0" HorizontalAlignment="Right">
+                      <TextBlock Text="{Binding Size}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                      <TextBlock Text="{Binding Modified}" FontSize="11" Opacity="0.5" HorizontalAlignment="Right" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <Border Grid.Row="1" Grid.Column="1" Background="#1E1E24" CornerRadius="8" Padding="14,12"
+                    IsVisible="{Binding HasScanned}">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Largest folders" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Folders}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Spacing="3" Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="1" Text="{Binding Size}" FontSize="12" Opacity="0.7" Margin="8,0,0,0" />
+                        </Grid>
+                        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </Grid>
         </Grid>
       </TabItem>
 

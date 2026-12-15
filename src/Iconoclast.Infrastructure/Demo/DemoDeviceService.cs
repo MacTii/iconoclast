@@ -356,6 +356,31 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
+    public Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
+    {
+        const long mb = 1024 * 1024;
+        var now = DateTimeOffset.Now;
+        FolderUsage[] folders =
+        [
+            new("/sdcard/DCIM", 4200 * mb), new("/sdcard/Android", 3400 * mb), new("/sdcard/Movies", 1900 * mb),
+            new("/sdcard/WhatsApp", 1450 * mb), new("/sdcard/Download", 710 * mb), new("/sdcard/Music", 610 * mb),
+            new("/sdcard/Pictures", 240 * mb),
+            new("/sdcard/Documents", 35 * mb)
+        ];
+        CleanupCandidate[] candidates =
+        [
+            new("/sdcard/Movies/holiday-2025.mp4", 1210 * mb, now.AddMonths(-14), CleanupKind.LargeFile),
+            new("/sdcard/backup-2026-12.zip", 700 * mb, now.AddDays(-12), CleanupKind.LargeFile),
+            new("/sdcard/DCIM/.thumbnails", 312 * mb, null, CleanupKind.ThumbnailCache, IsDirectory: true),
+            new("/sdcard/Movies/screen-recording.mp4", 186 * mb, now.AddDays(-40), CleanupKind.LargeFile),
+            new("/sdcard/Download/notes-app.apk", 58 * mb, now.AddMonths(-7), CleanupKind.Installer,
+                ApkPackage: "com.example.notes", ApkInstalled: false),
+            new("/sdcard/Download/battery-saver-pro.apk", 12 * mb, now.AddMonths(-2), CleanupKind.Installer,
+                ApkPackage: SideloadedDemoApp, ApkInstalled: true)
+        ];
+        return Task.FromResult(new CleanupReport(folders, candidates.Where(c => !_deletedFiles.Contains(c.Path)).ToList()));
+    }
+
     public Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
     {
         _deletedFiles.Add(remotePath);

@@ -58,6 +58,9 @@ public interface IDeviceService
     // Delete a file or directory on the device. Irreversible — callers confirm first.
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 
+    // What fills shared storage and which files are likely safe to remove; reads only.
+    Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default);
+
     Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default);
 
     // Capture a screenshot to localPath on this PC.

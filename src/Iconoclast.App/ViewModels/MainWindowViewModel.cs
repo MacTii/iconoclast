@@ -33,6 +33,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
         Messages = new MessagesViewModel(manager);
         Files = new FilesViewModel(manager);
+        Cleanup = new CleanupViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
         Console = new ConsoleViewModel(manager);
@@ -83,6 +84,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public FilesViewModel Files { get; }
+    public CleanupViewModel Cleanup { get; }
+
+    // The Files tab shows either the folder browser or "Free up space".
+    [ObservableProperty] private bool _isCleanupMode;
+
+    // Measuring storage walks the whole card, so it waits until the view is first opened.
+    partial void OnIsCleanupModeChanged(bool value)
+    {
+        if (value && !Cleanup.HasScanned)
+            _ = Cleanup.ScanAsync();
+    }
     public PhotosViewModel Photos { get; }
     public ScreenViewModel Screen { get; }
     public ConsoleViewModel Console { get; }
@@ -552,6 +564,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Specs.Clear();
             SpecGroups.Clear();
             Files.SetDevice(null);
+            Cleanup.SetDevice(null);
             Photos.SetDevice(null);
             Screen.SetDevice(null);
             Console.SetDevice(null);
@@ -567,6 +580,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         HasDevice = true;
 
         Files.SetDevice(device.Serial);
+        Cleanup.SetDevice(device.Serial);
+        if (IsCleanupMode)
+            _ = Cleanup.ScanAsync();
         Photos.SetDevice(device.Serial);
         Screen.SetDevice(device.Serial);
         Console.SetDevice(device.Serial);

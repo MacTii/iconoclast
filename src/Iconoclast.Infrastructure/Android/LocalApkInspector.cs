@@ -16,11 +16,11 @@ internal sealed class LocalApkInspector : IApkInspector
             using var zip = ZipFile.OpenRead(localPath);
             var archive = new LocalApkArchive(zip);
             if (archive.Read("AndroidManifest.xml") is not { } manifestBytes ||
-                BinaryXml.Parse(manifestBytes) is not { Name: "manifest" } manifest ||
-                PlainAttribute(manifest, "package") is not { Length: > 0 } package)
+                ApkManifest.Parse(manifestBytes) is not { } manifest ||
+                ApkManifest.Package(manifest) is not { } package)
                 return null;
 
-            var split = PlainAttribute(manifest, "split");
+            var split = ApkManifest.PlainAttribute(manifest, "split");
             string? label = null;
             // A split carries no app label; only the base APK's resource table can resolve it.
             if (split is null && archive.Read("resources.arsc") is { } arsc && ResourceTable.Parse(arsc) is { } table)
@@ -34,11 +34,6 @@ internal sealed class LocalApkInspector : IApkInspector
             return null;
         }
     }
-
-    // `package` and `split` are the manifest's own attributes, outside the android: namespace,
-    // so they carry no resource id and are matched by name.
-    private static string? PlainAttribute(XmlNode node, string name) =>
-        node.Attributes.FirstOrDefault(a => a.ResourceId == 0 && a.Name == name)?.RawValue;
 
     private sealed class LocalApkArchive(ZipArchive zip) : IApkArchive
     {

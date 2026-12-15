@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Iconoclast.Domain.Diagnostics;
+using Iconoclast.Domain.Files;
 
 namespace Iconoclast.Infrastructure.Android;
 
@@ -85,6 +86,33 @@ internal static partial class AndroidOutputParser
             .Where(parts => parts.Length == 2)
             .GroupBy(parts => parts[0], StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First()[1].Trim(), StringComparer.Ordinal);
+
+    // `du -k` lines: "<kilobytes><tab><path>".
+    public static List<FolderUsage> ParseDu(string output)
+    {
+        var result = new List<FolderUsage>();
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var tab = line.IndexOfAny(['\t', ' ']);
+            if (tab > 0 && long.TryParse(line[..tab], out var kb))
+                result.Add(new FolderUsage(line[(tab + 1)..].Trim(), kb * 1024));
+        }
+        return result;
+    }
+
+    // `stat -c '%s|%Y|%n'` lines: size, modification time in Unix seconds, path. The path goes
+    // last because it is the only field that can itself contain "|".
+    public static List<(string Path, long Bytes, DateTimeOffset Modified)> ParseStatLines(string output)
+    {
+        var result = new List<(string, long, DateTimeOffset)>();
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.TrimEnd('\r').Split('|', 3);
+            if (parts.Length == 3 && long.TryParse(parts[0], out var size) && long.TryParse(parts[1], out var seconds))
+                result.Add((parts[2], size, DateTimeOffset.FromUnixTimeSeconds(seconds)));
+        }
+        return result;
+    }
 
     // `content query --projection a:b:c`: "Row: N a=…, b=…, c=…" per row, "No result found." when
     // empty. Values are not escaped, so a field is read up to ", <next field>=" and the last one to

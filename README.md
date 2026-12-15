@@ -37,6 +37,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Files tab · browse, upload, pull and delete on the phone's storage</sub>
 
+![Iconoclast — free up space](docs/screenshot-cleanup.png)
+
+<sub>Files › Free up space · the largest folders, plus installers, large files and the thumbnail cache that could go</sub>
+
 ![Iconoclast — photos gallery](docs/screenshot-photos.png)
 
 <sub>Photos tab · DCIM gallery with thumbnails</sub>
@@ -82,6 +86,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
+- 🧹 **Free up space** — measures the top folders of the shared storage and lists what could go: downloaded installers (each one opened on the phone to say whether its app is installed, so you know if it is just a leftover), files over 25 MB and the gallery's thumbnail cache. App folders under `Android/` are left alone. Nothing is ticked by default; deleting takes a second click and cannot be undone.
 - 🖼️ **Photos** — browse any folder (Camera, Screenshots, Download…) as a thumbnail gallery; save any photo to the PC.
 - 🖥️ **Screen** — capture a screenshot (with preview), record the screen, or **mirror the phone live** (scrcpy) in an interactive window.
 - 💻 **ADB console** — run raw shell commands and read their output.
@@ -185,6 +190,7 @@ Invariants:
 - [x] Single-file Windows build published with each release
 - [x] Security review (stalkerware traits, root, patch level, Play Protect)
 - [x] Scam-text and contacts review, contacts and texts export
+- [x] Storage cleanup (leftover installers, large files, thumbnail cache)
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

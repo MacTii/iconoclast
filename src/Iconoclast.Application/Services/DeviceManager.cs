@@ -121,6 +121,9 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
         => _device.BackupApkAsync(serial, package, localDirectory, ct);
 
+    public Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
+        => _device.GetCleanupReportAsync(serial, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _device.PullAsync(serial, remotePath, localPath, ct);
 

@@ -7,6 +7,7 @@ using Iconoclast.Domain.Files;
 using Iconoclast.Domain.Messaging;
 using Iconoclast.Domain.Security;
 using Iconoclast.Infrastructure.Adb;
+using Iconoclast.Infrastructure.Android.Icons;
 
 namespace Iconoclast.Infrastructure.Android;
 
@@ -218,6 +219,66 @@ internal sealed class AndroidDeviceService : IDeviceService
         await _adb.StopScreenRecordAsync(serial, ct);
         await _adb.PullAsync(serial, RecordingRemote, localPath, ct);
         try { await _adb.ShellAsync(serial, $"rm -f {RecordingRemote}", ct); } catch { /* best effort */ }
+    }
+
+    private const string SharedStorage = "/sdcard/";
+    private const string ThumbnailCache = "/sdcard/DCIM/.thumbnails";
+    private const string LargeFileThreshold = "+25M";
+
+    public async Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
+    {
+        Task<string> Shell(string command) => _adb.ShellAsync(serial, command, ct);
+
+        var folders = AndroidOutputParser.ParseDu(await Shell($"du -k -d 1 {SharedStorage} 2>/dev/null"))
+            .Where(f => f.Path.TrimEnd('/') != SharedStorage.TrimEnd('/'))
+            .OrderByDescending(f => f.Bytes)
+            .ToList();
+
+        // Android/ holds apps' own files (maps, game data, media caches): deleting them there breaks
+        // or silently re-downloads the app, so those are cleared through the app instead.
+        const string outsideAppFolders = $"-not -path '{SharedStorage}Android/*'";
+        const string stat = "-exec stat -c '%s|%Y|%n' {} + 2>/dev/null";
+        var installers = AndroidOutputParser.ParseStatLines(
+            await Shell($"find {SharedStorage} -type f -iname '*.apk' {outsideAppFolders} {stat}"));
+        var large = AndroidOutputParser.ParseStatLines(
+            await Shell($"find {SharedStorage} -type f -size {LargeFileThreshold} {outsideAppFolders} {stat}"));
+
+        var installed = AndroidOutputParser.ParsePackageNames(await Shell("pm list packages")).ToHashSet(StringComparer.Ordinal);
+        var installerCandidates = new List<CleanupCandidate>();
+        foreach (var file in installers)
+        {
+            var package = await ReadApkPackageAsync(serial, file.Path, ct);
+            installerCandidates.Add(new CleanupCandidate(file.Path, file.Bytes, file.Modified, CleanupKind.Installer,
+                ApkPackage: package, ApkInstalled: package is null ? null : installed.Contains(package)));
+        }
+
+        var candidates = installerCandidates
+            .Concat(large.Where(f => !installers.Any(i => i.Path == f.Path))
+                .Select(f => new CleanupCandidate(f.Path, f.Bytes, f.Modified, CleanupKind.LargeFile)))
+            .ToList();
+
+        var thumbnails = AndroidOutputParser.ParseDu(await Shell($"du -sk {ThumbnailCache} 2>/dev/null")).FirstOrDefault();
+        if (thumbnails is { Bytes: > 0 })
+            candidates.Add(new CleanupCandidate(ThumbnailCache, thumbnails.Bytes, null, CleanupKind.ThumbnailCache, IsDirectory: true));
+
+        return new CleanupReport(folders, candidates.OrderByDescending(c => c.Bytes).ToList());
+    }
+
+    // Only the manifest is fetched (a few KB), not the whole APK.
+    private async Task<string?> ReadApkPackageAsync(string serial, string path, CancellationToken ct)
+    {
+        try
+        {
+            return await RemoteApkArchive.OpenAsync(_adb, serial, path, ct) is { } archive &&
+                   await archive.ReadAsync("AndroidManifest.xml", ct) is { } bytes &&
+                   ApkManifest.Parse(bytes) is { } manifest
+                ? ApkManifest.Package(manifest)
+                : null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException)
+        {
+            return null;
+        }
     }
 
     public async Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
