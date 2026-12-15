@@ -32,6 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
+        Devices.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasDevices));
         Messages = new MessagesViewModel(manager) { SerialProvider = () => SelectedDevice?.Serial };
         Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
@@ -53,6 +54,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     public ObservableCollection<Device> Devices { get; } = [];
+
+    // An empty device list would still open as a blank drop-down; it is disabled and says why instead.
+    public bool HasDevices => Devices.Count > 0;
     public ObservableCollection<AppRowViewModel> Apps { get; } = [];
     public ObservableCollection<DeviceSpec> Specs { get; } = [];
     public ObservableCollection<SpecGroupVm> SpecGroups { get; } = [];

@@ -48,7 +48,8 @@
       <TextBlock Grid.Column="0" Text="Device:" VerticalAlignment="Center" Margin="0,0,8,0" />
       <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
                 ItemsSource="{Binding Devices}"
-                SelectedItem="{Binding SelectedDevice}">
+                SelectedItem="{Binding SelectedDevice}"
+                IsVisible="{Binding HasDevices}">
         <ComboBox.ItemTemplate>
           <DataTemplate>
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -60,6 +61,12 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
+      <!-- Stands in for the drop-down while there is nothing to pick from. -->
+      <Border Grid.Column="1" IsVisible="{Binding !HasDevices}" BorderThickness="1" BorderBrush="#3A3B46"
+              CornerRadius="4" Padding="10,0" MinHeight="32">
+        <TextBlock Text="No phone connected. Plug one in with USB debugging on, then click Refresh."
+                   VerticalAlignment="Center" Opacity="0.6" />
+      </Border>
       <Button Grid.Column="2" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
               ToolTip.Tip="Scan for connected phones again and reload the app list." />
       <Button Grid.Column="3" Content="{Binding WifiButtonText}" Margin="8,0,0,0" Command="{Binding ToggleWifiCommand}"
