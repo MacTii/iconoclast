@@ -18,8 +18,17 @@ public sealed partial class MessagesViewModel : ObservableObject
 
     public ObservableCollection<MessageFindingViewModel> Findings { get; } = [];
 
-    [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private bool _hasScanned;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowIntro))]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowIntro), nameof(ShowAllClear))]
+    private bool _hasScanned;
+
+    // Empty-state hints, so the area under the toolbar is never just blank.
+    public bool ShowIntro => !HasScanned && !IsBusy;
+    public bool ShowAllClear => HasScanned && Findings.Count == 0;
     [ObservableProperty] private string _status =
         "Check texts for scams (links from strangers, shortened links, pressure to pay or log in) and the "
         + "address book for duplicates and premium-rate numbers. Everything stays on this computer.";

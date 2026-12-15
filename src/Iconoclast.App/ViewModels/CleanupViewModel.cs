@@ -24,7 +24,11 @@ public sealed partial class CleanupViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
     // What IsBusy is waiting for, shown over the view while it lasts.
     [ObservableProperty] private string _busyText = "";
-    [ObservableProperty] private bool _hasScanned;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNothingToRemove))]
+    private bool _hasScanned;
+
+    public bool ShowNothingToRemove => HasScanned && Items.Count == 0;
     [ObservableProperty] private string _status = "Find what fills the phone's storage and what can go.";
     [ObservableProperty] private string _deleteText = "Delete selected";
     [ObservableProperty] private bool _canDelete;

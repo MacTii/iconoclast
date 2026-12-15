@@ -932,6 +932,19 @@
             </Border>
           </StackPanel>
 
+          <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="460"
+                      IsVisible="{Binding Messages.ShowIntro}">
+            <TextBlock Text="✉" FontSize="34" HorizontalAlignment="Center" Opacity="0.6" />
+            <TextBlock Text="Nothing scanned yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Click Scan to read this phone's contacts and texts and look for scams, duplicates and premium-rate numbers."
+                       TextWrapping="Wrap" TextAlignment="Center" Opacity="0.65" />
+          </StackPanel>
+          <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6"
+                      IsVisible="{Binding Messages.ShowAllClear}">
+            <TextBlock Text="✓" FontSize="34" HorizontalAlignment="Center" Foreground="#66BB6A" />
+            <TextBlock Text="Nothing suspicious found" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          </StackPanel>
+
           <ScrollViewer Grid.Row="2">
             <ItemsControl ItemsSource="{Binding Messages.Findings}">
               <ItemsControl.ItemTemplate>
@@ -1018,6 +1031,12 @@
                       ToolTip.Tip="Deleted files cannot be restored and are not in History. Click twice to confirm." />
             </Grid>
 
+            <StackPanel Grid.Row="1" Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6"
+                        Margin="0,0,10,0" IsVisible="{Binding ShowNothingToRemove}" ZIndex="1">
+              <TextBlock Text="✓" FontSize="34" HorizontalAlignment="Center" Foreground="#66BB6A" />
+              <TextBlock Text="Nothing to clean up" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+              <TextBlock Text="No leftover installers, large files or thumbnail caches." Opacity="0.65" HorizontalAlignment="Center" />
+            </StackPanel>
             <ListBox Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Items}" Margin="0,0,10,0">
               <ListBox.ItemTemplate>
                 <DataTemplate>
