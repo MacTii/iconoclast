@@ -97,7 +97,7 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
 - 🧹 **Free up space** — measures the top folders of the shared storage and lists what could go: downloaded installers (each one opened on the phone to say whether its app is installed, so you know if it is just a leftover), files over 25 MB and the gallery's thumbnail cache. App folders under `Android/` are left alone. Nothing is ticked by default; deleting takes a second click and cannot be undone.
-- 🖼️ **Photos** — browse any folder (Camera, Screenshots, Download…) as a thumbnail gallery; save any photo to the PC.
+- 🖼️ **Photos** — browse any folder (Camera, Screenshots, Download…) as a thumbnail gallery, newest first. Double-click a photo for a full-size view (arrow keys step through, Esc closes); open photos and videos in the PC's own viewer or player, save several at once, or delete them from the phone. A deleted file is copied to the PC first, and one undo in History puts it back where it was, with its original date, and the phone's gallery shows it again.
 - 🖥️ **Screen** — capture a screenshot (with preview), record the screen, or **mirror the phone live** (scrcpy) in an interactive window.
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 📜 **Logcat** — live device logs, color-coded by priority (error / warning / info / debug), with a substring filter.

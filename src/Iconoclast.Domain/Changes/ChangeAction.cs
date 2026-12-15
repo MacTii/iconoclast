@@ -28,7 +28,13 @@ public enum ChangeAction
     AddContacts,
 
     // Deletes exactly the contacts an AddContacts entry added. Only ever run as its undo.
-    RemoveContacts
+    RemoveContacts,
+
+    // Files deleted from the phone after a copy was kept on the PC; the target is that copy's folder.
+    DeleteFiles,
+
+    // Puts the copies of a DeleteFiles entry back where they were. Only ever run as its undo.
+    RestoreFiles
 }
 
 public static class ChangeActions
@@ -36,5 +42,5 @@ public static class ChangeActions
     public static bool IsReversible(this ChangeAction action) => action is
         ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
         or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install
-        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts;
+        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts or ChangeAction.DeleteFiles;
 }

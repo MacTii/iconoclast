@@ -1,16 +1,25 @@
+using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Iconoclast.App.Converters;
 using Iconoclast.Domain.Files;
 
 namespace Iconoclast.App.ViewModels;
 
 public sealed partial class PhotoItemViewModel : ObservableObject
 {
-    public PhotoItemViewModel(RemoteFile file) => File = file;
+    public PhotoItemViewModel(RemoteFileStat stat)
+    {
+        Stat = stat;
+        File = new RemoteFile { Name = System.IO.Path.GetFileName(stat.Path), Path = stat.Path, SizeBytes = stat.Bytes };
+    }
 
+    public RemoteFileStat Stat { get; }
     public RemoteFile File { get; }
     public string Name => File.Name;
+    public string Details =>
+        $"{Stat.Modified.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)} · {FileSizeConverter.Format(Stat.Bytes)}";
 
     // Null until the real thumbnail is pulled from the device; the tile shows a colored
     // placeholder in the meantime (and permanently in demo mode, where no bytes transfer).

@@ -1,30 +1,66 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Iconoclast.Application.Services;
+using Iconoclast.Domain.Files;
 
 namespace Iconoclast.App.ViewModels;
 
 public sealed partial class PhotosViewModel : ObservableObject
 {
-    private const int MaxThumbnails = 40;
+    // Thumbnails are cut from the full file, which a phone sends at a few MB each, so the grid
+    // grows a page at a time instead of fetching a whole camera roll.
+    private const int PageSize = 60;
+    private const int PreviewWidth = 1600;
+    private static readonly string Cache = Path.Combine(Path.GetTempPath(), "iconoclast-thumbs");
+
     private readonly DeviceManager _manager;
     private string? _serial;
+    private List<RemoteFileStat> _all = [];
+    private CancellationTokenSource _thumbnails = new();
+    private IReadOnlyList<PhotoItemViewModel>? _pendingDelete;
 
     public PhotosViewModel(DeviceManager manager) => _manager = manager;
 
     public ObservableCollection<PhotoItemViewModel> Photos { get; } = [];
 
+    // Called after a deletion, so History shows the new entry.
+    public Func<Task>? AfterChange { get; set; }
+
     [ObservableProperty] private PhotoItemViewModel? _selectedPhoto;
     [ObservableProperty] private string _folder = "/sdcard/DCIM/Camera";
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _busyText = "Loading photos…";
     [ObservableProperty] private string _status = "No device.";
+    [ObservableProperty] private bool _hasMore;
+
+    [ObservableProperty] private bool _isPreviewOpen;
+    [ObservableProperty] private PhotoItemViewModel? _previewItem;
+    [ObservableProperty] private Bitmap? _previewImage;
+    [ObservableProperty] private bool _isPreviewLoading;
+
+    public IReadOnlyList<PhotoItemViewModel> SelectedPhotos { get; private set; } = [];
+    public bool HasSelection => SelectedPhotos.Count > 0;
+    public string DeleteText => _pendingDelete is null ? "Delete from phone" : $"Click again to delete {SelectedPhotos.Count}";
+
+    public void SetSelection(IEnumerable<PhotoItemViewModel> selected)
+    {
+        SelectedPhotos = selected.ToList();
+        _pendingDelete = null;
+        OnPropertyChanged(nameof(SelectedPhotos));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(DeleteText));
+    }
 
     public void SetDevice(string? serial)
     {
         _serial = serial;
+        ClosePreview();
         Photos.Clear();
+        _all = [];
+        HasMore = false;
         if (serial is null)
         {
             Status = "No device.";
@@ -32,6 +68,8 @@ public sealed partial class PhotosViewModel : ObservableObject
         }
         _ = LoadAsync();
     }
+
+    public Task ReloadAsync() => _serial is null ? Task.CompletedTask : LoadAsync();
 
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
@@ -53,18 +91,18 @@ public sealed partial class PhotosViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Loading photos…";
         IsBusy = true;
         try
         {
-            var all = await _manager.ListDirectoryAsync(serial, Folder);
-            var media = all.Where(f => !f.IsDirectory && IsMedia(f.Name)).Take(60).ToList();
-
+            _all = (await _manager.ListFolderFilesAsync(serial, Folder))
+                .Where(f => IsMedia(f.Path))
+                .OrderByDescending(f => f.Modified)
+                .ToList();
+            _thumbnails.Cancel();
+            _thumbnails = new CancellationTokenSource();
             Photos.Clear();
-            foreach (var file in media)
-                Photos.Add(new PhotoItemViewModel(file));
-
-            Status = media.Count == 0 ? $"No photos in {Folder}" : $"{media.Count} items · {Folder}";
-            _ = LoadThumbnailsAsync(serial, Photos.ToList());
+            ShowNextPage();
         }
         catch (Exception ex)
         {
@@ -76,31 +114,198 @@ public sealed partial class PhotosViewModel : ObservableObject
         }
     }
 
-    // Pulls each image into a temp cache and decodes a downscaled thumbnail. Failures (e.g.
-    // demo mode, or formats Skia can't decode) just leave the colored placeholder in place.
-    private async Task LoadThumbnailsAsync(string serial, IReadOnlyList<PhotoItemViewModel> items)
-    {
-        var cache = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "iconoclast-thumbs");
-        System.IO.Directory.CreateDirectory(cache);
+    [RelayCommand]
+    private void ShowMore() => ShowNextPage();
 
-        foreach (var item in items.Where(i => !i.IsVideo).Take(MaxThumbnails))
+    private void ShowNextPage()
+    {
+        var page = _all.Skip(Photos.Count).Take(PageSize).Select(f => new PhotoItemViewModel(f)).ToList();
+        foreach (var item in page)
+            Photos.Add(item);
+        HasMore = Photos.Count < _all.Count;
+        Status = _all.Count == 0
+            ? $"No photos or videos in {Folder}"
+            : $"{_all.Count} {(_all.Count == 1 ? "item" : "items")} in {Folder}, newest first. Double-click one to view it; Ctrl or Shift picks several.";
+        if (_serial is { } serial)
+            _ = LoadThumbnailsAsync(serial, page, _thumbnails.Token);
+    }
+
+    // Failures (demo mode, formats Skia cannot decode) just leave the colored placeholder.
+    private async Task LoadThumbnailsAsync(string serial, IReadOnlyList<PhotoItemViewModel> items, CancellationToken ct)
+    {
+        foreach (var item in items.Where(i => !i.IsVideo))
         {
+            if (ct.IsCancellationRequested)
+                return;
             try
             {
-                var local = System.IO.Path.Combine(cache, Sanitize(serial) + "_" + Sanitize(item.Name));
-                await _manager.PullAsync(serial, item.File.Path, local);
-
-                if (System.IO.File.Exists(local) && new System.IO.FileInfo(local).Length > 0)
+                if (await FetchAsync(serial, item) is { } local)
                 {
-                    await using var stream = System.IO.File.OpenRead(local);
+                    await using var stream = File.OpenRead(local);
                     item.Thumbnail = Bitmap.DecodeToWidth(stream, 240);
                 }
             }
-            catch
+            catch (Exception)
             {
                 // keep placeholder
             }
         }
+    }
+
+    // The local copy is keyed by phone, path, size and date, so an edited or replaced file is
+    // fetched again while an unchanged one is reused by both the thumbnail and the preview.
+    private async Task<string?> FetchAsync(string serial, PhotoItemViewModel item)
+    {
+        Directory.CreateDirectory(Cache);
+        var key = $"{serial}|{item.Stat.Path}|{item.Stat.Bytes}|{item.Stat.Modified.ToUnixTimeSeconds()}";
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)), 0, 10);
+        var local = Path.Combine(Cache, hash + Path.GetExtension(item.Name).ToLowerInvariant());
+        if (!File.Exists(local) || new FileInfo(local).Length != item.Stat.Bytes)
+            await _manager.PullAsync(serial, item.Stat.Path, local);
+        return File.Exists(local) && new FileInfo(local).Length > 0 ? local : null;
+    }
+
+    [RelayCommand]
+    private Task OpenPreviewAsync() => SelectedPhoto is { } item ? ShowPreviewAsync(item) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task NextAsync() => StepAsync(+1);
+
+    [RelayCommand]
+    private Task PreviousAsync() => StepAsync(-1);
+
+    private async Task StepAsync(int step)
+    {
+        if (PreviewItem is null)
+            return;
+        var index = Photos.IndexOf(PreviewItem) + step;
+        if (index >= Photos.Count && HasMore)
+            ShowNextPage();
+        if (index >= 0 && index < Photos.Count)
+        {
+            SelectedPhoto = Photos[index];
+            await ShowPreviewAsync(Photos[index]);
+        }
+    }
+
+    [RelayCommand]
+    private void ClosePreview()
+    {
+        IsPreviewOpen = false;
+        PreviewItem = null;
+        PreviewImage = null;
+    }
+
+    private async Task ShowPreviewAsync(PhotoItemViewModel item)
+    {
+        if (_serial is not { } serial)
+            return;
+        PreviewItem = item;
+        PreviewImage = null;
+        IsPreviewOpen = true;
+        if (item.IsVideo)
+            return;
+
+        IsPreviewLoading = true;
+        try
+        {
+            if (await FetchAsync(serial, item) is { } local && PreviewItem == item)
+            {
+                await using var stream = File.OpenRead(local);
+                PreviewImage = Bitmap.DecodeToWidth(stream, PreviewWidth);
+            }
+        }
+        catch (Exception)
+        {
+            // An image Skia cannot decode (HEIC on some systems) can still be opened on the PC.
+        }
+        finally
+        {
+            IsPreviewLoading = false;
+        }
+    }
+
+    // Hands the file to the PC's own photo viewer or video player.
+    [RelayCommand]
+    private async Task OpenOnPcAsync()
+    {
+        if (_serial is not { } serial || (PreviewItem ?? SelectedPhoto) is not { } item)
+            return;
+        try
+        {
+            BusyText = item.IsVideo ? "Copying the video to this PC…" : "Copying the photo to this PC…";
+            IsBusy = true;
+            if (await FetchAsync(serial, item) is { } local)
+                Process.Start(new ProcessStartInfo(local) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Status = $"Could not open {item.Name}: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task SaveSelectedToAsync(string localDirectory)
+    {
+        var items = IsPreviewOpen && PreviewItem is { } shown ? [shown] : SelectedPhotos;
+        if (_serial is not { } serial || items.Count == 0)
+            return;
+        BusyText = $"Copying {items.Count} file(s) to this PC…";
+        IsBusy = true;
+        try
+        {
+            await _manager.PullFilesAsync(serial, items.Select(i => i.Stat.Path).ToList(), localDirectory);
+            Status = $"Saved {items.Count} file(s) to {localDirectory}.";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Copy failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    // A second click confirms, as in the Files tab. The files are copied to this PC first, so the
+    // deletion can be undone from History.
+    [RelayCommand]
+    private async Task DeleteSelectedAsync()
+    {
+        var items = IsPreviewOpen && PreviewItem is { } shown ? [shown] : SelectedPhotos;
+        if (_serial is not { } serial || items.Count == 0)
+            return;
+        if (_pendingDelete is null || !_pendingDelete.SequenceEqual(items))
+        {
+            _pendingDelete = items;
+            OnPropertyChanged(nameof(DeleteText));
+            Status = $"Click again to delete {items.Count} file(s) from the phone. A copy stays on this PC and History can put them back.";
+            return;
+        }
+
+        _pendingDelete = null;
+        OnPropertyChanged(nameof(DeleteText));
+        BusyText = $"Keeping a copy and deleting {items.Count} file(s)…";
+        IsBusy = true;
+        try
+        {
+            var record = await _manager.DeleteFilesAsync(serial, items.Select(i => i.Stat).ToList());
+            Status = record.Succeeded
+                ? (record.Detail ?? $"Deleted {record.PackageName} from the phone.") + " Undo it from History."
+                : $"Nothing was deleted: {record.Detail}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        ClosePreview();
+        await LoadAsync();
+        if (AfterChange is { } after)
+            await after();
     }
 
     private static bool IsMedia(string name)
@@ -108,7 +313,4 @@ public sealed partial class PhotosViewModel : ObservableObject
         string[] ext = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".bmp", ".mp4", ".mov", ".mkv"];
         return ext.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
     }
-
-    private static string Sanitize(string value)
-        => string.Concat(value.Split(System.IO.Path.GetInvalidFileNameChars()));
 }

@@ -14,6 +14,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, Window_DragOver);
         AddHandler(DragDrop.DropEvent, Window_Drop);
+        AddHandler(KeyDownEvent, PreviewKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     private UserSettings _placement = new();
@@ -119,23 +120,40 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm)
             return;
-        if (vm.Photos.SelectedPhoto is not { } photo)
-        {
-            vm.Photos.Status = "Select a photo first.";
-            return;
-        }
 
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Save photo to folder",
+            Title = "Save to folder",
             AllowMultiple = false
         });
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } localDir)
+            await vm.Photos.SaveSelectedToAsync(localDir);
+    }
 
-        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } localDir)
+    private void PhotoGrid_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm && sender is ListBox list)
+            vm.Photos.SetSelection(list.SelectedItems?.OfType<PhotoItemViewModel>() ?? []);
+    }
+
+    private void PhotoGrid_DoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.Photos.OpenPreviewCommand.Execute(null);
+    }
+
+    // Tunnelling, so the preview gets the arrow keys before the photo grid underneath (which
+    // would otherwise use them to move its selection).
+    private void PreviewKeys(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { Photos.IsPreviewOpen: true } vm)
             return;
-
-        await vm.Files.PullToAsync(photo.File, localDir);
-        vm.Photos.Status = vm.Files.Status;
+        switch (e.Key)
+        {
+            case Key.Left: vm.Photos.PreviousCommand.Execute(null); e.Handled = true; break;
+            case Key.Right: vm.Photos.NextCommand.Execute(null); e.Handled = true; break;
+            case Key.Escape: vm.Photos.ClosePreviewCommand.Execute(null); e.Handled = true; break;
+        }
     }
 
     private async void ScreenSaveButton_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

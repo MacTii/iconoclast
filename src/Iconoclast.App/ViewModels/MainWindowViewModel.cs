@@ -80,7 +80,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         MemoryUse = new MemoryUseViewModel(manager) { AppOpener = OpenInApps, Stopper = StopFromMemoryAsync };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
-        Photos = new PhotosViewModel(manager);
+        Photos = new PhotosViewModel(manager)
+        {
+            AfterChange = () => { History.SetDevice(SelectedDevice?.Serial); return Task.CompletedTask; }
+        };
         Screen = new ScreenViewModel(manager);
         Console = new ConsoleViewModel(manager);
         Logcat = new LogcatViewModel(manager);
@@ -101,6 +104,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (SelectedDevice is not { } device)
             return;
         await LoadAppsCoreAsync(device.Serial);
+        await Photos.ReloadAsync();
         if (Messages.Browser.ContactsLoaded)
             await Messages.Browser.LoadContactsAsync(device.Serial);
     }

@@ -24,11 +24,13 @@ public sealed class DeviceManager
     private readonly IPackageCatalog _catalog;
     private readonly IApkInspector _apks;
     private readonly string _removedAppsFolder;
+    private readonly string _deletedFilesFolder;
 
     // removedAppsFolder keeps the APKs of user apps removed from phones, so the removal can be undone.
     public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog, IApkInspector apks,
-        string? removedAppsFolder = null)
+        string? removedAppsFolder = null, string? deletedFilesFolder = null)
     {
+        _deletedFilesFolder = deletedFilesFolder ?? Path.Combine(Path.GetTempPath(), "Iconoclast", "deleted-files");
         _device = device;
         _log = log;
         _catalog = catalog;
@@ -205,6 +207,79 @@ public sealed class DeviceManager
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
         => _device.PushAsync(serial, localPath, remoteDirectory, ct);
 
+    public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
+        => _device.PullFilesAsync(serial, remotePaths, localDirectory, ct);
+
+    public Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
+        => _device.ListFolderFilesAsync(serial, directory, ct);
+
+    // Each file is copied to the PC before anything is deleted, and nothing is deleted unless every
+    // copy arrived whole, so undo can always put the files back. The copies stay in the change
+    // log's folder until the user removes them.
+    public async Task<ChangeRecord> DeleteFilesAsync(string serial, IReadOnlyList<RemoteFileStat> files, CancellationToken ct = default)
+    {
+        var folder = Path.Combine(_deletedFilesFolder, SafeFolderName(serial), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
+        var deleted = 0;
+        string? error = null;
+        try
+        {
+            var manifest = new List<DeletedFile>();
+            for (var i = 0; i < files.Count; i++)
+            {
+                // One subfolder per file keeps its original name, which is what the restore pushes.
+                var local = Path.Combine(folder, i.ToString(System.Globalization.CultureInfo.InvariantCulture), Path.GetFileName(files[i].Path));
+                Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+                await _device.PullAsync(serial, files[i].Path, local, ct);
+                if (!File.Exists(local) || new FileInfo(local).Length != files[i].Bytes)
+                    throw new IOException($"Could not keep a copy of {Path.GetFileName(files[i].Path)} on this PC, so nothing was deleted.");
+                manifest.Add(new DeletedFile(files[i].Path, Path.GetRelativePath(folder, local), files[i].Modified.ToUnixTimeSeconds()));
+            }
+            await File.WriteAllTextAsync(Path.Combine(folder, ManifestName), System.Text.Json.JsonSerializer.Serialize(manifest), ct);
+
+            foreach (var file in files)
+            {
+                await _device.DeleteAsync(serial, file.Path, isDirectory: false, ct);
+                deleted++;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            error = ex.Message;
+        }
+
+        // A batch that stops partway still counts as done for the files already gone, so they
+        // can be undone; restoring one that was never deleted only rewrites the same bytes.
+        var record = new ChangeRecord
+        {
+            DeviceSerial = serial,
+            PackageName = files.Count == 1 ? Path.GetFileName(files[0].Path) : $"{files.Count} files",
+            Action = ChangeAction.DeleteFiles,
+            Target = folder,
+            PreviousState = AppState.Unknown,
+            TimestampUtc = DateTimeOffset.UtcNow,
+            Succeeded = deleted > 0,
+            Detail = error is null ? null : $"Deleted {deleted} of {files.Count}: {error}"
+        };
+        var id = await _log.AppendAsync(record, ct);
+        return record with { Id = id };
+    }
+
+    private const string ManifestName = "files.json";
+
+    private sealed record DeletedFile(string Remote, string Local, long Modified);
+
+    private async Task RestoreFilesAsync(string serial, string folder, CancellationToken ct)
+    {
+        var manifest = System.Text.Json.JsonSerializer.Deserialize<List<DeletedFile>>(
+            await File.ReadAllTextAsync(Path.Combine(folder, ManifestName), ct)) ?? [];
+        foreach (var file in manifest)
+        {
+            var directory = file.Remote[..file.Remote.LastIndexOf('/')];
+            await _device.PushAsync(serial, Path.Combine(folder, file.Local), directory, ct);
+            await _device.RestoreFileDetailsAsync(serial, file.Remote, DateTimeOffset.FromUnixTimeSeconds(file.Modified), ct);
+        }
+    }
+
     // File deletion is irreversible, so it is not part of the reversible change log — the UI
     // confirms before calling this.
     public Task DeleteFileAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default)
@@ -354,6 +429,7 @@ public sealed class DeviceManager
         ChangeAction.RestrictBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, true, ct),
         ChangeAction.AllowBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, false, ct),
         ChangeAction.RemoveContacts => _device.RemoveContactsAsync(serial, RawContactIds(target), ct),
+        ChangeAction.RestoreFiles => RestoreFilesAsync(serial, RequireTarget(target), ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
 
@@ -375,6 +451,7 @@ public sealed class DeviceManager
         ChangeAction.RestrictBackgroundData => ChangeAction.AllowBackgroundData,
         ChangeAction.AllowBackgroundData => ChangeAction.RestrictBackgroundData,
         ChangeAction.AddContacts => ChangeAction.RemoveContacts,
+        ChangeAction.DeleteFiles => ChangeAction.RestoreFiles,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

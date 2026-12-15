@@ -35,7 +35,8 @@ public static class DependencyInjection
         services.AddSingleton(sp => new DeviceManager(
             sp.GetRequiredService<IDeviceService>(), sp.GetRequiredService<IChangeLog>(),
             sp.GetRequiredService<IPackageCatalog>(), sp.GetRequiredService<IApkInspector>(),
-            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "removed-apps")));
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "removed-apps"),
+            Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "deleted-files")));
 
         return services;
     }

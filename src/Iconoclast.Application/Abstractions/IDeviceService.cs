@@ -52,6 +52,12 @@ public interface IDeviceService
     // Every file below a directory, hidden ones (.thumbnails, .trashed-…) left out.
     Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default);
 
+    // The files directly in one directory, without descending; hidden ones left out.
+    Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default);
+
+    // Gives a file put back on the phone its original date and lets the gallery index it again.
+    Task RestoreFileDetailsAsync(string serial, string remotePath, DateTimeOffset modified, CancellationToken ct = default);
+
     // Copies files into one local folder with a single transfer.
     Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default);
 

@@ -180,8 +180,46 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
         => Task.Delay(40 * remotePaths.Count, ct); // demo: nothing is transferred, but it takes a moment
 
+    // Demo: no real bytes, but a file of the listed size, so code that checks a copy arrived whole
+    // behaves as it would with a phone.
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
-        => Task.CompletedTask; // demo: nothing is actually transferred
+    {
+        if (DemoFolderFiles().FirstOrDefault(f => f.Path == remotePath) is { } file)
+        {
+            using var stream = System.IO.File.Create(localPath);
+            stream.SetLength(file.Bytes);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
+    {
+        var key = directory.TrimEnd('/');
+        IReadOnlyList<RemoteFileStat> files = DemoFolderFiles()
+            .Where(f => f.Path[..f.Path.LastIndexOf('/')] == key && !_deletedFiles.Contains(f.Path))
+            .Concat(_addedFiles.TryGetValue(key, out var added)
+                ? added.Where(a => !a.IsDir && !DemoFolderFiles().Any(f => f.Path == $"{key}/{a.Name}"))
+                    .Select(a => new RemoteFileStat($"{key}/{a.Name}", a.Size ?? 0, DateTimeOffset.UtcNow))
+                : [])
+            .ToList();
+        return Task.FromResult(files);
+    }
+
+    public Task RestoreFileDetailsAsync(string serial, string remotePath, DateTimeOffset modified, CancellationToken ct = default)
+    {
+        _deletedFiles.Remove(remotePath);
+        return Task.CompletedTask;
+    }
+
+    private static IEnumerable<RemoteFileStat> DemoFolderFiles()
+    {
+        var start = new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
+        return Enumerable.Range(1, 48)
+            .Select(i => new RemoteFileStat($"/sdcard/DCIM/Camera/IMG_20260{6 + i / 10}{10 + i % 18:00}_{i:0000}.jpg",
+                2_400_000 + i * 37_000, start.AddDays(i * 3)))
+            .Concat(Enumerable.Range(1, 6)
+                .Select(i => new RemoteFileStat($"/sdcard/Pictures/Screenshots/Screenshot_{i:000}.png", 410_000 + i * 9_000, start.AddDays(i * 20))));
+    }
 
     // Demo: emit a believable logcat stream so the Logcat tab is explorable offline.
     public async IAsyncEnumerable<string> StreamLogcatAsync(
@@ -408,6 +446,7 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
     {
         var key = remoteDirectory.TrimEnd('/');
+        _deletedFiles.Remove($"{key}/{System.IO.Path.GetFileName(localPath)}");
         var name = System.IO.Path.GetFileName(localPath);
         long? size = System.IO.File.Exists(localPath) ? new System.IO.FileInfo(localPath).Length : null;
         if (!_addedFiles.TryGetValue(key, out var list))

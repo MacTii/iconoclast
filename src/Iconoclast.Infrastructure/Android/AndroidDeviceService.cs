@@ -210,6 +210,25 @@ internal sealed class AndroidDeviceService : IDeviceService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
+    {
+        var output = await _adb.ShellAsync(serial,
+            $"find {Shell.Quote(directory.TrimEnd('/'))}/ -maxdepth 1 -type f -not -name '.*' -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct);
+        return AndroidOutputParser.ParseStatLines(output)
+            .Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified))
+            .ToList();
+    }
+
+    public async Task RestoreFileDetailsAsync(string serial, string remotePath, DateTimeOffset modified, CancellationToken ct = default)
+    {
+        // toybox touch takes a plain date and reads it in the shell's zone, so the zone is pinned to UTC.
+        var stamp = modified.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        await _adb.ShellAsync(serial, $"TZ=UTC touch -m -d {stamp} {Shell.Quote(remotePath)}", ct);
+        // Newer Android indexes files written over adb by itself; older versions need to be told.
+        await _adb.ShellAsync(serial,
+            $"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d {Shell.Quote("file://" + remotePath)} >/dev/null 2>&1", ct);
+    }
+
     public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
         => _adb.PullManyAsync(serial, remotePaths, localDirectory, ct);
 

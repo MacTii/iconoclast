@@ -20,6 +20,8 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.RestrictBackgroundData => "Restrict background data",
         ChangeAction.AddContacts => "Add contacts",
         ChangeAction.RemoveContacts => "Remove added contacts",
+        ChangeAction.DeleteFiles => "Delete files",
+        ChangeAction.RestoreFiles => "Restore deleted files",
         ChangeAction.AllowBackgroundData => "Allow background data",
         _ => value?.ToString() ?? string.Empty
     };
