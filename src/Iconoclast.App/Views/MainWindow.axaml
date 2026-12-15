@@ -794,8 +794,9 @@
             <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshPrivacyCommand}" Margin="8,0,0,0" />
           </Grid>
 
-          <!-- One tile per kind of access; clicking narrows the list to apps that have it. -->
-          <ItemsControl Grid.Row="1" ItemsSource="{Binding Privacy.Tiles}" Margin="0,0,0,10">
+          <!-- One tile per kind of access; each tile switched on narrows the list to apps that have it. -->
+          <StackPanel Grid.Row="1" Margin="0,0,0,10">
+          <ItemsControl ItemsSource="{Binding Privacy.Tiles}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <!-- One even row whatever the count: newer Android adds categories (body sensors),
@@ -823,6 +824,9 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+            <TextBlock Text="{Binding Privacy.FilterSummary}" Margin="0,8,0,0" FontSize="12" Opacity="0.75"
+                       IsVisible="{Binding Privacy.FilterSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
 
           <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
             <ListBox Grid.Column="0" ItemsSource="{Binding Privacy.Rows}" SelectedItem="{Binding Privacy.SelectedRow}"

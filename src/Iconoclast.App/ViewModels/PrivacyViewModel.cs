@@ -19,8 +19,11 @@ public sealed partial class PrivacyViewModel : ObservableObject
     public ObservableCollection<PrivacyRowViewModel> Rows { get; } = [];
 
     [ObservableProperty] private PrivacyRowViewModel? _selectedRow;
-    [ObservableProperty] private PrivacyCategory? _filter;
+    // Several tiles can be on at once; the list then shows apps that hold all of them, so each
+    // extra tile narrows it further (e.g. apps that can both track location and use the microphone).
+    private readonly HashSet<PrivacyCategory> _filter = [];
     [ObservableProperty] private bool _isLoading;
+    [ObservableProperty] private string _filterSummary = "";
     [ObservableProperty] private string _status = "Connect a phone to review which apps can reach your data.";
 
     // Set by the owner: revoking goes through the device queue and the change log.
@@ -54,7 +57,7 @@ public sealed partial class PrivacyViewModel : ObservableObject
                 PrivacyCategory.Location, PrivacyCategory.Microphone, PrivacyCategory.Camera));
             Status = $"{_allRows.Count} apps can reach sensitive data or features"
                      + (recent.Count > 0 ? $"; {watching} used location, microphone or camera in the last 24 hours" : "")
-                     + ". Pick a category to narrow the list.";
+                     + ". Pick one or more categories to narrow the list.";
         }
         catch (Exception ex)
         {
@@ -85,15 +88,16 @@ public sealed partial class PrivacyViewModel : ObservableObject
         Tiles.Clear();
         Rows.Clear();
         SelectedRow = null;
-        Filter = null;
+        _filter.Clear();
     }
 
     [RelayCommand]
     private void ToggleFilter(PrivacyCategory category)
     {
-        Filter = Filter == category ? null : category;
+        if (!_filter.Remove(category))
+            _filter.Add(category);
         foreach (var tile in Tiles)
-            tile.IsActive = tile.Category == Filter;
+            tile.IsActive = _filter.Contains(tile.Category);
         ApplyFilter();
     }
 
@@ -110,18 +114,20 @@ public sealed partial class PrivacyViewModel : ObservableObject
         {
             var count = _allRows.Count(r => r.Categories.Contains(category));
             if (count > 0)
-                Tiles.Add(new PrivacyTileViewModel(category, count) { IsActive = category == Filter });
+                Tiles.Add(new PrivacyTileViewModel(category, count) { IsActive = _filter.Contains(category) });
         }
-        // A filter whose category no longer has any app would show an empty list.
-        if (Filter is { } f && Tiles.All(t => t.Category != f))
-            Filter = null;
+        // A category no longer held by any app would only ever empty the list.
+        _filter.RemoveWhere(f => Tiles.All(t => t.Category != f));
     }
 
     private void ApplyFilter()
     {
         Rows.Clear();
-        foreach (var row in _allRows.Where(r => Filter is not { } f || r.Categories.Contains(f)))
+        foreach (var row in _allRows.Where(r => _filter.All(r.Categories.Contains)))
             Rows.Add(row);
+        FilterSummary = _filter.Count < 2 ? ""
+            : Rows.Count == 0 ? "No app holds all the selected categories."
+            : $"{Rows.Count} apps hold {(_filter.Count == 2 ? "both" : $"all {_filter.Count}")} selected categories.";
     }
 }
 
