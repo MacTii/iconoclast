@@ -192,6 +192,18 @@ internal sealed class AndroidDeviceService : IDeviceService
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => _adb.ShellAsync(serial, command, ct);
 
+    public async Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default)
+    {
+        var output = await _adb.ShellAsync(serial,
+            $"find {Shell.Quote(directory.TrimEnd('/'))}/ -type f -not -path '*/.*' -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct);
+        return AndroidOutputParser.ParseStatLines(output)
+            .Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified))
+            .ToList();
+    }
+
+    public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
+        => _adb.PullManyAsync(serial, remotePaths, localDirectory, ct);
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => _adb.PullAsync(serial, remotePath, localPath, ct);
 

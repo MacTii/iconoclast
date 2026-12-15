@@ -153,6 +153,26 @@ internal sealed class DemoDeviceService : IDeviceService
                 .ToList());
     }
 
+    public Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default)
+    {
+        var start = new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
+        IReadOnlyList<RemoteFileStat> files = directory.TrimEnd('/') switch
+        {
+            "/sdcard/DCIM" => Enumerable.Range(1, 48)
+                .Select(i => new RemoteFileStat($"/sdcard/DCIM/Camera/IMG_20260{6 + i / 10}{10 + i % 18:00}_{i:0000}.jpg",
+                    2_400_000 + i * 37_000, start.AddDays(i * 3)))
+                .ToList(),
+            "/sdcard/Pictures" => Enumerable.Range(1, 6)
+                .Select(i => new RemoteFileStat($"/sdcard/Pictures/Screenshots/Screenshot_{i:000}.png", 410_000 + i * 9_000, start.AddDays(i * 20)))
+                .ToList(),
+            _ => []
+        };
+        return Task.FromResult(files);
+    }
+
+    public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
+        => Task.Delay(40 * remotePaths.Count, ct); // demo: nothing is transferred, but it takes a moment
+
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => Task.CompletedTask; // demo: nothing is actually transferred
 

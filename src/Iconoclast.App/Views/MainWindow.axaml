@@ -139,14 +139,38 @@
                                FontSize="11" Opacity="0.5" Margin="0,2,0,0" />
                   </StackPanel>
 
-                  <!-- Device-level maintenance action, in the hero's spare space rather than orphaned below. -->
-                  <Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding TrimCachesCommand}"
-                          ToolTip.Tip="Deletes temporary cache files of all apps to free up space.">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="&#x1F9F9;" />
-                      <TextBlock Text="Clear app cache" />
-                    </StackPanel>
-                  </Button>
+                  <!-- Device-level actions, in the hero's spare space rather than orphaned below. -->
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                    <Button x:Name="BackupButton" HorizontalAlignment="Stretch" IsEnabled="{Binding !Backup.IsRunning}"
+                            ToolTip.Tip="Copy photos, contacts, texts and the app list to a folder on this PC.">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="&#x1F4BE;" />
+                        <TextBlock Text="Back up to PC…" />
+                      </StackPanel>
+                      <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                          <StackPanel Spacing="6" Width="300">
+                            <TextBlock Text="Copy to a folder on this PC" FontWeight="SemiBold" />
+                            <TextBlock Text="Each phone gets its own folder. Running it again only copies new photos."
+                                       FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                            <CheckBox Content="Photos and screenshots (DCIM, Pictures)" IsChecked="{Binding Backup.Photos}" />
+                            <CheckBox Content="Contacts (vCard)" IsChecked="{Binding Backup.Contacts}" />
+                            <CheckBox Content="Texts (CSV, if the phone allows it)" IsChecked="{Binding Backup.Texts}" />
+                            <CheckBox Content="List of installed apps" IsChecked="{Binding Backup.AppList}" />
+                            <Button Content="Choose folder and start" HorizontalAlignment="Right" Margin="0,6,0,0"
+                                    Click="StartBackup_Click" />
+                          </StackPanel>
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                    <Button HorizontalAlignment="Stretch" Command="{Binding TrimCachesCommand}"
+                            ToolTip.Tip="Deletes temporary cache files of all apps to free up space.">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="&#x1F9F9;" />
+                        <TextBlock Text="Clear app cache" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
                 </Grid>
 
                 <!-- No device -->
@@ -159,6 +183,20 @@
                                Opacity="0.55" FontSize="13" />
                   </StackPanel>
                 </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Backup progress and outcome -->
+            <Border CornerRadius="10" Padding="14,10" Background="#1E1E24" IsVisible="{Binding Backup.HasStatus}">
+              <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding Backup.Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Open folder" Margin="12,0,0,0" Click="OpenBackupFolder_Click"
+                        IsVisible="{Binding Backup.LastFolder, Converter={StaticResource IsNotNull}}" />
+                <Button Grid.Column="2" Content="Stop" Margin="8,0,0,0" Command="{Binding Backup.CancelCommand}"
+                        IsVisible="{Binding Backup.IsRunning}" />
+                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0" Height="6" MinHeight="6"
+                             Value="{Binding Backup.Percent}" IsIndeterminate="{Binding Backup.IsIndeterminate}"
+                             IsVisible="{Binding Backup.IsRunning}" />
               </Grid>
             </Border>
 

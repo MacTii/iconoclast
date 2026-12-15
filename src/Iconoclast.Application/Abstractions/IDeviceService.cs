@@ -49,6 +49,12 @@ public interface IDeviceService
     Task<IReadOnlyList<RemoteFile>> ListDirectoryAsync(string serial, string path, CancellationToken ct = default);
     Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default);
 
+    // Every file below a directory, hidden ones (.thumbnails, .trashed-…) left out.
+    Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default);
+
+    // Copies files into one local folder with a single transfer.
+    Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default);
+
     // Copy a file from the device to localPath on this PC.
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
 

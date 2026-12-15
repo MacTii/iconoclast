@@ -114,6 +114,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🎚️ **Risk rating** per app on the UAD-ng scale (`Safe to remove` · `Advanced` · `Experts only` · `Do not remove`), backed by the **bundled UAD-ng database (~5,400 packages)** with offline lookups and short descriptions.
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
 - 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
+- 💾 **Back up to PC** — one click on the Dashboard copies photos and screenshots (`DCIM`, `Pictures`), contacts (vCard), texts (CSV, where the phone allows it) and the list of installed apps into a folder per phone. Running it again only fetches new photos; copied photos keep the date they were taken. Phone file names that Windows cannot store are cleaned, and nothing can be written outside the chosen folder.
 - 🪫 **Battery use per app** — what drained the battery since the last full charge (`dumpsys batterystats`): apps and hardware (screen, mobile standby, Wi-Fi) by mAh and share, flagging apps that keep the phone awake in the background or lean on GPS or mobile data, and apps the user exempted from battery optimization. Android only counts while the phone is unplugged, so a phone kept on the cable shows little; connect over Wi-Fi to look at a day's use.
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
 - 💡 **Remembers your setup** — window size and position, the app-list filters and whether the details panel is shown carry over to the next run.
@@ -197,6 +198,7 @@ Invariants:
 - [x] Scam-text and contacts review, contacts and texts export
 - [x] Storage cleanup (leftover installers, large files, thumbnail cache)
 - [x] Battery use per app since the last full charge
+- [x] One-click, incremental backup of photos, contacts, texts and the app list
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

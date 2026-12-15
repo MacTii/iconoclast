@@ -74,6 +74,9 @@ internal sealed class AdvancedSharpAdb : IAdb
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)
         => RunAdbAsync("pull", ct, "-s", serial, "pull", remotePath, localPath);
 
+    public Task PullManyAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)
+        => RunAdbAsync("pull", ct, ["-s", serial, "pull", .. remotePaths, localDirectory]);
+
     public Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default)
         => RunAdbAsync("push", ct, "-s", serial, "push", localPath, remotePath);
 

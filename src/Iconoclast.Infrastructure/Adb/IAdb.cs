@@ -19,6 +19,10 @@ internal interface IAdb
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
     Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default);
 
+    // One `adb pull` for several files into one local folder: per-file adb processes made
+    // copying a camera roll crawl.
+    Task PullManyAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default);
+
     // adb install (one APK) or install-multiple (base + splits), replacing an installed version.
     // Returns adb's combined output: success is reported in text ("Success"), not the exit code.
     Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default);

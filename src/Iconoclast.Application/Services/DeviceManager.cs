@@ -1,4 +1,5 @@
 using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Backup;
 using Iconoclast.Application.Battery;
 using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Security;
@@ -121,6 +122,10 @@ public sealed class DeviceManager
     // Copies files off the phone without changing it, so nothing goes to the change log.
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
         => _device.BackupApkAsync(serial, package, localDirectory, ct);
+
+    public Task<BackupResult> BackupAsync(string serial, string deviceName, IReadOnlyList<InstalledApp> apps, string root,
+        BackupOptions options, IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
+        => new PhoneBackup(_device).RunAsync(serial, deviceName, apps, root, options, progress, ct);
 
     public async Task<BatteryUseReport> GetBatteryUseAsync(
         string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)

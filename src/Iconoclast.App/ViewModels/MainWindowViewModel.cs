@@ -32,6 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
         Messages = new MessagesViewModel(manager);
+        Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
@@ -116,6 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ApkInstallViewModel Install { get; }
     public SecurityViewModel Security { get; }
     public MessagesViewModel Messages { get; }
+    public BackupViewModel Backup { get; }
     public BatteryUseViewModel BatteryUse { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
@@ -262,6 +264,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (SelectedDevice is { } device)
             await LoadDiagnosticsCoreAsync(device.Serial);
     });
+
+    public Task StartBackupAsync(string root) =>
+        SelectedDevice is { } device
+            ? Backup.RunAsync(device.Serial, device.DisplayName, _allApps.ToList(), root)
+            : Task.CompletedTask;
 
     [RelayCommand]
     private Task TrimCachesAsync() => RunAsync(async () =>

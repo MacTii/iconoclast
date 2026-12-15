@@ -236,6 +236,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void StartBackup_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        BackupButton.Flyout?.Hide();
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose where to keep phone backups"
+        });
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } root)
+            await vm.StartBackupAsync(root);
+    }
+
+    // Explorer opens the folder itself; the path is our own backup folder, never user-typed text.
+    private void OpenBackupFolder_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { Backup.LastFolder: { } folder } && Directory.Exists(folder))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+    }
+
     private async void ImportSelection_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm)
