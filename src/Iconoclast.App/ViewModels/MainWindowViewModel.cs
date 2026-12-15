@@ -32,7 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
-        Messages = new MessagesViewModel(manager);
+        Messages = new MessagesViewModel(manager) { SerialProvider = () => SelectedDevice?.Serial };
         Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
         DataUse = new DataUseViewModel(manager) { AppOpener = OpenInApps, BackgroundDataSetter = SetBackgroundDataAsync };
@@ -208,6 +208,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshBatteryUseAsync() =>
         SelectedDevice is { } device ? BatteryUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ReloadMessageBrowserAsync() =>
+        SelectedDevice is { } device ? Messages.Browser.LoadAsync(device.Serial) : Task.CompletedTask;
 
     [RelayCommand]
     private Task ScanMessagesAsync() =>
@@ -669,6 +673,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Console.SetDevice(device.Serial);
         Logcat.SetDevice(device.Serial);
         History.SetDevice(device.Serial);
+        // Another phone's texts and contacts must never stay on screen under this one's name.
+        Messages.Clear();
+        if (Messages.IsContactsMode || Messages.IsTextsMode)
+            _ = Messages.Browser.LoadAsync(device.Serial);
 
         // Gauges and specs come after the app list, which takes seconds on a slow phone; the
         // Dashboard shows it is loading from the start rather than sitting at 0%.

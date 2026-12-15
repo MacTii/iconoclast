@@ -14,7 +14,31 @@ public sealed partial class MessagesViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;
 
-    public MessagesViewModel(DeviceManager manager) => _manager = manager;
+    public MessagesViewModel(DeviceManager manager)
+    {
+        _manager = manager;
+        Browser = new MessageBrowserViewModel(manager);
+    }
+
+    public MessageBrowserViewModel Browser { get; }
+
+    // The phone the tab is showing; the owner knows which one is selected.
+    public Func<string?>? SerialProvider { get; set; }
+
+    // Review (scam check), Contacts or Texts; the radio buttons keep exactly one of them on.
+    [ObservableProperty] private bool _isReviewMode = true;
+    [ObservableProperty] private bool _isContactsMode;
+    [ObservableProperty] private bool _isTextsMode;
+
+    // The address book and texts are read on the first visit to their view, never on connect.
+    partial void OnIsContactsModeChanged(bool value) => LoadBrowserIf(value);
+    partial void OnIsTextsModeChanged(bool value) => LoadBrowserIf(value);
+
+    private void LoadBrowserIf(bool entering)
+    {
+        if (entering && SerialProvider?.Invoke() is { } serial)
+            _ = Browser.EnsureLoadedAsync(serial);
+    }
 
     public ObservableCollection<MessageFindingViewModel> Findings { get; } = [];
 
@@ -77,6 +101,7 @@ public sealed partial class MessagesViewModel : ObservableObject
 
     public void Clear()
     {
+        Browser.Clear();
         Findings.Clear();
         HasScanned = false;
         TextsRead = ContactsRead = "–";

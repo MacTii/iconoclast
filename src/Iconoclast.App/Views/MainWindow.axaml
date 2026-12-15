@@ -997,7 +997,15 @@
 
       <!-- ===================== Messages ===================== -->
       <TabItem Header="Messages">
-        <Grid RowDefinitions="Auto,Auto,*" Margin="8">
+        <Grid RowDefinitions="Auto,*">
+          <StackPanel Orientation="Horizontal" Spacing="16" Margin="8,4,8,6">
+            <RadioButton GroupName="MessagesMode" Content="Review" IsChecked="{Binding Messages.IsReviewMode}" />
+            <RadioButton GroupName="MessagesMode" Content="Contacts" IsChecked="{Binding Messages.IsContactsMode}" />
+            <RadioButton GroupName="MessagesMode" Content="Texts" IsChecked="{Binding Messages.IsTextsMode}" />
+          </StackPanel>
+
+        <!-- Review: scam texts and address-book clutter -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="8" IsVisible="{Binding Messages.IsReviewMode}">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
             <TextBlock Grid.Column="0" Text="{Binding Messages.Status}" TextWrapping="Wrap" Opacity="0.75"
                        VerticalAlignment="Center" />
@@ -1088,6 +1096,110 @@
             </ItemsControl>
           </ScrollViewer>
           <views:LoadingOverlay Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding Messages.IsBusy}" Text="Reading contacts and texts…" />
+        </Grid>
+
+        <!-- Contacts and Texts share the search box and the data read from the phone -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="8" DataContext="{Binding Messages.Browser}">
+          <Grid.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="$parent[TabItem].DataContext.Messages.IsContactsMode" />
+              <Binding Path="$parent[TabItem].DataContext.Messages.IsTextsMode" />
+            </MultiBinding>
+          </Grid.IsVisible>
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+            <TextBox Text="{Binding SearchText}" Watermark="Search names, numbers and texts…" />
+            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="12" Opacity="0.65"
+                       Text="{Binding ContactsSummary}" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsContactsMode}" />
+            <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="12" Opacity="0.65"
+                       Text="{Binding TextsSummary}" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsTextsMode}" />
+            <Button Grid.Column="2" Content="Read again" Command="{Binding $parent[TabItem].DataContext.ReloadMessageBrowserCommand}"
+                    IsEnabled="{Binding !IsBusy}" />
+          </Grid>
+
+          <!-- Contacts -->
+          <ListBox Grid.Row="1" ItemsSource="{Binding Contacts}" Background="Transparent"
+                   IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsContactsMode}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                  <Border Width="32" Height="32" CornerRadius="16" Background="#3A3B46" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Initial}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <SelectableTextBlock Text="{Binding Numbers}" FontSize="12" Opacity="0.7" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.65"
+                     Text="This phone did not let the computer read its contacts.">
+            <TextBlock.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="ContactsUnavailable" />
+                <Binding Path="$parent[TabItem].DataContext.Messages.IsContactsMode" />
+              </MultiBinding>
+            </TextBlock.IsVisible>
+          </TextBlock>
+
+          <!-- Texts: conversations on the left, the selected one on the right -->
+          <Grid Grid.Row="1" ColumnDefinitions="320,*" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsTextsMode}">
+            <ListBox ItemsSource="{Binding Conversations}" SelectedItem="{Binding SelectedConversation}" Margin="0,0,10,0"
+                     IsVisible="{Binding !TextsUnavailable}">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                    <Border Width="32" Height="32" CornerRadius="16" Background="#3A3B46" Margin="0,0,10,0" VerticalAlignment="Top">
+                      <TextBlock Text="{Binding Initial}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="1">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Text="{Binding When}" FontSize="10" Opacity="0.5" Margin="6,2,0,0" />
+                      </Grid>
+                      <TextBlock Text="{Binding Snippet}" FontSize="12" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Border Grid.Column="1" CornerRadius="8" Background="#16161A" Padding="14,10"
+                    IsVisible="{Binding !TextsUnavailable}">
+              <Grid RowDefinitions="Auto,*">
+                <StackPanel Margin="0,0,0,8">
+                  <TextBlock Text="{Binding SelectedConversation.Title}" FontWeight="SemiBold" FontSize="15" />
+                  <SelectableTextBlock Text="{Binding SelectedConversation.Subtitle}" FontSize="12" Opacity="0.55" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="1">
+                  <ItemsControl ItemsSource="{Binding SelectedConversation.Messages}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border HorizontalAlignment="{Binding Alignment}" MaxWidth="520" Margin="0,4" Padding="10,7"
+                                CornerRadius="10" Background="{Binding Background}">
+                          <StackPanel Spacing="3">
+                            <SelectableTextBlock Text="{Binding Body}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding When}" FontSize="10" Opacity="0.55" HorizontalAlignment="Right" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+            <StackPanel Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="520"
+                        IsVisible="{Binding TextsUnavailable}">
+              <TextBlock Text="🔒" FontSize="30" HorizontalAlignment="Center" Opacity="0.7" />
+              <TextBlock Text="This phone keeps its texts from the computer" FontSize="16" FontWeight="SemiBold"
+                         HorizontalAlignment="Center" />
+              <TextBlock TextWrapping="Wrap" TextAlignment="Center" Opacity="0.65"
+                         Text="Android lets only the messaging app read texts, and many phones refuse USB debugging access to them, whatever their Android version. Contacts are not affected. To keep your texts, use the phone's own backup or an SMS backup app on the phone." />
+            </StackPanel>
+          </Grid>
+
+          <views:LoadingOverlay Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding IsBusy}" Text="Reading contacts and texts…" />
+        </Grid>
         </Grid>
       </TabItem>
 

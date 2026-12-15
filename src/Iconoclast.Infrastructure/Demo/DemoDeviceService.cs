@@ -341,7 +341,11 @@ internal sealed class DemoDeviceService : IDeviceService
             new("MyBank", now.AddDays(-4), true, "Your one-time code is 482913. Never share it with anyone."),
             new("7255", now.AddDays(-9), false, "YES"),
             new("7255", now.AddDays(-16), false, "YES"),
-            new("+48600100200", now.AddDays(-3), false, "See you on Sunday!")
+            new("+48600100200", now.AddDays(-3), false, "See you on Sunday!"),
+            new("+48600100200", now.AddDays(-2).AddHours(5), false, "Yes, we'll be there. Should I bring anything?"),
+            new("+48600100200", now.AddDays(-2).AddHours(6), true, "Just yourselves :)"),
+            new("602 345 678", now.AddHours(-26), true, "Are we still on for the match tomorrow?"),
+            new("+48602345678", now.AddHours(-25), false, "Sure, 7pm at the usual place.")
         ];
         return Task.FromResult<IReadOnlyList<SmsMessage>?>(texts);
     }
