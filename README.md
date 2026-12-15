@@ -33,6 +33,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Dashboard · full device specification with RAM / storage / battery meters</sub>
 
+![Iconoclast — battery use per app](docs/screenshot-battery.png)
+
+<sub>Dashboard · battery use since the last full charge, per app and per piece of hardware</sub>
+
 ![Iconoclast — built-in file browser](docs/screenshot-files.png)
 
 <sub>Files tab · browse, upload, pull and delete on the phone's storage</sub>
@@ -110,6 +114,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🎚️ **Risk rating** per app on the UAD-ng scale (`Safe to remove` · `Advanced` · `Experts only` · `Do not remove`), backed by the **bundled UAD-ng database (~5,400 packages)** with offline lookups and short descriptions.
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
 - 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
+- 🪫 **Battery use per app** — what drained the battery since the last full charge (`dumpsys batterystats`): apps and hardware (screen, mobile standby, Wi-Fi) by mAh and share, flagging apps that keep the phone awake in the background or lean on GPS or mobile data, and apps the user exempted from battery optimization. Android only counts while the phone is unplugged, so a phone kept on the cable shows little; connect over Wi-Fi to look at a day's use.
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
 - 💡 **Remembers your setup** — window size and position, the app-list filters and whether the details panel is shown carry over to the next run.
 - 🧪 **Demo mode** (`--demo`) — explore the interface without a phone connected.
@@ -191,6 +196,7 @@ Invariants:
 - [x] Security review (stalkerware traits, root, patch level, Play Protect)
 - [x] Scam-text and contacts review, contacts and texts export
 - [x] Storage cleanup (leftover installers, large files, thumbnail cache)
+- [x] Battery use per app since the last full charge
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

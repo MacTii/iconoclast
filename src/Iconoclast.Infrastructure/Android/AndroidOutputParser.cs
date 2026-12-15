@@ -87,6 +87,137 @@ internal static partial class AndroidOutputParser
             .GroupBy(parts => parts[0], StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First()[1].Trim(), StringComparer.Ordinal);
 
+    // `dumpsys batterystats --charged`: the "Time on battery" lines and the "Estimated power use
+    // (mAh)" block, whose lines read "Uid u0a173: 1.23 ( cpu=1.1 wake=0.13 ) …" for apps and
+    // "Screen: 0.09 …" for hardware. Android 10+ writes "UID" and adds fg/bg figures after the
+    // total; only the total and the parenthesised parts are read.
+    public static BatteryUsage ParseBatteryStats(string output)
+    {
+        var lines = output.Replace("\r\n", "\n").Split('\n');
+        TimeSpan onBattery = default, screenOff = default;
+        int? capacity = null;
+        double? drain = null;
+        var consumers = new List<PowerConsumer>();
+
+        var inPowerBlock = false;
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("Time on battery screen off:", StringComparison.Ordinal))
+                screenOff = ParseDuration(line["Time on battery screen off:".Length..]);
+            else if (line.StartsWith("Time on battery:", StringComparison.Ordinal))
+                onBattery = ParseDuration(line["Time on battery:".Length..]);
+            else if (line.StartsWith("Estimated power use", StringComparison.Ordinal))
+                inPowerBlock = true;
+            else if (inPowerBlock && line.Length == 0)
+                inPowerBlock = false;
+            else if (inPowerBlock && CapacityPattern().Match(line) is { Success: true } c)
+            {
+                capacity = int.TryParse(c.Groups["cap"].Value, out var cap) ? cap : null;
+                drain = ParseInvariant(c.Groups["drain"].Value);
+            }
+            else if (inPowerBlock && PowerLinePattern().Match(line) is { Success: true } m &&
+                     ParseInvariant(m.Groups["mah"].Value) is { } mah)
+            {
+                var name = m.Groups["name"].Value.Trim();
+                int? uid = name.StartsWith("uid ", StringComparison.OrdinalIgnoreCase) ? ParseUid(name[4..].Trim()) : null;
+                if (name.StartsWith("uid ", StringComparison.OrdinalIgnoreCase) && uid is null)
+                    continue;
+
+                var parts = new Dictionary<string, double>(StringComparer.Ordinal);
+                foreach (Match part in PowerPartPattern().Matches(m.Groups["parts"].Value))
+                    if (ParseInvariant(part.Groups["value"].Value) is { } value)
+                        parts[part.Groups["key"].Value] = value;
+                consumers.Add(new PowerConsumer(name, uid, mah, parts));
+            }
+        }
+
+        return new BatteryUsage
+        {
+            OnBattery = onBattery,
+            ScreenOffOnBattery = screenOff,
+            CapacityMah = capacity,
+            ComputedDrainMah = drain,
+            Consumers = consumers
+        };
+    }
+
+    // "u0a173" is app 173 of user 0 (uid 10173), "u10a5" the same for user 10 and "u0i5" an
+    // isolated process; system uids are printed as plain numbers.
+    public static int? ParseUid(string token)
+    {
+        if (int.TryParse(token, out var plain))
+            return plain;
+        if (UidTokenPattern().Match(token) is not { Success: true } m)
+            return null;
+        var user = int.Parse(m.Groups["user"].Value) * 100_000;
+        var id = int.Parse(m.Groups["id"].Value);
+        return m.Groups["kind"].Value == "a" ? user + 10_000 + id : user + 99_000 + id;
+    }
+
+    // `pm list packages -U`: "package:com.example uid:10173".
+    public static Dictionary<int, IReadOnlyList<string>> ParsePackageUids(string output)
+    {
+        var map = new Dictionary<int, List<string>>();
+        foreach (Match m in PackageUidPattern().Matches(output))
+        {
+            var uid = int.Parse(m.Groups["uid"].Value);
+            if (!map.TryGetValue(uid, out var list))
+                map[uid] = list = [];
+            list.Add(m.Groups["pkg"].Value);
+        }
+        return map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value);
+    }
+
+    // `dumpsys deviceidle whitelist`: "system,pkg,uid" for built-in exemptions, "user,pkg,uid"
+    // for apps the user exempted in Settings; only the latter are a choice worth reviewing.
+    public static HashSet<string> ParseUserDozeExemptions(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.Split(','))
+            .Where(p => p.Length >= 2 && p[0] == "user")
+            .Select(p => p[1])
+            .ToHashSet(StringComparer.Ordinal);
+
+    // "1d 2h 3m 4s 540ms (0,3%) realtime": only the part before the bracket is a duration.
+    private static TimeSpan ParseDuration(string text)
+    {
+        var total = TimeSpan.Zero;
+        foreach (Match m in DurationPartPattern().Matches(text.Split('(')[0]))
+        {
+            var n = long.Parse(m.Groups["n"].Value);
+            total += m.Groups["unit"].Value switch
+            {
+                "d" => TimeSpan.FromDays(n),
+                "h" => TimeSpan.FromHours(n),
+                "m" => TimeSpan.FromMinutes(n),
+                "s" => TimeSpan.FromSeconds(n),
+                _ => TimeSpan.FromMilliseconds(n)
+            };
+        }
+        return total;
+    }
+
+    private static double? ParseInvariant(string text) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
+
+    [GeneratedRegex(@"Capacity:\s*(?<cap>\d+),\s*Computed drain:\s*(?<drain>[0-9.]+)")]
+    private static partial Regex CapacityPattern();
+
+    [GeneratedRegex(@"^(?<name>[A-Za-z][A-Za-z0-9 ]*?):\s+(?<mah>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)(?:[^(]*\((?<parts>[^)]*)\))?")]
+    private static partial Regex PowerLinePattern();
+
+    [GeneratedRegex(@"(?<key>[a-z_]+)=(?<value>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)")]
+    private static partial Regex PowerPartPattern();
+
+    [GeneratedRegex(@"^u(?<user>\d+)(?<kind>[ai])(?<id>\d+)$")]
+    private static partial Regex UidTokenPattern();
+
+    [GeneratedRegex(@"package:(?<pkg>[A-Za-z0-9_.]+)\s+uid:(?<uid>\d+)")]
+    private static partial Regex PackageUidPattern();
+
+    [GeneratedRegex(@"(?<n>\d+)(?<unit>ms|d|h|m|s)\b")]
+    private static partial Regex DurationPartPattern();
+
     // `du -k` lines: "<kilobytes><tab><path>".
     public static List<FolderUsage> ParseDu(string output)
     {

@@ -32,6 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
         Messages = new MessagesViewModel(manager);
+        BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
         Photos = new PhotosViewModel(manager);
@@ -115,6 +116,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ApkInstallViewModel Install { get; }
     public SecurityViewModel Security { get; }
     public MessagesViewModel Messages { get; }
+    public BatteryUseViewModel BatteryUse { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
@@ -138,6 +140,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task ScanSecurityAsync() =>
         SelectedDevice is { } device ? Security.ScanAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RefreshBatteryUseAsync() =>
+        SelectedDevice is { } device ? BatteryUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
 
     [RelayCommand]
     private Task ScanMessagesAsync() =>
@@ -555,6 +561,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Privacy.Clear();
             Security.Clear();
             Messages.Clear();
+            BatteryUse.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -612,6 +619,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
         _ = Privacy.LoadAsync(serial, _allApps.ToList());
         _ = Security.ScanAsync(serial, _allApps.ToList());
+        _ = BatteryUse.LoadAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

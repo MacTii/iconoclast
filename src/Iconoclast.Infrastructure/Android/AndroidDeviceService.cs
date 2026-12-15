@@ -221,6 +221,14 @@ internal sealed class AndroidDeviceService : IDeviceService
         try { await _adb.ShellAsync(serial, $"rm -f {RecordingRemote}", ct); } catch { /* best effort */ }
     }
 
+    public async Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
+    {
+        var usage = AndroidOutputParser.ParseBatteryStats(await _adb.ShellAsync(serial, "dumpsys batterystats --charged", ct));
+        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var exemptions = AndroidOutputParser.ParseUserDozeExemptions(await _adb.ShellAsync(serial, "dumpsys deviceidle whitelist", ct));
+        return usage with { PackagesByUid = uids, UserDozeExemptions = exemptions };
+    }
+
     private const string SharedStorage = "/sdcard/";
     private const string ThumbnailCache = "/sdcard/DCIM/.thumbnails";
     private const string LargeFileThreshold = "+25M";

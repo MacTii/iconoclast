@@ -356,6 +356,39 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
+    // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
+    public Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
+    {
+        var uids = Seed.Select((s, i) => (s.Package, Uid: 10_100 + i)).ToDictionary(x => x.Package, x => x.Uid);
+        PowerConsumer App(string package, double mah, params (string Key, double Value)[] parts) =>
+            new($"Uid {uids[package]}", uids[package], mah, parts.ToDictionary(p => p.Key, p => p.Value));
+        PowerConsumer Hardware(string name, double mah) => new(name, null, mah, new Dictionary<string, double>());
+
+        return Task.FromResult(new BatteryUsage
+        {
+            OnBattery = new TimeSpan(14, 22, 0),
+            ScreenOffOnBattery = new TimeSpan(11, 5, 0),
+            CapacityMah = 4355,
+            ComputedDrainMah = 2140,
+            Consumers =
+            [
+                Hardware("Screen", 640),
+                App(SideloadedDemoApp, 318, ("cpu", 64), ("wake", 201), ("gps", 53)),
+                App("com.facebook.katana", 266, ("cpu", 182), ("wake", 31), ("wifi", 53)),
+                Hardware("Cell standby", 174),
+                App("com.whatsapp", 131, ("cpu", 88), ("wifi", 43)),
+                App("com.android.chrome", 117, ("cpu", 97), ("wifi", 20)),
+                new PowerConsumer("Uid 1000", 1000, 104, new Dictionary<string, double> { ["cpu"] = 104 }),
+                Hardware("Idle", 92),
+                App("com.netflix.mediaclient", 84, ("cpu", 31), ("video", 53)),
+                Hardware("Wifi", 61),
+                App("com.google.android.apps.tachyon", 12, ("cpu", 12))
+            ],
+            PackagesByUid = uids.ToDictionary(kv => kv.Value, kv => (IReadOnlyList<string>)[kv.Key]),
+            UserDozeExemptions = new HashSet<string> { SideloadedDemoApp }
+        });
+    }
+
     public Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
     {
         const long mb = 1024 * 1024;

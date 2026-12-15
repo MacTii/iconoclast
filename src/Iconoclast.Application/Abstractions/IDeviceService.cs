@@ -58,6 +58,9 @@ public interface IDeviceService
     // Delete a file or directory on the device. Irreversible — callers confirm first.
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 
+    // Battery use per app since the last full charge, with the uid-to-package map to name them.
+    Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default);
+
     // What fills shared storage and which files are likely safe to remove; reads only.
     Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default);
 
