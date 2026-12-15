@@ -233,6 +233,29 @@ internal sealed class AndroidDeviceService : IDeviceService
         try { await _adb.ShellAsync(serial, $"rm -f {RecordingRemote}", ct); } catch { /* best effort */ }
     }
 
+    public async Task<DataUsage> GetDataUsageAsync(string serial, DateTimeOffset since, CancellationToken ct = default)
+    {
+        var traffic = AndroidOutputParser.ParseNetstatsUid(await _adb.ShellAsync(serial, "dumpsys netstats --full --uid", ct), since);
+        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var restricted = AndroidOutputParser.ParseUidList(
+            await _adb.ShellAsync(serial, "cmd netpolicy list restrict-background-blacklist", ct));
+        return new DataUsage(since, traffic) { PackagesByUid = uids, BackgroundRestricted = restricted };
+    }
+
+    public async Task SetBackgroundDataRestrictedAsync(string serial, string packageName, bool restricted, CancellationToken ct = default)
+    {
+        // The uid is looked up now rather than stored: reinstalling an app can give it a new one.
+        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var uid = uids.Where(kv => kv.Value.Contains(packageName)).Select(kv => (int?)kv.Key).Min()
+                  ?? throw new AdbException($"{packageName} is not installed.");
+
+        var verb = restricted ? "add" : "remove";
+        var output = (await _adb.ShellAsync(serial, $"cmd netpolicy {verb} restrict-background-blacklist {uid}", ct)).Trim();
+        // Prints nothing on success; anything else is an error or usage text.
+        if (output.Length > 0)
+            throw new AdbException($"Could not change background data for {packageName}: {FirstLine(output)}");
+    }
+
     public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
         string serial, CancellationToken ct = default)
     {

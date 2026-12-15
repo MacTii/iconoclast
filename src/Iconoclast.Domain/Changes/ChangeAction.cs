@@ -18,12 +18,17 @@ public enum ChangeAction
     Update,
 
     // A full uninstall (app and its data). Only ever run as the undo of Install.
-    Uninstall
+    Uninstall,
+
+    // Keeps the app off mobile data unless it is on screen (Android's per-app "Background data" switch).
+    RestrictBackgroundData,
+    AllowBackgroundData
 }
 
 public static class ChangeActions
 {
     public static bool IsReversible(this ChangeAction action) => action is
         ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
-        or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install;
+        or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install
+        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData;
 }

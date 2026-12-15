@@ -397,10 +397,56 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.FromResult(recent);
     }
 
+    private readonly HashSet<string> _backgroundRestricted = new(StringComparer.Ordinal);
+
+    private static Dictionary<string, int> DemoUids() =>
+        Seed.Select((s, i) => (s.Package, Uid: 10_100 + i)).ToDictionary(x => x.Package, x => x.Uid);
+
+    // A month of traffic: video on Wi-Fi leads, and the fictional sideloaded app spends mobile data
+    // in the background, where nobody sees it.
+    public Task<DataUsage> GetDataUsageAsync(string serial, DateTimeOffset since, CancellationToken ct = default)
+    {
+        const long mb = 1024 * 1024;
+        var uids = DemoUids();
+        UidTraffic Use(string package, NetworkKind network, bool foreground, long megabytes) =>
+            new(uids[package], network, foreground, megabytes * mb);
+
+        List<UidTraffic> traffic =
+        [
+            Use("com.netflix.mediaclient", NetworkKind.Wifi, true, 18_400),
+            Use("com.netflix.mediaclient", NetworkKind.Mobile, true, 950),
+            Use("com.facebook.katana", NetworkKind.Wifi, true, 2_300),
+            Use("com.facebook.katana", NetworkKind.Mobile, true, 1_150),
+            Use("com.facebook.katana", NetworkKind.Mobile, false, 420),
+            Use(SideloadedDemoApp, NetworkKind.Mobile, false, 1_380),
+            Use(SideloadedDemoApp, NetworkKind.Wifi, false, 610),
+            Use("com.whatsapp", NetworkKind.Mobile, true, 640),
+            Use("com.whatsapp", NetworkKind.Wifi, true, 1_900),
+            Use("com.android.chrome", NetworkKind.Wifi, true, 1_250),
+            Use("com.android.chrome", NetworkKind.Mobile, true, 310),
+            new(1000, NetworkKind.Wifi, false, 540 * mb),
+            new(DataUsage.TetheringUid, NetworkKind.Mobile, false, 720 * mb)
+        ];
+        return Task.FromResult(new DataUsage(since, traffic)
+        {
+            PackagesByUid = uids.ToDictionary(kv => kv.Value, kv => (IReadOnlyList<string>)[kv.Key]),
+            BackgroundRestricted = _backgroundRestricted.Select(p => uids[p]).ToHashSet()
+        });
+    }
+
+    public Task SetBackgroundDataRestrictedAsync(string serial, string packageName, bool restricted, CancellationToken ct = default)
+    {
+        if (restricted)
+            _backgroundRestricted.Add(packageName);
+        else
+            _backgroundRestricted.Remove(packageName);
+        return Task.CompletedTask;
+    }
+
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
     public Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {
-        var uids = Seed.Select((s, i) => (s.Package, Uid: 10_100 + i)).ToDictionary(x => x.Package, x => x.Uid);
+        var uids = DemoUids();
         PowerConsumer App(string package, double mah, params (string Key, double Value)[] parts) =>
             new($"Uid {uids[package]}", uids[package], mah, parts.ToDictionary(p => p.Key, p => p.Value));
         PowerConsumer Hardware(string name, double mah) => new(name, null, mah, new Dictionary<string, double>());

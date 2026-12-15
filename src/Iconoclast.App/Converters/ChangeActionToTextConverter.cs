@@ -17,6 +17,8 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.Install => "Install",
         ChangeAction.Update => "Update",
         ChangeAction.Uninstall => "Uninstall",
+        ChangeAction.RestrictBackgroundData => "Restrict background data",
+        ChangeAction.AllowBackgroundData => "Allow background data",
         _ => value?.ToString() ?? string.Empty
     };
 

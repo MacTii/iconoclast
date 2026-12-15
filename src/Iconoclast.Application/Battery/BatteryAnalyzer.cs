@@ -1,3 +1,4 @@
+using Iconoclast.Application.Diagnostics;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Diagnostics;
 
@@ -17,7 +18,6 @@ public sealed record BatteryUseReport(
 public static class BatteryAnalyzer
 {
     private const int MaxRows = 15;
-    private const int SystemUid = 1000;
 
     // Lines that are bookkeeping rather than something that drew power.
     private static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase) { "Unaccounted", "Over-counted", "Overcounted" };
@@ -25,13 +25,14 @@ public static class BatteryAnalyzer
     public static BatteryUseReport Analyze(BatteryUsage usage, IEnumerable<InstalledApp> apps)
     {
         var installed = apps.ToDictionary(a => a.PackageName, StringComparer.Ordinal);
+        var installedNames = installed.Keys.ToHashSet(StringComparer.Ordinal);
         var total = usage.Consumers.Where(c => !Ignored.Contains(c.Name)).Sum(c => c.MilliampHours);
         double ShareOf(double mah) => total > 0 ? mah / total : 0;
 
         // The same app can appear under several uids (an isolated renderer, a second user): sum them.
         var rows = usage.Consumers
             .Where(c => !Ignored.Contains(c.Name) && c.MilliampHours > 0)
-            .GroupBy(c => c.Uid is { } uid ? Owner(uid, usage, installed) : (c.Name, (string?)null))
+            .GroupBy(c => c.Uid is { } uid ? UidOwners.Resolve(uid, usage.PackagesByUid, installedNames) : (c.Name, (string?)null))
             .Select(g =>
             {
                 var mah = g.Sum(c => c.MilliampHours);
@@ -53,22 +54,6 @@ public static class BatteryAnalyzer
     }
 
     private const string ExemptionNote = "Exempt from battery optimization: it may run freely in the background";
-
-    private static (string, string?) Owner(int uid, BatteryUsage usage, Dictionary<string, InstalledApp> installed)
-    {
-        var appId = uid % 100_000;
-        if (appId == SystemUid)
-            return ("Android system", null);
-        if (appId < 10_000)
-            return ($"System service (uid {appId})", null);
-        if (appId >= 99_000)
-            return ("Isolated app processes", null);
-
-        // Look the app up under user 0's uid: other users' copies are the same app.
-        var packages = usage.PackagesByUid.GetValueOrDefault(uid) ?? usage.PackagesByUid.GetValueOrDefault(appId) ?? [];
-        var package = packages.FirstOrDefault(installed.ContainsKey) ?? packages.FirstOrDefault();
-        return package is null ? ($"Removed app (uid {appId})", null) : (package, package);
-    }
 
     private static List<string> Notes(string? package, double mah, Dictionary<string, double> parts,
         BatteryUsage usage, Dictionary<string, InstalledApp> installed)

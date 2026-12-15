@@ -1,3 +1,4 @@
+using Iconoclast.Application.Network;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Application.Backup;
 using Iconoclast.Application.Battery;
@@ -127,6 +128,19 @@ public sealed class DeviceManager
         string serial, CancellationToken ct = default)
         => _device.GetRecentAccessAsync(serial, ct);
 
+    // Thirty days, like the phone's own data-usage screen; netstats keeps about three months.
+    public static readonly TimeSpan DataUseWindow = TimeSpan.FromDays(30);
+
+    public async Task<DataUseReport> GetDataUseAsync(string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
+        => DataUsageAnalyzer.Analyze(await _device.GetDataUsageAsync(serial, DateTimeOffset.UtcNow - DataUseWindow, ct), apps);
+
+    public Task<ChangeRecord> SetBackgroundDataAsync(string serial, InstalledApp app, bool restricted, CancellationToken ct = default)
+    {
+        var action = restricted ? ChangeAction.RestrictBackgroundData : ChangeAction.AllowBackgroundData;
+        return ApplyAndLogAsync(serial, app.PackageName, action, target: null, app.State,
+            () => ExecuteAsync(serial, app.PackageName, action, target: null, ct), ct);
+    }
+
     public Task<BackupResult> BackupAsync(string serial, string deviceName, IReadOnlyList<InstalledApp> apps, string root,
         BackupOptions options, IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
         => new PhoneBackup(_device).RunAsync(serial, deviceName, apps, root, options, progress, ct);
@@ -235,6 +249,8 @@ public sealed class DeviceManager
         ChangeAction.RevokePermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), false, ct),
         ChangeAction.GrantPermission => _device.SetPermissionAsync(serial, packageName, RequireTarget(target), true, ct),
         ChangeAction.Uninstall => _device.UninstallAsync(serial, packageName, ct),
+        ChangeAction.RestrictBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, true, ct),
+        ChangeAction.AllowBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, false, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
 
@@ -250,6 +266,8 @@ public sealed class DeviceManager
         ChangeAction.RevokePermission => ChangeAction.GrantPermission,
         ChangeAction.GrantPermission => ChangeAction.RevokePermission,
         ChangeAction.Install => ChangeAction.Uninstall,
+        ChangeAction.RestrictBackgroundData => ChangeAction.AllowBackgroundData,
+        ChangeAction.AllowBackgroundData => ChangeAction.RestrictBackgroundData,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

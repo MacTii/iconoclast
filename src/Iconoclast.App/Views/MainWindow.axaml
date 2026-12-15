@@ -304,6 +304,57 @@
               </StackPanel>
             </Border>
 
+            <!-- Data use over the last 30 days, with the per-app background-data switch -->
+            <Border CornerRadius="12" Padding="18,14" Background="#1E1E24" BorderThickness="1" BorderBrush="#33343F"
+                    IsVisible="{Binding SelectedDevice, Converter={StaticResource IsNotNull}}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="📶 Data use, last 30 days" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding DataUse.Summary}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshDataUseCommand}"
+                          IsEnabled="{Binding !DataUse.IsBusy}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding DataUse.Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="Auto,*,200,150" Margin="0,4">
+                        <Panel Grid.Column="0" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Top">
+                          <Border CornerRadius="14" Background="#3A3B46"
+                                  IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                            <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          </Border>
+                          <Border CornerRadius="7" ClipToBounds="True"
+                                  IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                            <Image Source="{Binding App.Icon}" Width="28" Height="28" Stretch="UniformToFill" />
+                          </Border>
+                        </Panel>
+                        <StackPanel Grid.Column="1" Spacing="3">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.45" VerticalAlignment="Center" />
+                          </StackPanel>
+                          <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                          <TextBlock Text="{Binding Notes}" FontSize="12" Foreground="#FFB74D" TextWrapping="Wrap"
+                                     IsVisible="{Binding HasNotes}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Top">
+                          <TextBlock Text="{Binding Amount}" FontSize="12" Opacity="0.8" TextAlignment="Right" />
+                          <TextBlock Text="{Binding Split}" FontSize="11" Opacity="0.5" TextAlignment="Right" />
+                        </StackPanel>
+                        <Button Grid.Column="3" Content="{Binding ToggleText}" FontSize="12" Padding="8,2"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding CanToggle}"
+                                Command="{Binding $parent[ItemsControl].DataContext.DataUse.ToggleBackgroundCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
             <!-- Grouped specifications -->
             <ItemsControl ItemsSource="{Binding SpecGroups}">
               <ItemsControl.ItemsPanel>

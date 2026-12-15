@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Iconoclast.Domain.Applications;
@@ -219,6 +220,75 @@ internal static partial class AndroidOutputParser
     // No word boundary after the unit: app ops write durations run together ("7h17m19s247ms").
     [GeneratedRegex(@"(?<n>\d+)(?<unit>ms|d|h|m|s)")]
     private static partial Regex DurationPartPattern();
+
+    // `dumpsys netstats --full --uid`, "UID stats" section only (the "UID tag stats" after it would
+    // count the same bytes again under socket tags). Each identity line names the network type, uid
+    // and set (DEFAULT is background, FOREGROUND foreground); the "st=<unix> rb= tb=" bucket lines
+    // under it hold bytes received and sent in that time slot.
+    public static List<UidTraffic> ParseNetstatsUid(string output, DateTimeOffset since)
+    {
+        var totals = new Dictionary<(int Uid, NetworkKind Network, bool Foreground), long>();
+        var sinceSeconds = since.ToUnixTimeSeconds();
+        (int Uid, NetworkKind Network, bool Foreground)? current = null;
+        var inUidSection = false;
+
+        foreach (var raw in output.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.EndsWith("stats:", StringComparison.Ordinal))
+            {
+                inUidSection = line == "UID stats:";
+                current = null;
+                continue;
+            }
+            if (!inUidSection)
+                continue;
+
+            if (NetstatsIdentPattern().Match(line) is { Success: true } ident)
+            {
+                var foreground = ident.Groups["set"].Value switch { "FOREGROUND" => true, "DEFAULT" => false, _ => (bool?)null };
+                current = foreground is { } fg && ident.Groups["tag"].Value == "0x0"
+                    ? (int.Parse(ident.Groups["uid"].Value, CultureInfo.InvariantCulture), NetworkOf(ident.Groups["type"].Value), fg)
+                    : null;
+            }
+            else if (current is { } key && NetstatsBucketPattern().Match(line) is { Success: true } bucket &&
+                     long.Parse(bucket.Groups["st"].Value, CultureInfo.InvariantCulture) >= sinceSeconds)
+            {
+                var bytes = long.Parse(bucket.Groups["rb"].Value, CultureInfo.InvariantCulture)
+                            + long.Parse(bucket.Groups["tb"].Value, CultureInfo.InvariantCulture);
+                totals[key] = totals.GetValueOrDefault(key) + bytes;
+            }
+        }
+        return totals.Select(kv => new UidTraffic(kv.Key.Uid, kv.Key.Network, kv.Key.Foreground, kv.Value)).ToList();
+    }
+
+    private static NetworkKind NetworkOf(string type) => type switch
+    {
+        "WIFI" => NetworkKind.Wifi,
+        "MOBILE" => NetworkKind.Mobile,
+        _ => NetworkKind.Other
+    };
+
+    // The identity can list several networks ("[{type=MOBILE, ...}, {...}]"); the first one's type
+    // is the network kind, the same for all of them.
+    [GeneratedRegex(@"^ident=\[\{type=(?<type>[A-Z_]+).*\buid=(?<uid>-?\d+) set=(?<set>[A-Z_]+) tag=(?<tag>0x[0-9a-f]+)")]
+    private static partial Regex NetstatsIdentPattern();
+
+    [GeneratedRegex(@"^st=(?<st>\d+) rb=(?<rb>\d+) rp=\d+ tb=(?<tb>\d+)")]
+    private static partial Regex NetstatsBucketPattern();
+
+    // `cmd netpolicy list restrict-background-blacklist`: "Restrict background blacklisted UIDs: 10123 10124"
+    // or "...: none". Newer Android says "denylisted"; only the numbers matter.
+    public static HashSet<int> ParseUidList(string output)
+    {
+        var colon = output.IndexOf(':');
+        return colon < 0
+            ? []
+            : output[(colon + 1)..].Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var uid) ? uid : (int?)null)
+                .OfType<int>()
+                .ToHashSet();
+    }
 
     // `dumpsys appops`: when each app last used each op. Android 8/9 write it on one line,
     // "CAMERA: mode=0; time=+2h3m4s5ms ago"; Android 10+ put the op on its own line,

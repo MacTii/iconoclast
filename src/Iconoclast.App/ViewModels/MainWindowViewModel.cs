@@ -35,6 +35,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Messages = new MessagesViewModel(manager);
         Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
+        DataUse = new DataUseViewModel(manager) { AppOpener = OpenInApps, BackgroundDataSetter = SetBackgroundDataAsync };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
         Photos = new PhotosViewModel(manager);
@@ -120,6 +121,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MessagesViewModel Messages { get; }
     public BackupViewModel Backup { get; }
     public BatteryUseViewModel BatteryUse { get; }
+    public DataUseViewModel DataUse { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
@@ -143,6 +145,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task ScanSecurityAsync() =>
         SelectedDevice is { } device ? Security.ScanAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RefreshDataUseAsync() =>
+        SelectedDevice is { } device ? DataUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    private Task SetBackgroundDataAsync(AppRowViewModel row, bool restricted) => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device)
+            return;
+
+        var record = await _manager.SetBackgroundDataAsync(device.Serial, row.ToModel(), restricted);
+        StatusMessage = record.Succeeded
+            ? $"{(restricted ? "Restricted" : "Allowed")} background data for {row.DisplayName}. Undo it from History."
+            : $"Could not change background data for {row.DisplayName}: {record.Detail}";
+
+        History.SetDevice(device.Serial);
+        await DataUse.LoadAsync(device.Serial, _allApps.ToList());
+    });
 
     [RelayCommand]
     private Task RefreshBatteryUseAsync() =>
@@ -570,6 +590,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Security.Clear();
             Messages.Clear();
             BatteryUse.Clear();
+            DataUse.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -628,6 +649,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _ = Privacy.LoadAsync(serial, _allApps.ToList());
         _ = Security.ScanAsync(serial, _allApps.ToList());
         _ = BatteryUse.LoadAsync(serial, _allApps.ToList());
+        _ = DataUse.LoadAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

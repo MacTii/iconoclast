@@ -64,6 +64,12 @@ public interface IDeviceService
     // Delete a file or directory on the device. Irreversible — callers confirm first.
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 
+    // Bytes each uid sent and received since a moment, with what is needed to name and restrict them.
+    Task<DataUsage> GetDataUsageAsync(string serial, DateTimeOffset since, CancellationToken ct = default);
+
+    // Android's per-app "Background data" switch: off keeps the app from mobile data unless it is on screen.
+    Task SetBackgroundDataRestrictedAsync(string serial, string packageName, bool restricted, CancellationToken ct = default);
+
     // How long ago each app last used each kind of sensitive data, from Android's app-op records.
     Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
         string serial, CancellationToken ct = default);
