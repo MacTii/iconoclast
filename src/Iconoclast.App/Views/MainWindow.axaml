@@ -1020,10 +1020,6 @@
             <TextBlock Grid.Column="0" Text="{Binding Messages.Status}" TextWrapping="Wrap" Opacity="0.75"
                        VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-              <Button Content="Export contacts…" Click="ExportContacts_Click"
-                      ToolTip.Tip="Save the address book as a vCard file that phones and Google Contacts can import." />
-              <Button Content="Export texts…" Click="ExportTexts_Click"
-                      ToolTip.Tip="Save every text as a CSV file you can open in a spreadsheet." />
               <Button Content="Scan" Command="{Binding ScanMessagesCommand}"
                       IsEnabled="{Binding !Messages.IsBusy}" />
             </StackPanel>
@@ -1116,13 +1112,23 @@
               <Binding Path="$parent[TabItem].DataContext.Messages.IsTextsMode" />
             </MultiBinding>
           </Grid.IsVisible>
-          <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,10">
             <TextBox Text="{Binding SearchText}" Watermark="Search names, numbers and texts…" />
             <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="12" Opacity="0.65"
                        Text="{Binding ContactsSummary}" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsContactsMode}" />
             <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" FontSize="12" Opacity="0.65"
                        Text="{Binding TextsSummary}" IsVisible="{Binding $parent[TabItem].DataContext.Messages.IsTextsMode}" />
-            <Button Grid.Column="2" Content="Read again" Command="{Binding $parent[TabItem].DataContext.ReloadMessageBrowserCommand}"
+            <Button Grid.Column="2" Content="Export texts…" Click="ExportTexts_Click" Margin="0,0,8,0"
+                    ToolTip.Tip="Save every text as a CSV file you can open in a spreadsheet.">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="$parent[TabItem].DataContext.Messages.IsTextsMode" />
+                  <Binding Path="!TextsUnavailable" />
+                  <Binding Path="IsLoaded" />
+                </MultiBinding>
+              </Button.IsVisible>
+            </Button>
+            <Button Grid.Column="3" Content="Read again" Command="{Binding $parent[TabItem].DataContext.ReloadMessageBrowserCommand}"
                     IsEnabled="{Binding !IsBusy}" />
           </Grid>
 
@@ -1145,6 +1151,8 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <Button Content="Import vCard file…" Click="ImportVCard_Click" Margin="0,0,8,0" />
+              <Button Content="Export contacts…" Click="ExportContacts_Click" Margin="0,0,8,0"
+                      ToolTip.Tip="Save the address book as a vCard file that phones and Google Contacts can import." />
               <TextBlock VerticalAlignment="Center" FontSize="12" Opacity="0.6" TextWrapping="Wrap"
                          Text="Added contacts are saved on the phone itself, not in a Google account, and can be undone from History." />
             </WrapPanel>
