@@ -33,13 +33,15 @@ public sealed partial class PrivacyViewModel : ObservableObject
         try
         {
             var permissions = await _manager.GetAllPermissionsAsync(serial);
+            var recent = await ReadRecentAccessAsync(serial);
             var selected = SelectedRow?.App.PackageName;
 
             // An app removed for the user, or with no APK, keeps its grants on record but cannot use them.
             _allRows = apps
                 .Where(app => app.State is not (AppState.UninstalledForUser or AppState.ApkMissing))
                 .Select(app => new PrivacyRowViewModel(app,
-                    permissions.TryGetValue(app.PackageName, out var list) ? list : []))
+                    permissions.TryGetValue(app.PackageName, out var list) ? list : [],
+                    recent.GetValueOrDefault(app.PackageName)))
                 .Where(row => row.Access.Count > 0)
                 .OrderByDescending(row => row.Categories.Count)
                 .ThenBy(row => row.App.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -48,7 +50,11 @@ public sealed partial class PrivacyViewModel : ObservableObject
             BuildTiles();
             ApplyFilter();
             SelectedRow = Rows.FirstOrDefault(r => r.App.PackageName == selected);
-            Status = $"{_allRows.Count} apps can reach sensitive data or features. Pick a category to narrow the list.";
+            var watching = _allRows.Count(r => r.UsedWithin(TimeSpan.FromDays(1),
+                PrivacyCategory.Location, PrivacyCategory.Microphone, PrivacyCategory.Camera));
+            Status = $"{_allRows.Count} apps can reach sensitive data or features"
+                     + (recent.Count > 0 ? $"; {watching} used location, microphone or camera in the last 24 hours" : "")
+                     + ". Pick a category to narrow the list.";
         }
         catch (Exception ex)
         {
@@ -57,6 +63,19 @@ public sealed partial class PrivacyViewModel : ObservableObject
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    // Usage times are a bonus on top of the grants: a phone that will not share them still gets the review.
+    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> ReadRecentAccessAsync(string serial)
+    {
+        try
+        {
+            return await _manager.GetRecentAccessAsync(serial);
+        }
+        catch (Exception)
+        {
+            return new Dictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>();
         }
     }
 
@@ -118,18 +137,37 @@ public sealed partial class PrivacyTileViewModel(PrivacyCategory category, int c
 // One app in the review, with only the sensitive permissions it actually holds.
 public sealed class PrivacyRowViewModel
 {
-    public PrivacyRowViewModel(AppRowViewModel app, IReadOnlyList<AppPermission> permissions)
+    // Uses older than this are history, not "recently".
+    private static readonly TimeSpan RecentWindow = TimeSpan.FromDays(7);
+
+    private readonly IReadOnlyDictionary<PrivacyCategory, TimeSpan> _lastUse;
+
+    public PrivacyRowViewModel(AppRowViewModel app, IReadOnlyList<AppPermission> permissions,
+        IReadOnlyDictionary<PrivacyCategory, TimeSpan>? lastUse = null)
     {
         App = app;
+        _lastUse = lastUse ?? new Dictionary<PrivacyCategory, TimeSpan>();
         Access = permissions
             .Where(p => p.Granted && PrivacyCategories.Of(p.Name) is not null)
-            .Select(p => new PrivacyAccessViewModel(p, PrivacyCategories.Of(p.Name)!.Value))
+            .Select(p => new PrivacyAccessViewModel(p, PrivacyCategories.Of(p.Name)!.Value,
+                _lastUse.TryGetValue(PrivacyCategories.Of(p.Name)!.Value, out var ago) ? ago : null))
             .OrderBy(a => a.Category)
             .ThenBy(a => a.Permission.ShortName, StringComparer.Ordinal)
             .ToList();
         Categories = Access.Select(a => a.Category).Distinct().ToList();
         CategoryTitles = Categories.Select(PrivacyCategories.Title).ToList();
+        RecentUse = string.Join(" · ", Categories
+            .Where(c => _lastUse.TryGetValue(c, out var ago) && ago <= RecentWindow)
+            .OrderBy(c => _lastUse[c])
+            .Select(c => $"{PrivacyCategories.Title(c)} {TimeAgo.Format(_lastUse[c])}"));
     }
+
+    // Only categories the app still holds: an op recorded before a revoke is not a current risk.
+    public bool UsedWithin(TimeSpan window, params PrivacyCategory[] categories) =>
+        categories.Any(c => Categories.Contains(c) && _lastUse.TryGetValue(c, out var ago) && ago <= window);
+
+    public string RecentUse { get; }
+    public bool HasRecentUse => RecentUse.Length > 0;
 
     public AppRowViewModel App { get; }
     public IReadOnlyList<PrivacyAccessViewModel> Access { get; }
@@ -137,11 +175,12 @@ public sealed class PrivacyRowViewModel
     public IReadOnlyList<string> CategoryTitles { get; }
 }
 
-public sealed class PrivacyAccessViewModel(AppPermission permission, PrivacyCategory category)
+public sealed class PrivacyAccessViewModel(AppPermission permission, PrivacyCategory category, TimeSpan? lastUsed = null)
 {
     public AppPermission Permission { get; } = permission;
     public PrivacyCategory Category { get; } = category;
     public string CategoryTitle => PrivacyCategories.Title(Category);
+    public string LastUsed => lastUsed is { } ago ? $"last used {TimeAgo.Format(ago)}" : "no use on record";
 
     // Special access is switched in the phone's Settings; pm revoke only handles runtime grants.
     public bool CanRevoke => Permission.IsRuntime;

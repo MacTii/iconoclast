@@ -233,6 +233,13 @@ internal sealed class AndroidDeviceService : IDeviceService
         try { await _adb.ShellAsync(serial, $"rm -f {RecordingRemote}", ct); } catch { /* best effort */ }
     }
 
+    public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
+        string serial, CancellationToken ct = default)
+    {
+        var uses = AndroidOutputParser.ParseAppOps(await _adb.ShellAsync(serial, "dumpsys appops", ct));
+        return uses.ToDictionary(kv => kv.Key, kv => (IReadOnlyDictionary<PrivacyCategory, TimeSpan>)kv.Value, StringComparer.Ordinal);
+    }
+
     public async Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {
         var usage = AndroidOutputParser.ParseBatteryStats(await _adb.ShellAsync(serial, "dumpsys batterystats --charged", ct));

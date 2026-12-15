@@ -376,6 +376,27 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
+    // Recent use that tells a story next to the grants: the hidden sideloaded app listens and tracks.
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
+        string serial, CancellationToken ct = default)
+    {
+        IReadOnlyDictionary<PrivacyCategory, TimeSpan> Uses(params (PrivacyCategory Category, TimeSpan Ago)[] uses) =>
+            uses.ToDictionary(u => u.Category, u => u.Ago);
+
+        IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>> recent =
+            new Dictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>(StringComparer.Ordinal)
+            {
+                [SideloadedDemoApp] = Uses((PrivacyCategory.Location, TimeSpan.FromMinutes(4)),
+                    (PrivacyCategory.Microphone, TimeSpan.FromMinutes(37)), (PrivacyCategory.Sms, TimeSpan.FromHours(2))),
+                ["com.facebook.katana"] = Uses((PrivacyCategory.Location, TimeSpan.FromHours(1)),
+                    (PrivacyCategory.Camera, TimeSpan.FromDays(6))),
+                ["com.whatsapp"] = Uses((PrivacyCategory.Microphone, TimeSpan.FromHours(20)),
+                    (PrivacyCategory.Contacts, TimeSpan.FromMinutes(12))),
+                ["com.android.chrome"] = Uses((PrivacyCategory.Location, TimeSpan.FromDays(3)))
+            };
+        return Task.FromResult(recent);
+    }
+
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
     public Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {

@@ -123,6 +123,10 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
         => _device.BackupApkAsync(serial, package, localDirectory, ct);
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
+        string serial, CancellationToken ct = default)
+        => _device.GetRecentAccessAsync(serial, ct);
+
     public Task<BackupResult> BackupAsync(string serial, string deviceName, IReadOnlyList<InstalledApp> apps, string root,
         BackupOptions options, IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
         => new PhoneBackup(_device).RunAsync(serial, deviceName, apps, root, options, progress, ct);

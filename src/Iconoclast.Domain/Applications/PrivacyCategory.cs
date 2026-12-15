@@ -70,6 +70,31 @@ public static class PrivacyCategories
             ? category
             : null;
 
+    // App ops are what Android records when an app actually uses a permission, with the time.
+    // Only ops that mean reaching the user's data or sensors are mapped; WIFI_SCAN, TOAST_WINDOW
+    // and the like are bookkeeping.
+    private static readonly Dictionary<string, PrivacyCategory> ByAppOp = new(StringComparer.Ordinal)
+    {
+        ["COARSE_LOCATION"] = PrivacyCategory.Location,
+        ["FINE_LOCATION"] = PrivacyCategory.Location,
+        ["MONITOR_LOCATION"] = PrivacyCategory.Location,
+        ["MONITOR_HIGH_POWER_LOCATION"] = PrivacyCategory.Location,
+        ["RECORD_AUDIO"] = PrivacyCategory.Microphone,
+        ["CAMERA"] = PrivacyCategory.Camera,
+        ["READ_CONTACTS"] = PrivacyCategory.Contacts,
+        ["WRITE_CONTACTS"] = PrivacyCategory.Contacts,
+        ["READ_SMS"] = PrivacyCategory.Sms,
+        ["RECEIVE_SMS"] = PrivacyCategory.Sms,
+        ["SEND_SMS"] = PrivacyCategory.Sms,
+        ["READ_CALL_LOG"] = PrivacyCategory.Phone,
+        ["CALL_PHONE"] = PrivacyCategory.Phone,
+        ["READ_CALENDAR"] = PrivacyCategory.Calendar,
+        ["BODY_SENSORS"] = PrivacyCategory.BodySensors
+    };
+
+    public static PrivacyCategory? OfAppOp(string op) =>
+        ByAppOp.TryGetValue(op, out var category) ? category : null;
+
     public static string Title(PrivacyCategory category) => category switch
     {
         PrivacyCategory.Sms => "SMS",

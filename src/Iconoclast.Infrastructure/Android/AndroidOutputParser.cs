@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
 
@@ -215,8 +216,70 @@ internal static partial class AndroidOutputParser
     [GeneratedRegex(@"package:(?<pkg>[A-Za-z0-9_.]+)\s+uid:(?<uid>\d+)")]
     private static partial Regex PackageUidPattern();
 
-    [GeneratedRegex(@"(?<n>\d+)(?<unit>ms|d|h|m|s)\b")]
+    // No word boundary after the unit: app ops write durations run together ("7h17m19s247ms").
+    [GeneratedRegex(@"(?<n>\d+)(?<unit>ms|d|h|m|s)")]
     private static partial Regex DurationPartPattern();
+
+    // `dumpsys appops`: when each app last used each op. Android 8/9 write it on one line,
+    // "CAMERA: mode=0; time=+2h3m4s5ms ago"; Android 10+ put the op on its own line,
+    // "CAMERA (allow):", and the times below it, "Access: [fg-s] 2024-05-01 10:00:00 (-2h3m4s5ms)".
+    // Only "Package" sections count (the "Uid" ones repeat modes without times), and only the
+    // most recent use per app and category is kept.
+    public static Dictionary<string, Dictionary<PrivacyCategory, TimeSpan>> ParseAppOps(string output)
+    {
+        var result = new Dictionary<string, Dictionary<PrivacyCategory, TimeSpan>>(StringComparer.Ordinal);
+        string? package = null;
+        PrivacyCategory? opCategory = null;
+
+        void Record(PrivacyCategory category, TimeSpan ago)
+        {
+            if (package is null)
+                return;
+            if (!result.TryGetValue(package, out var uses))
+                result[package] = uses = [];
+            if (!uses.TryGetValue(category, out var known) || ago < known)
+                uses[category] = ago;
+        }
+
+        foreach (var raw in output.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (AppOpsPackagePattern().Match(line) is { Success: true } p)
+            {
+                package = p.Groups["pkg"].Value;
+                opCategory = null;
+            }
+            else if (line.StartsWith("Uid ", StringComparison.Ordinal))
+            {
+                package = null;
+                opCategory = null;
+            }
+            else if (AppOpsInlinePattern().Match(line) is { Success: true } inline)
+            {
+                opCategory = null;
+                if (PrivacyCategories.OfAppOp(inline.Groups["op"].Value) is { } category)
+                    Record(category, ParseDuration(inline.Groups["ago"].Value));
+            }
+            else if (AppOpsHeaderPattern().Match(line) is { Success: true } header)
+                opCategory = PrivacyCategories.OfAppOp(header.Groups["op"].Value);
+            else if (opCategory is { } current && line.StartsWith("Access:", StringComparison.Ordinal) &&
+                     AppOpsAgoPattern().Match(line) is { Success: true } ago)
+                Record(current, ParseDuration(ago.Groups["ago"].Value));
+        }
+        return result;
+    }
+
+    [GeneratedRegex(@"^Package (?<pkg>[A-Za-z0-9_.]+):$")]
+    private static partial Regex AppOpsPackagePattern();
+
+    [GeneratedRegex(@"^(?<op>[A-Z_]+): mode=\w+;.*?(?<!reject)\btime=\+(?<ago>[0-9dhms]+) ago")]
+    private static partial Regex AppOpsInlinePattern();
+
+    [GeneratedRegex(@"^(?<op>[A-Z_]+) \(\w+\):$")]
+    private static partial Regex AppOpsHeaderPattern();
+
+    [GeneratedRegex(@"\(-(?<ago>[0-9dhms]+)\)")]
+    private static partial Regex AppOpsAgoPattern();
 
     // `du -k` lines: "<kilobytes><tab><path>".
     public static List<FolderUsage> ParseDu(string output)

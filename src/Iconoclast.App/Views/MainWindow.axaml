@@ -642,7 +642,8 @@
                       <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding App.PackageName}" Opacity="0.5" FontSize="11" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <ItemsControl Grid.Column="2" ItemsSource="{Binding CategoryTitles}" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                    <ItemsControl ItemsSource="{Binding CategoryTitles}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                           <WrapPanel />
@@ -657,6 +658,9 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{Binding RecentUse, StringFormat='Used: {0}'}" FontSize="11" Foreground="#EF9A9A"
+                               TextWrapping="Wrap" IsVisible="{Binding HasRecentUse}" />
+                    </StackPanel>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -683,6 +687,7 @@
                             <TextBlock Text="{Binding CategoryTitle}" FontSize="11" Opacity="0.6" />
                             <TextBlock Text="{Binding Permission.ShortName}" FontSize="12" Foreground="#FFB74D"
                                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding LastUsed}" FontSize="11" Opacity="0.55" />
                           </StackPanel>
                           <Button Grid.Column="1" Content="Revoke" VerticalAlignment="Center"
                                   FontSize="11" Padding="8,2" MinHeight="0" Margin="8,0,0,0"
