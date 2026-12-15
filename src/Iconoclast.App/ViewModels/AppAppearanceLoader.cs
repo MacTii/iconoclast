@@ -8,12 +8,14 @@ namespace Iconoclast.App.ViewModels;
 
 // Fills app rows with their launcher name and icon, read from each APK on the device.
 // Rows scrolled into view are served first; a background pass then walks the whole list so names
-// are there for searching and sorting too. Results are cached on disk per package, so later
+// are there for searching and sorting too. Results are cached on disk per installed APK, so later
 // sessions show them instantly instead of re-reading every APK.
 public sealed partial class AppAppearanceLoader
 {
     // Bump the version whenever extraction changes, so stale (possibly wrong) results are dropped.
-    private static readonly string CacheDir = Path.Combine(Path.GetTempPath(), "iconoclast-appearance", "v3");
+    // v4: entries are keyed by APK path; v3 keyed by package name alone, so one phone's empty result
+    // (an app whose APK sat on a missing SD card) was shown for the same app on another phone.
+    private static readonly string CacheDir = Path.Combine(Path.GetTempPath(), "iconoclast-appearance", "v4");
     private const int IconWidth = 48;
 
     private readonly DeviceManager _manager;
@@ -22,7 +24,27 @@ public sealed partial class AppAppearanceLoader
     private readonly SemaphoreSlim _gate = new(4, 4);
     private CancellationTokenSource _session = new();
 
-    public AppAppearanceLoader(DeviceManager manager) => _manager = manager;
+    public AppAppearanceLoader(DeviceManager manager)
+    {
+        _manager = manager;
+        DeleteOldCacheVersions();
+    }
+
+    private static void DeleteOldCacheVersions()
+    {
+        try
+        {
+            var root = Path.GetDirectoryName(CacheDir)!;
+            if (!Directory.Exists(root))
+                return;
+            foreach (var dir in Directory.GetDirectories(root).Where(d => !string.Equals(d, CacheDir, StringComparison.OrdinalIgnoreCase)))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Another running copy may hold a file; the old cache is just left for next time.
+        }
+    }
 
     // Abandon work for the previous app list (device switched or list reloaded).
     public void Reset()
@@ -63,7 +85,8 @@ public sealed partial class AppAppearanceLoader
     {
         try
         {
-            var appearance = await ReadCacheAsync(row.PackageName, ct);
+            var key = CacheKey(row);
+            var appearance = key is null ? null : await ReadCacheAsync(key, ct);
             if (appearance is null)
             {
                 await _gate.WaitAsync(ct);
@@ -74,7 +97,8 @@ public sealed partial class AppAppearanceLoader
                 // and let a later session try again.
                 if (appearance is null)
                     return;
-                await WriteCacheAsync(row.PackageName, appearance, ct);
+                if (key is not null)
+                    await WriteCacheAsync(key, appearance, ct);
             }
 
             var icon = appearance.Icon is { Length: > 0 } bytes ? Decode(bytes) : null;
@@ -112,32 +136,42 @@ public sealed partial class AppAppearanceLoader
 
     // The .label file doubles as the "resolved" marker (it may be empty when the app has no
     // label); the icon is optional. It is written last, so a crash mid-write is just a cache miss.
-    private static async Task<AppAppearance?> ReadCacheAsync(string package, CancellationToken ct)
+    private static async Task<AppAppearance?> ReadCacheAsync(string key, CancellationToken ct)
     {
-        if (CachePath(package, ".label") is not { } labelFile || !File.Exists(labelFile))
+        if (CachePath(key, ".label") is not { } labelFile || !File.Exists(labelFile))
             return null;
 
         var label = await File.ReadAllTextAsync(labelFile, ct);
-        var iconFile = CachePath(package, ".img")!;
+        var iconFile = CachePath(key, ".img")!;
         var icon = File.Exists(iconFile) ? await File.ReadAllBytesAsync(iconFile, ct) : null;
         return new AppAppearance(label.Length == 0 ? null : label, icon);
     }
 
-    private static async Task WriteCacheAsync(string package, AppAppearance appearance, CancellationToken ct)
+    private static async Task WriteCacheAsync(string key, AppAppearance appearance, CancellationToken ct)
     {
-        if (CachePath(package, ".label") is not { } labelFile)
+        if (CachePath(key, ".label") is not { } labelFile)
             return;
 
         Directory.CreateDirectory(CacheDir);
         if (appearance.Icon is { Length: > 0 } icon)
-            await File.WriteAllBytesAsync(CachePath(package, ".img")!, icon, ct);
+            await File.WriteAllBytesAsync(CachePath(key, ".img")!, icon, ct);
         await File.WriteAllTextAsync(labelFile, appearance.Label ?? "", ct);
     }
 
-    // Package names come from the device, so they are validated before becoming file names:
-    // anything outside Android's own package-name alphabet (e.g. "../") is never cached.
-    private static string? CachePath(string package, string extension) =>
-        PackageNamePattern().IsMatch(package) ? Path.Combine(CacheDir, package + extension) : null;
+    // Android puts every install and update of an app at a new path, different on every phone, so
+    // the path tells apart what the package name alone cannot. Without an APK (the app is listed but
+    // its file is gone) there is nothing worth remembering. Package names come from the device, so
+    // they are validated before becoming file names: anything outside Android's own package-name
+    // alphabet (e.g. "../") is never cached.
+    private static string? CacheKey(AppRowViewModel row)
+    {
+        if (row.ApkPath is not { } apkPath || !PackageNamePattern().IsMatch(row.PackageName))
+            return null;
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(apkPath));
+        return $"{row.PackageName}-{Convert.ToHexStringLower(hash, 0, 6)}";
+    }
+
+    private static string? CachePath(string key, string extension) => Path.Combine(CacheDir, key + extension);
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$")]
     private static partial Regex PackageNamePattern();
