@@ -19,11 +19,13 @@ public static class DependencyInjection
         if (demo)
         {
             services.AddSingleton<IDeviceService, DemoDeviceService>();
+            services.AddSingleton<IAdbSetup, DemoAdbSetup>();
         }
         else
         {
             services.AddSingleton<IAdb, AdvancedSharpAdb>();
             services.AddSingleton<IDeviceService, AndroidDeviceService>();
+            services.AddSingleton<IAdbSetup, PlatformToolsInstaller>();
         }
 
         services.AddSingleton<IChangeLog>(_ => new SqliteChangeLog(databasePath));

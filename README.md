@@ -132,15 +132,16 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 
 ## Download
 
-Each [release](https://github.com/MacTii/iconoclast/releases) has a ready-to-run Windows build: unzip it and start `Iconoclast.exe`, no .NET install needed. Put `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` from Google's [platform tools](https://developer.android.com/tools/releases/platform-tools) into the `tools/adb` folder next to it (adb is not bundled, as it has its own licence), or have `adb` on your `PATH`.
+Each [release](https://github.com/MacTii/iconoclast/releases) has a ready-to-run Windows build: unzip it and start `Iconoclast.exe`, no .NET install needed. If there is no `adb` on the PC, the app offers to download it: one click fetches Google's [platform tools](https://developer.android.com/tools/releases/platform-tools) (about 8 MB, under Google's terms, which is why adb is not shipped in the zip) and keeps `adb` in your user folder.
 
 ## Requirements
 
 - **.NET 11 SDK** — only to build from source; the release build needs nothing installed.
-- **adb** — the program looks for it in this order:
-  1. `tools/adb/adb.exe` next to the app (recommended — a bundled, known version),
+- **adb** — the program looks for it in this order, and offers to download it from Google when none is found:
+  1. `tools/adb/adb.exe` next to the app,
   2. the `ICONOCLAST_ADB` environment variable,
-  3. `adb` on your `PATH`.
+  3. the copy downloaded through the app (`%LOCALAPPDATA%\Iconoclast\platform-tools`),
+  4. `adb` on your `PATH`.
 - **scrcpy** *(optional)* — only needed for the live screen mirror; found the same way in `tools/scrcpy/`, the `ICONOCLAST_SCRCPY` variable, or your `PATH`.
 - On the phone: **Developer options → USB debugging** and an authorized computer.
   Xiaomi also requires: *USB debugging (Security settings)*.

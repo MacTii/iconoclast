@@ -62,10 +62,27 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
       <!-- Stands in for the drop-down while there is nothing to pick from. -->
-      <Border Grid.Column="1" IsVisible="{Binding !HasDevices}" BorderThickness="1" BorderBrush="#3A3B46"
+      <Border Grid.Column="1" IsVisible="{Binding ShowNoPhone}" BorderThickness="1" BorderBrush="#3A3B46"
               CornerRadius="4" Padding="10,0" MinHeight="32">
         <TextBlock Text="No phone connected. Plug one in with USB debugging on, then click Refresh."
                    VerticalAlignment="Center" Opacity="0.6" />
+      </Border>
+      <!-- adb is Google's, with its own terms, so it is fetched on request instead of shipped. -->
+      <Border Grid.Column="1" IsVisible="{Binding IsAdbMissing}" BorderThickness="1" BorderBrush="#C88A2E"
+              CornerRadius="4" Padding="10,4" MinHeight="32">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                     Text="adb, Google's Android tool the app needs, is not on this PC." />
+          <HyperlinkButton Grid.Column="1" Content="Google's terms" NavigateUri="{Binding AdbTermsUrl}"
+                           VerticalAlignment="Center" Margin="8,0" />
+          <Button Grid.Column="2" Classes="accent" Command="{Binding DownloadAdbCommand}" IsEnabled="{Binding !IsDownloadingAdb}"
+                  ToolTip.Tip="Downloads Google's platform tools (about 8 MB) and keeps adb in your user folder.">
+            <Panel>
+              <TextBlock Text="Download from Google" IsVisible="{Binding !IsDownloadingAdb}" />
+              <TextBlock Text="{Binding AdbDownloadText}" IsVisible="{Binding IsDownloadingAdb}" />
+            </Panel>
+          </Button>
+        </Grid>
       </Border>
       <Button Grid.Column="2" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
               ToolTip.Tip="Scan for connected phones again and reload the app list." />

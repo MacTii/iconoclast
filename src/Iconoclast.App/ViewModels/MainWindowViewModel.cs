@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Iconoclast.App.Settings;
+using Iconoclast.Application.Abstractions;
 using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
@@ -21,10 +22,46 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // Serializes device operations: selecting a device loads apps while RefreshDevices
     // is still running, so instead of dropping overlapping calls we queue them.
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly IAdbSetup _adbSetup;
 
-    public MainWindowViewModel(DeviceManager manager)
+    // Without adb nothing works, so the device row offers to fetch it from Google instead.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNoPhone))]
+    private bool _isAdbMissing;
+
+    [ObservableProperty] private bool _isDownloadingAdb;
+    [ObservableProperty] private string _adbDownloadText = "";
+
+    public string AdbTermsUrl => _adbSetup.TermsUrl;
+    public bool ShowNoPhone => !HasDevices && !IsAdbMissing;
+
+    [RelayCommand]
+    private async Task DownloadAdbAsync()
+    {
+        IsDownloadingAdb = true;
+        try
+        {
+            var progress = new Progress<double>(f => AdbDownloadText = $"Downloading adb from Google… {f:P0}");
+            await _adbSetup.InstallAsync(progress);
+            IsAdbMissing = false;
+            await RefreshDevicesCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsDownloadingAdb = false;
+            AdbDownloadText = "";
+        }
+    }
+
+    public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup)
     {
         _manager = manager;
+        _adbSetup = adbSetup;
+        _isAdbMissing = !adbSetup.IsAdbAvailable;
         _appearance = new AppAppearanceLoader(manager);
         Details = new AppDetailsViewModel(manager)
         {
@@ -394,6 +431,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void NotifyDeviceListChanged()
     {
         OnPropertyChanged(nameof(HasDevices));
+        OnPropertyChanged(nameof(ShowNoPhone));
         OnPropertyChanged(nameof(OtherDevices));
         OnPropertyChanged(nameof(HasOtherDevices));
     }
@@ -405,6 +443,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshDevicesAsync() => RunAsync(async () =>
     {
+        // adb may have been installed by hand since the last look.
+        IsAdbMissing = !_adbSetup.IsAdbAvailable;
+        if (IsAdbMissing)
+        {
+            StatusMessage = "Iconoclast talks to phones through adb, Google's Android debugging tool. Download it above.";
+            return;
+        }
+
         var devices = await _manager.GetDevicesAsync();
         Devices.Clear();
         foreach (var d in devices)

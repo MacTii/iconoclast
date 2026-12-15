@@ -9,15 +9,12 @@ namespace Iconoclast.Infrastructure.Adb;
 internal sealed class AdvancedSharpAdb : IAdb
 {
     private readonly AdbClient _client = new();
-    private readonly string? _adbPath;
+    // Looked up again until found: adb may be downloaded while the app runs.
+    private string? _foundAdbPath;
+    private string? AdbPath => _foundAdbPath ??= AdbLocator.Locate();
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private bool _serverReady;
     private Process? _recordProcess;
-
-    public AdvancedSharpAdb()
-    {
-        _adbPath = AdbLocator.Locate();
-    }
 
     public async Task<IReadOnlyList<AdbDevice>> ListDevicesAsync(CancellationToken ct = default)
     {
@@ -43,12 +40,12 @@ internal sealed class AdvancedSharpAdb : IAdb
     public async Task<byte[]> ExecOutAsync(string serial, string command, CancellationToken ct = default)
     {
         await EnsureServerAsync(ct);
-        if (_adbPath is null)
+        if (AdbPath is null)
             throw new AdbNotFoundException();
 
         var psi = new ProcessStartInfo
         {
-            FileName = _adbPath,
+            FileName = AdbPath,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
@@ -83,12 +80,12 @@ internal sealed class AdvancedSharpAdb : IAdb
     public async Task StartScreenRecordAsync(string serial, string remotePath, CancellationToken ct = default)
     {
         await EnsureServerAsync(ct);
-        if (_adbPath is null)
+        if (AdbPath is null)
             throw new AdbNotFoundException();
 
         var psi = new ProcessStartInfo
         {
-            FileName = _adbPath,
+            FileName = AdbPath,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
@@ -122,12 +119,12 @@ internal sealed class AdvancedSharpAdb : IAdb
     public async IAsyncEnumerable<string> StreamLogcatAsync(string serial, [EnumeratorCancellation] CancellationToken ct = default)
     {
         await EnsureServerAsync(ct);
-        if (_adbPath is null)
+        if (AdbPath is null)
             throw new AdbNotFoundException();
 
         var psi = new ProcessStartInfo
         {
-            FileName = _adbPath,
+            FileName = AdbPath,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
@@ -205,12 +202,12 @@ internal sealed class AdvancedSharpAdb : IAdb
     private async Task<(string Stdout, string Stderr, int ExitCode)> RunAdbProcessAsync(CancellationToken ct, string[] args)
     {
         await EnsureServerAsync(ct);
-        if (_adbPath is null)
+        if (AdbPath is null)
             throw new AdbNotFoundException();
 
         var psi = new ProcessStartInfo
         {
-            FileName = _adbPath,
+            FileName = AdbPath,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
@@ -239,7 +236,7 @@ internal sealed class AdvancedSharpAdb : IAdb
             if (_serverReady)
                 return;
 
-            if (_adbPath is null)
+            if (AdbPath is null)
                 throw new AdbNotFoundException();
 
             await Task.Run(() =>
@@ -247,7 +244,7 @@ internal sealed class AdvancedSharpAdb : IAdb
                 try
                 {
                     if (!AdbServer.Instance.GetStatus().IsRunning)
-                        new AdbServer().StartServer(_adbPath, false);
+                        new AdbServer().StartServer(AdbPath, false);
                 }
                 catch (Exception ex) when (ex is not AdbNotFoundException)
                 {

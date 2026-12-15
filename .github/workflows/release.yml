@@ -32,16 +32,16 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
           -o publish
 
-      # adb is not bundled: Google's platform tools have their own licence. The app finds it
-      # in tools/adb next to the exe, in ICONOCLAST_ADB, or on PATH (see README).
+      # adb is not bundled: Google's platform tools have their own terms. The app offers to
+      # download it from Google on first start, and also finds it in tools/adb next to the exe,
+      # in ICONOCLAST_ADB, or on PATH (see README).
       - name: Package
         shell: pwsh
         run: |
           $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "Iconoclast-$env:GITHUB_REF_NAME-win-x64" } else { "Iconoclast-$($env:GITHUB_SHA.Substring(0,7))-win-x64" }
-          New-Item -ItemType Directory -Force "dist/$name/tools/adb" | Out-Null
+          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
           Copy-Item publish/Iconoclast.App.exe "dist/$name/Iconoclast.exe"
           Copy-Item LICENSE "dist/$name/"
-          Set-Content "dist/$name/tools/adb/PUT-ADB-HERE.txt" "Put adb.exe, AdbWinApi.dll and AdbWinUsbApi.dll from Android platform-tools in this folder, or add adb to PATH."
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
           "ZIP=dist/$name.zip" >> $env:GITHUB_ENV
 
