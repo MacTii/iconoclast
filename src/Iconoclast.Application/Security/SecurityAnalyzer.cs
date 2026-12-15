@@ -45,7 +45,7 @@ public static class SecurityAnalyzer
             if (months >= 12)
                 findings.Add(new(months >= 24 ? FindingSeverity.High : FindingSeverity.Medium,
                     $"No security updates since {patch:MMMM yyyy}",
-                    $"The last security patch is {months / 12} year(s) old. Flaws fixed since then stay open on this phone; "
+                    $"The last security patch is {(months < 24 ? "over a year" : $"{months / 12} years")} old. Flaws fixed since then stay open on this phone; "
                     + "keep it away from banking and from apps you do not trust."));
         }
 

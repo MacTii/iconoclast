@@ -30,7 +30,7 @@ public static partial class MessageAnalyzer
     public static IReadOnlyList<MessageFinding> Analyze(IEnumerable<SmsMessage> texts, IEnumerable<PhoneContact> contacts)
     {
         var contactList = contacts.ToList();
-        var known = contactList.Select(c => NumberKey(c.Number)).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var known = contactList.Select(c => PhoneNumbers.Key(c.Number)).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
         var textList = texts.ToList();
 
         return AnalyzeTexts(textList, known)
@@ -43,7 +43,7 @@ public static partial class MessageAnalyzer
 
     private static IEnumerable<MessageFinding> AnalyzeTexts(List<SmsMessage> texts, HashSet<string> known)
     {
-        foreach (var text in texts.Where(t => t.Incoming && !known.Contains(NumberKey(t.Address))))
+        foreach (var text in texts.Where(t => t.Incoming && !known.Contains(PhoneNumbers.Key(t.Address))))
         {
             var links = LinkPattern().Matches(text.Body).Select(m => m.Value.ToLowerInvariant()).ToList();
             if (links.Count == 0)
@@ -86,30 +86,26 @@ public static partial class MessageAnalyzer
 
     private static IEnumerable<MessageFinding> AnalyzeContacts(List<PhoneContact> contacts)
     {
-        foreach (var group in contacts.GroupBy(c => NumberKey(c.Number)).Where(g => g.Key.Length > 0 && g.Count() > 1))
+        foreach (var group in contacts.GroupBy(c => PhoneNumbers.Key(c.Number)).Where(g => g.Key.Length > 0 && g.Count() > 1))
         {
             var names = group.Select(c => c.Name).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
-            yield return new MessageFinding(
-                FindingSeverity.Info,
-                string.Join(", ", names),
-                string.Join(", ", group.Select(c => c.Number).Distinct()),
-                [names.Count > 1
-                    ? "The same number is saved under different names"
-                    : $"The same number is saved {group.Count()} times"]);
+            var numbers = string.Join(", ", group.Select(c => c.Number).Distinct());
+            var entries = group.Select(c => c.ContactId ?? c.Name).Distinct(StringComparer.Ordinal).Count();
+
+            // Separate entries for one number are real clutter; one entry listing the number twice
+            // (usually once with +48 and once without) mostly comes from syncing, so it ranks lower.
+            if (entries > 1)
+                yield return new MessageFinding(FindingSeverity.Low, string.Join(", ", names), numbers,
+                    [$"The same number is saved as {entries} separate contacts; merge them in the Contacts app"]);
+            else
+                yield return new MessageFinding(FindingSeverity.Info, names[0], numbers,
+                    [$"This contact lists the same number {group.Count()} times, written differently"]);
         }
 
         foreach (var contact in contacts.Where(c => IsPremiumRate(c.Number)))
             yield return new MessageFinding(
                 FindingSeverity.Low, contact.Name, contact.Number,
                 ["A premium-rate or satellite number: calls and texts to it can be expensive"]);
-    }
-
-    // The last nine digits identify a number with or without its country code
-    // ("+48 600 100 200" and "600100200"), which is all matching needs.
-    private static string NumberKey(string number)
-    {
-        var digits = new string(number.Where(char.IsAsciiDigit).ToArray());
-        return digits.Length >= 9 ? digits[^9..] : digits;
     }
 
     private static bool IsPremiumRate(string number)

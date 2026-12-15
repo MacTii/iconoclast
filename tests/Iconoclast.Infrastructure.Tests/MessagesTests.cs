@@ -76,8 +76,10 @@ public class MessagesTests
     {
         PhoneContact[] contacts =
         [
-            new("Anna", "+48 601 234 567"),
-            new("Anna (work)", "601234567"),
+            new("Anna", "+48 601 234 567", "1"),
+            new("Anna (work)", "601234567", "2"),
+            new("Tom", "+48 602 345 678", "3"),
+            new("Tom", "602-345-678", "3"),
             new("Quiz line", "701 234 567"),
             new("Sat phone", "+882 1612 3456"),
             new("Dentist", "+48 22 123 45 67")
@@ -85,20 +87,26 @@ public class MessagesTests
 
         var findings = MessageAnalyzer.Analyze([], contacts);
 
-        Assert.Contains(findings, f => f.Subject == "Anna, Anna (work)" && f.Severity == FindingSeverity.Info);
+        Assert.Contains(findings, f => f.Subject == "Anna, Anna (work)" && f.Severity == FindingSeverity.Low);
+        Assert.Contains(findings, f => f.Subject == "Tom" && f.Severity == FindingSeverity.Info);
         Assert.Contains(findings, f => f.Subject == "Quiz line" && f.Severity == FindingSeverity.Low);
         Assert.Contains(findings, f => f.Subject == "Sat phone" && f.Severity == FindingSeverity.Low);
         Assert.DoesNotContain(findings, f => f.Subject == "Dentist");
     }
 
     [Fact]
-    public void ToVCard_MergesNumbersOfOnePersonAndEscapesText()
+    public void ToVCard_MergesNumbersOfOneContactAndEscapesText()
     {
-        var vcard = MessageExport.ToVCard([new("Smith, John", "+48 1"), new("Smith, John", "+48 2")]);
+        var vcard = MessageExport.ToVCard(
+        [
+            new("Smith, John", "+48 600 100 200", "7"),
+            new("Smith, John", "600-100-200", "7"),
+            new("Smith, John", "+48 22 123 45 67", "7")
+        ]);
 
         Assert.Equal(1, vcard.Split("BEGIN:VCARD").Length - 1);
+        Assert.Equal(2, vcard.Split("TEL;").Length - 1);
         Assert.Contains("FN:Smith\\, John\r\n", vcard, StringComparison.Ordinal);
-        Assert.Contains("TEL;TYPE=CELL:+48 2\r\n", vcard, StringComparison.Ordinal);
     }
 
     [Fact]

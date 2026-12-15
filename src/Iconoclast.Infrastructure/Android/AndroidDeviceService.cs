@@ -410,7 +410,7 @@ internal sealed class AndroidDeviceService : IDeviceService
     // SMS "type" column: 1 is the inbox; the rest are sent, drafts, outbox, failed and queued.
     private const string SmsInbox = "1";
     private static readonly string[] SmsProjection = ["address", "date", "type", "body"];
-    private static readonly string[] ContactProjection = ["data1", "display_name"];
+    private static readonly string[] ContactProjection = ["contact_id", "data1", "display_name"];
 
     public async Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default)
     {
@@ -430,7 +430,7 @@ internal sealed class AndroidDeviceService : IDeviceService
         var rows = await QueryContentAsync(serial, "content://com.android.contacts/data/phones", ContactProjection, ct);
         return rows?
             .Where(r => !string.IsNullOrWhiteSpace(r["data1"]))
-            .Select(r => new PhoneContact(r["display_name"] ?? r["data1"]!, r["data1"]!))
+            .Select(r => new PhoneContact(r["display_name"] ?? r["data1"]!, r["data1"]!, r["contact_id"]))
             .ToList();
     }
 

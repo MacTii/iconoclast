@@ -12,12 +12,14 @@ public static class MessageExport
     public static string ToVCard(IEnumerable<PhoneContact> contacts)
     {
         var sb = new StringBuilder();
-        foreach (var person in contacts.GroupBy(c => c.Name, StringComparer.Ordinal))
+        foreach (var person in contacts.GroupBy(c => c.ContactId ?? c.Name, StringComparer.Ordinal))
         {
+            var name = person.First().Name;
             sb.Append("BEGIN:VCARD\r\nVERSION:3.0\r\n");
-            sb.Append("FN:").Append(EscapeVCard(person.Key)).Append("\r\n");
-            sb.Append("N:").Append(EscapeVCard(person.Key)).Append(";;;;\r\n");
-            foreach (var number in person.Select(c => c.Number).Distinct(StringComparer.Ordinal))
+            sb.Append("FN:").Append(EscapeVCard(name)).Append("\r\n");
+            sb.Append("N:").Append(EscapeVCard(name)).Append(";;;;\r\n");
+            // A number saved twice in different formats would otherwise come back twice after import.
+            foreach (var number in person.DistinctBy(c => PhoneNumbers.Key(c.Number)).Select(c => c.Number))
                 sb.Append("TEL;TYPE=CELL:").Append(EscapeVCard(number)).Append("\r\n");
             sb.Append("END:VCARD\r\n");
         }

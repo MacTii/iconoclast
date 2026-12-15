@@ -94,7 +94,7 @@ public interface IDeviceService
     // Everything the security review looks at, read in one pass.
     Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default);
 
-    // Null when the phone refuses ADB access to the store: Android 10+ usually guards SMS this way.
+    // Null when the phone refuses ADB access to the store, as many do for SMS (an LG on Android 8.1 among them).
     Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default);
     Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default);
 

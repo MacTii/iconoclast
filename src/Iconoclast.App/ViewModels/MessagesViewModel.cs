@@ -45,7 +45,7 @@ public sealed partial class MessagesViewModel : ObservableObject
             ContactIssues = report.Findings.Count(f => f.Date is null);
             HasScanned = true;
             Status = report.TextCount is null
-                ? "This phone does not let ADB read texts (Android 10 and later guard them). Contacts were checked."
+                ? "This phone does not let ADB read texts; many do not, whatever their Android version. Contacts were checked."
                 : SuspiciousTexts == 0
                     ? "No suspicious texts found. Nothing was changed on the phone."
                     : "Suspicious texts first. Do not open their links; delete them on the phone and block the sender.";
