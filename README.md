@@ -19,7 +19,7 @@ Take back control of a device the manufacturer treats as its own.
 
 ![Iconoclast — privacy review](docs/screenshot-privacy.png)
 
-<sub>Privacy tab · which apps can reach location, microphone, contacts, SMS…, with one-click revoke</sub>
+<sub>Privacy tab · which apps can reach location, microphone, contacts, SMS…, when they last used it, with one-click revoke</sub>
 
 ![Iconoclast — security review](docs/screenshot-security.png)
 
@@ -31,11 +31,15 @@ Take back control of a device the manufacturer treats as its own.
 
 ![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
 
-<sub>Dashboard · full device specification with RAM / storage / battery meters</sub>
+<sub>Dashboard · the phone at a glance, one-click backup to the PC and RAM / storage / battery meters</sub>
 
 ![Iconoclast — battery use per app](docs/screenshot-battery.png)
 
 <sub>Dashboard · battery use since the last full charge, per app and per piece of hardware</sub>
+
+![Iconoclast — data use per app](docs/screenshot-data.png)
+
+<sub>Dashboard · mobile and Wi-Fi data per app over 30 days, with an undoable switch for background data</sub>
 
 ![Iconoclast — built-in file browser](docs/screenshot-files.png)
 
@@ -86,7 +90,7 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 ## Features
 
-Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console · Logcat · History**.
+Organized into tabs: **Dashboard · Apps · Privacy · Security · Messages · Files · Photos · Screen · Console · Logcat · History**. Every view says what it is reading while it loads, so a slow phone never looks frozen.
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
