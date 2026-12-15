@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:Iconoclast.App.Converters"
+        xmlns:views="clr-namespace:Iconoclast.App.Views"
         x:Class="Iconoclast.App.Views.MainWindow"
         Width="1180" Height="780"
         MinWidth="900" MinHeight="580"
@@ -200,6 +201,11 @@
               </Grid>
             </Border>
 
+            <StackPanel Spacing="6" IsVisible="{Binding IsLoadingDiagnostics}">
+              <TextBlock Text="Reading the phone: apps, memory, storage, battery and specifications…" FontSize="12" Opacity="0.7" />
+              <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+            </StackPanel>
+
             <!-- Live gauges. Same 3-column geometry as the spec cards below so the columns line up:
                  the panel's -12 right margin cancels the last card's 12 right gutter, flush to the edge. -->
             <UniformGrid Columns="3" Margin="0,0,-12,0">
@@ -261,6 +267,16 @@
                   <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshBatteryUseCommand}"
                           IsEnabled="{Binding !BatteryUse.IsBusy}" />
                 </Grid>
+                <StackPanel Spacing="6">
+                  <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                      <Binding Path="BatteryUse.IsBusy" />
+                      <Binding Path="IsLoadingApps" />
+                    </MultiBinding>
+                  </StackPanel.IsVisible>
+                  <TextBlock Text="Reading battery statistics…" FontSize="12" Opacity="0.7" />
+                  <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+                </StackPanel>
                 <Border Background="#33FFB74D" CornerRadius="6" Padding="10,6"
                         IsVisible="{Binding BatteryUse.Warning, Converter={StaticResource IsNotNull}}">
                   <TextBlock Text="{Binding BatteryUse.Warning}" FontSize="12" TextWrapping="Wrap" />
@@ -316,6 +332,16 @@
                   <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshDataUseCommand}"
                           IsEnabled="{Binding !DataUse.IsBusy}" />
                 </Grid>
+                <StackPanel Spacing="6">
+                  <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                      <Binding Path="DataUse.IsBusy" />
+                      <Binding Path="IsLoadingApps" />
+                    </MultiBinding>
+                  </StackPanel.IsVisible>
+                  <TextBlock Text="Reading network statistics…" FontSize="12" Opacity="0.7" />
+                  <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+                </StackPanel>
                 <ItemsControl ItemsSource="{Binding DataUse.Rows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -633,6 +659,7 @@
             <Button Content="Install APK…" Click="InstallApk_Click"
                     ToolTip.Tip="Install an app from APK files on this PC: one .apk, or a base APK with its splits. You can also drop them on the window." />
           </StackPanel>
+          <views:LoadingOverlay Grid.Row="3" IsVisible="{Binding IsLoadingApps}" Text="Reading the app list…" />
         </Grid>
       </TabItem>
 
@@ -753,6 +780,14 @@
               </Grid>
             </Border>
           </Grid>
+          <views:LoadingOverlay Grid.Row="1" Grid.RowSpan="2" Text="Reading permissions and recent use…">
+            <views:LoadingOverlay.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="Privacy.IsLoading" />
+                <Binding Path="IsLoadingApps" />
+              </MultiBinding>
+            </views:LoadingOverlay.IsVisible>
+          </views:LoadingOverlay>
         </Grid>
       </TabItem>
 
@@ -834,6 +869,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <views:LoadingOverlay Grid.Row="1" Grid.RowSpan="2" Text="Checking the phone's security…">
+            <views:LoadingOverlay.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="Security.IsScanning" />
+                <Binding Path="IsLoadingApps" />
+              </MultiBinding>
+            </views:LoadingOverlay.IsVisible>
+          </views:LoadingOverlay>
         </Grid>
       </TabItem>
 
@@ -916,6 +959,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <views:LoadingOverlay Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding Messages.IsBusy}" Text="Reading contacts and texts…" />
         </Grid>
       </TabItem>
 
@@ -959,6 +1003,7 @@
             </ListBox>
 
             <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+            <views:LoadingOverlay Grid.Row="1" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
           </Grid>
 
           <!-- Free up space -->
@@ -1012,6 +1057,7 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
+            <views:LoadingOverlay Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
           </Grid>
         </Grid>
       </TabItem>
@@ -1075,6 +1121,7 @@
           </ScrollViewer>
 
           <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+          <views:LoadingOverlay Grid.Row="1" IsVisible="{Binding IsBusy}" Text="Loading photos…" />
         </Grid>
       </TabItem>
 
@@ -1104,6 +1151,7 @@
           </Border>
 
           <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+          <views:LoadingOverlay Grid.Row="1" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
         </Grid>
       </TabItem>
 
@@ -1186,6 +1234,7 @@
           </DataGrid>
 
           <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
+          <views:LoadingOverlay Grid.Row="1" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
         </Grid>
       </TabItem>
 

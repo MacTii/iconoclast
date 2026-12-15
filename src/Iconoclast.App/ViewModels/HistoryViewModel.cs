@@ -20,6 +20,8 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     [ObservableProperty] private ChangeRecord? _selectedRecord;
     [ObservableProperty] private bool _isBusy;
+    // What IsBusy is waiting for, shown over the view while it lasts.
+    [ObservableProperty] private string _busyText = "";
     [ObservableProperty] private string _status = "No device.";
 
     public void SetDevice(string? serial)
@@ -55,6 +57,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             return;
         }
 
+        BusyText = "Undoing the change on the phone…";
         IsBusy = true;
         try
         {
@@ -79,6 +82,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         if (_serial is not { } serial)
             return;
 
+        BusyText = "Reading the change history…";
         IsBusy = true;
         try
         {

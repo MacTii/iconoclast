@@ -19,6 +19,8 @@ public sealed partial class FilesViewModel : ObservableObject
     [ObservableProperty] private string _currentPath = Root;
     [ObservableProperty] private RemoteFile? _selectedEntry;
     [ObservableProperty] private bool _isBusy;
+    // What IsBusy is waiting for, shown over the view while it lasts.
+    [ObservableProperty] private string _busyText = "";
     [ObservableProperty] private string _status = "No device.";
 
     // A second Delete click on the same entry confirms it — avoids a modal dialog while
@@ -69,6 +71,7 @@ public sealed partial class FilesViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Uploading to the phone…";
         IsBusy = true;
         try
         {
@@ -92,6 +95,7 @@ public sealed partial class FilesViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Copying to this PC…";
         IsBusy = true;
         try
         {
@@ -123,6 +127,7 @@ public sealed partial class FilesViewModel : ObservableObject
         }
 
         _pendingDelete = null;
+        BusyText = "Deleting…";
         IsBusy = true;
         try
         {
@@ -145,6 +150,7 @@ public sealed partial class FilesViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Reading the folder…";
         IsBusy = true;
         try
         {

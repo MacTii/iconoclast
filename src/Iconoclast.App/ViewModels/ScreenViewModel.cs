@@ -14,6 +14,8 @@ public sealed partial class ScreenViewModel : ObservableObject
 
     [ObservableProperty] private Bitmap? _preview;
     [ObservableProperty] private bool _isBusy;
+    // What IsBusy is waiting for, shown over the view while it lasts.
+    [ObservableProperty] private string _busyText = "";
     [ObservableProperty] private string _status = "No device.";
 
     [ObservableProperty]
@@ -40,6 +42,7 @@ public sealed partial class ScreenViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Taking a screenshot…";
         IsBusy = true;
         try
         {
@@ -91,6 +94,7 @@ public sealed partial class ScreenViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = IsRecording ? "Saving the recording…" : "Starting the recording…";
         IsBusy = true;
         try
         {

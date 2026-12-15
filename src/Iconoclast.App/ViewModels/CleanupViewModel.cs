@@ -22,6 +22,8 @@ public sealed partial class CleanupViewModel : ObservableObject
     public ObservableCollection<FolderBarViewModel> Folders { get; } = [];
 
     [ObservableProperty] private bool _isBusy;
+    // What IsBusy is waiting for, shown over the view while it lasts.
+    [ObservableProperty] private string _busyText = "";
     [ObservableProperty] private bool _hasScanned;
     [ObservableProperty] private string _status = "Find what fills the phone's storage and what can go.";
     [ObservableProperty] private string _deleteText = "Delete selected";
@@ -42,6 +44,7 @@ public sealed partial class CleanupViewModel : ObservableObject
         if (_serial is not { } serial || IsBusy)
             return;
 
+        BusyText = "Looking for files you can delete…";
         IsBusy = true;
         Status = "Measuring folders and looking for large files…";
         try
@@ -95,6 +98,7 @@ public sealed partial class CleanupViewModel : ObservableObject
             return;
         }
 
+        BusyText = "Deleting the selected files…";
         IsBusy = true;
         var freed = 0L;
         var failed = new List<string>();

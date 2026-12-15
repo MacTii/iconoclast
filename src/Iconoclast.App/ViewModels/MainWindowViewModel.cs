@@ -207,6 +207,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _showDetails = true;
     [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private bool _isLoadingApps;
+    [ObservableProperty] private bool _isLoadingDiagnostics;
     [ObservableProperty] private string _statusMessage;
     [ObservableProperty] private string _batterySummary = "—";
     [ObservableProperty] private string _storageSummary = "—";
@@ -625,14 +627,33 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Logcat.SetDevice(device.Serial);
         History.SetDevice(device.Serial);
 
-        await LoadAppsCoreAsync(device.Serial);
-        await LoadDiagnosticsCoreAsync(device.Serial);
+        // Gauges and specs come after the app list, which takes seconds on a slow phone; the
+        // Dashboard shows it is loading from the start rather than sitting at 0%.
+        IsLoadingDiagnostics = true;
+        try
+        {
+            await LoadAppsCoreAsync(device.Serial);
+            await LoadDiagnosticsCoreAsync(device.Serial);
+        }
+        finally
+        {
+            IsLoadingDiagnostics = false;
+        }
     });
 
     // *Core — no semaphore; called only from within RunAsync, which already holds the queue.
     private async Task LoadAppsCoreAsync(string serial)
     {
-        var apps = await _manager.GetAppsAsync(serial);
+        IReadOnlyList<InstalledApp> apps;
+        IsLoadingApps = true;
+        try
+        {
+            apps = await _manager.GetAppsAsync(serial);
+        }
+        finally
+        {
+            IsLoadingApps = false;
+        }
         _appearance.Reset();
         _allApps.Clear();
         foreach (var app in apps)
@@ -671,6 +692,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)
+    {
+        IsLoadingDiagnostics = true;
+        try
+        {
+            await ReadDiagnosticsAsync(serial);
+        }
+        finally
+        {
+            IsLoadingDiagnostics = false;
+        }
+    }
+
+    private async Task ReadDiagnosticsAsync(string serial)
     {
         var battery = await _manager.GetBatteryAsync(serial);
         var storage = await _manager.GetStorageAsync(serial);

@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Iconoclast.App.Views.LoadingOverlay"
+             x:Name="Root">
+  <!-- Covers the cell it is placed in, so stale content reads as "being replaced" and cannot be clicked. -->
+  <Border Background="#B3121216" CornerRadius="10">
+    <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="22,16" CornerRadius="10"
+            Background="#26262E" BorderBrush="#3A3B46" BorderThickness="1">
+      <StackPanel Spacing="10" MinWidth="220">
+        <TextBlock Text="{Binding #Root.Text}" HorizontalAlignment="Center" FontWeight="SemiBold" />
+        <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>
