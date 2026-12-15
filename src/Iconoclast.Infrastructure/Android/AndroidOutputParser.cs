@@ -467,6 +467,51 @@ internal static partial class AndroidOutputParser
         return admins;
     }
 
+    // `dumpsys usagestats`, "Package idle stats" section: one line per package with the time since
+    // Android last counted it as used. Android 8-9 write "lastUsedElapsed=+15d1h41m30s552ms", later
+    // versions "used=+…", and newer ones also "usedByUser=", which leaves out notifications and syncs
+    // and is preferred. Only the first user's line counts.
+    public static Dictionary<string, TimeSpan> ParseAppIdle(string output)
+    {
+        var result = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var inSection = false;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.TrimStart().StartsWith("Package idle stats", StringComparison.Ordinal))
+            {
+                inSection = true;
+                continue;
+            }
+
+            var package = inSection ? AppIdlePackagePattern().Match(line) : Match.Empty;
+            if (!package.Success || result.ContainsKey(package.Groups["package"].Value))
+                continue;
+
+            var fields = AppIdleFieldPattern().Matches(line)
+                .GroupBy(f => f.Groups["key"].Value)
+                .ToDictionary(g => g.Key, g => g.First().Groups["value"].Value, StringComparer.Ordinal);
+            // "never" and other words carry no duration; the next, coarser field still does.
+            var value = new[] { "usedByUser", "lastUsedByUserElapsed", "used", "lastUsedElapsed" }
+                .Select(fields.GetValueOrDefault)
+                .FirstOrDefault(v => v is not null && AppIdleDurationPattern().IsMatch(v));
+            if (value is null)
+                continue;
+
+            result[package.Groups["package"].Value] = value.StartsWith('-') ? TimeSpan.Zero : ParseDuration(value);
+        }
+        return result;
+    }
+
+    [GeneratedRegex(@"^\s+package=(?<package>[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)\s")]
+    private static partial Regex AppIdlePackagePattern();
+
+    [GeneratedRegex(@"(?<key>[A-Za-z]+)=(?<value>\S+)")]
+    private static partial Regex AppIdleFieldPattern();
+
+    [GeneratedRegex(@"^[+-]?\d")]
+    private static partial Regex AppIdleDurationPattern();
+
     // `cmd package query-activities --brief …LAUNCHER`: one "pkg/.Activity" line per match among
     // lines of resolver details. Null when the phone does not know the command (before Android 7).
     public static HashSet<string>? ParseLauncherPackages(string output)

@@ -36,6 +36,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Backup = new BackupViewModel(manager);
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
         DataUse = new DataUseViewModel(manager) { AppOpener = OpenInApps, BackgroundDataSetter = SetBackgroundDataAsync };
+        UnusedApps = new UnusedAppsViewModel(manager) { AppOpener = OpenInApps, Disabler = DisableUnusedAsync };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
         Photos = new PhotosViewModel(manager);
@@ -122,6 +123,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public BackupViewModel Backup { get; }
     public BatteryUseViewModel BatteryUse { get; }
     public DataUseViewModel DataUse { get; }
+    public UnusedAppsViewModel UnusedApps { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
@@ -162,6 +164,25 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         History.SetDevice(device.Serial);
         await DataUse.LoadAsync(device.Serial, _allApps.ToList());
+    });
+
+    [RelayCommand]
+    private Task RefreshUnusedAppsAsync() =>
+        SelectedDevice is { } device ? UnusedApps.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    private Task DisableUnusedAsync(AppRowViewModel row) => RunAsync(async () =>
+    {
+        if (SelectedDevice is not { } device)
+            return;
+
+        var record = await _manager.ApplyAsync(device.Serial, row.ToModel(), ChangeAction.Disable);
+        History.SetDevice(device.Serial);
+        // The app list, and every card built from it, now has to show the app as disabled. Reloading
+        // sets its own status, so the outcome is reported after it.
+        await LoadAppsCoreAsync(device.Serial);
+        StatusMessage = record.Succeeded
+            ? $"Disabled {row.DisplayName}. Undo it from History or enable it in the Apps tab."
+            : $"Could not disable {row.DisplayName}: {record.Detail}";
     });
 
     [RelayCommand]
@@ -593,6 +614,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Messages.Clear();
             BatteryUse.Clear();
             DataUse.Clear();
+            UnusedApps.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -671,6 +693,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _ = Security.ScanAsync(serial, _allApps.ToList());
         _ = BatteryUse.LoadAsync(serial, _allApps.ToList());
         _ = DataUse.LoadAsync(serial, _allApps.ToList());
+        _ = UnusedApps.LoadAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -1,6 +1,7 @@
 using Iconoclast.Application.Network;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Application.Backup;
+using Iconoclast.Application.Diagnostics;
 using Iconoclast.Application.Battery;
 using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Security;
@@ -148,6 +149,10 @@ public sealed class DeviceManager
     public async Task<BatteryUseReport> GetBatteryUseAsync(
         string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
         => BatteryAnalyzer.Analyze(await _device.GetBatteryUsageAsync(serial, ct), apps);
+
+    public async Task<IReadOnlyList<UnusedApp>> GetUnusedAppsAsync(
+        string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
+        => UnusedAppsAnalyzer.Find(await _device.GetAppActivityAsync(serial, ct), apps, DateTime.Now);
 
     public Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
         => _device.GetCleanupReportAsync(serial, ct);

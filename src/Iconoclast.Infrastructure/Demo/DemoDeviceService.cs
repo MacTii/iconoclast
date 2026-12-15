@@ -444,6 +444,28 @@ internal sealed class DemoDeviceService : IDeviceService
     }
 
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
+    // Most apps were used today; a handful were left alone for weeks or years.
+    public Task<AppActivity> GetAppActivityAsync(string serial, CancellationToken ct = default)
+    {
+        var idleDays = new Dictionary<string, double>
+        {
+            ["com.facebook.appmanager"] = 900,
+            ["com.netflix.partner.activation"] = 640,
+            ["com.microsoft.skydrive"] = 143,
+            ["com.google.android.apps.tachyon"] = 96,
+            ["com.spotify.music"] = 47,
+            ["com.miui.msa.global"] = 12,
+        };
+        var sinceLastUse = Seed.ToDictionary(s => s.Package,
+            s => TimeSpan.FromDays(idleDays.GetValueOrDefault(s.Package, 0.2)), StringComparer.Ordinal);
+        return Task.FromResult(new AppActivity(sinceLastUse)
+        {
+            Launchable = Seed.Select(s => s.Package).ToHashSet(StringComparer.Ordinal),
+            FirstInstalled = Seed.ToDictionary(s => s.Package,
+                s => s.Type == AppType.System ? new DateTime(2023, 10, 4) : new DateTime(2025, 2, 17), StringComparer.Ordinal)
+        });
+    }
+
     public Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {
         var uids = DemoUids();

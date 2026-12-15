@@ -271,6 +271,21 @@ internal sealed class AndroidDeviceService : IDeviceService
         return usage with { PackagesByUid = uids, UserDozeExemptions = exemptions };
     }
 
+    public async Task<AppActivity> GetAppActivityAsync(string serial, CancellationToken ct = default)
+    {
+        var sinceLastUse = AndroidOutputParser.ParseAppIdle(await _adb.ShellAsync(serial, "dumpsys usagestats", ct));
+        var launchable = AndroidOutputParser.ParseLauncherPackages(await _adb.ShellAsync(serial,
+            "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1", ct));
+        var packages = PackageDumpParser.ParseAll(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
+        return new AppActivity(sinceLastUse)
+        {
+            Launchable = launchable,
+            FirstInstalled = packages
+                .Where(p => p.Value.FirstInstalled is not null)
+                .ToDictionary(p => p.Key, p => p.Value.FirstInstalled!.Value, StringComparer.Ordinal)
+        };
+    }
+
     private const string SharedStorage = "/sdcard/";
     private const string ThumbnailCache = "/sdcard/DCIM/.thumbnails";
     private const string LargeFileThreshold = "+25M";

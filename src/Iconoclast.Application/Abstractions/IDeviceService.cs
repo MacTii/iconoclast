@@ -77,6 +77,9 @@ public interface IDeviceService
     // Battery use per app since the last full charge, with the uid-to-package map to name them.
     Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default);
 
+    // When each app was last used, which apps can be opened and when they were installed.
+    Task<AppActivity> GetAppActivityAsync(string serial, CancellationToken ct = default);
+
     // What fills shared storage and which files are likely safe to remove; reads only.
     Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default);
 
