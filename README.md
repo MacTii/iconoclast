@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ Iconoclast
+<img src="src/Iconoclast.App/Assets/icon.png" alt="Iconoclast icon" width="96" />
+
+# Iconoclast
 
 **A free, open-source Android manager and debloater driven by ADB.**
 Take back control of a device the manufacturer treats as its own.
