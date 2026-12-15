@@ -85,7 +85,10 @@ public sealed class BatteryUseRowViewModel(BatteryUseRow row, AppRowViewModel? a
 
     public string Name => App?.DisplayName ?? Row.Name;
     public string Detail => App is not null ? Row.PackageName! : IsHardware ? "Hardware and system" : "";
-    public string Amount => Row.MilliampHours > 0 ? $"{Row.MilliampHours:0} mAh · {BatteryUseViewModel.Percent(Row.Share)}" : "—";
+    // Short sessions give fractions of a mAh, which would all round to a misleading "0 mAh".
+    public string Amount => Row.MilliampHours > 0
+        ? $"{Row.MilliampHours.ToString(Row.MilliampHours < 10 ? "0.0" : "0", CultureInfo.InvariantCulture)} mAh · {BatteryUseViewModel.Percent(Row.Share)}"
+        : "—";
     public double Percent => Row.Share * 100;
     public string Notes => string.Join(" · ", Row.Notes);
     public bool HasNotes => Row.Notes.Count > 0;
