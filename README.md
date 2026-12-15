@@ -21,6 +21,10 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Privacy tab · which apps can reach location, microphone, contacts, SMS…, with one-click revoke</sub>
 
+![Iconoclast — security review](docs/screenshot-security.png)
+
+<sub>Security tab · apps with the access stalkerware and banking trojans rely on, and weak phone settings</sub>
+
 ![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
 
 <sub>Dashboard · full device specification with RAM / storage / battery meters</sub>
@@ -85,6 +89,7 @@ Organized into tabs: **Dashboard · Apps · Files · Photos · Screen · Console
 - 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
 - 🛡️ **Revoke / grant permissions** — take a runtime permission (microphone, location, contacts…) away from an app with one click, logged and undoable from History like any other change. **Force stop** a running app from the same panel.
 - 🕵️ **Privacy review** — one screen for the whole phone: how many apps can reach your location, microphone, camera, contacts, SMS, calls, calendar and files, or hold special access (draw over other apps, install apps, read usage). Click a category to list those apps, pick one to see exactly what it holds and revoke it on the spot.
+- 🛡️ **Security review** — flags user-installed apps that hold the powers malware depends on (accessibility access, device administrator, reading all notifications, reading SMS or the call log without being the messaging app), apps hidden from the home screen that still hold sensitive permissions, and apps from outside Google Play; plus root, an outdated security patch, unencrypted storage and Play Protect scanning switched off. It is **not an antivirus** (there are no malware signatures) and it changes nothing: each finding links to the app, where it can be disabled, removed or have permissions revoked.
 - 📲 **Install APKs** — drop an `.apk` on the window (or a folder saved by *Back up APK…*, base + splits together) or use *Install APK…*. Iconoclast reads the app's name and version from the file and asks before installing. A new app can be uninstalled again from History; replacing an installed app keeps its data but cannot be undone, since Android refuses downgrades.
 - 💾 **APK backup** — copy the APKs of the highlighted or ticked apps (base + splits) to the PC before removing them, so they can be reinstalled even after a factory reset.
 - 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
@@ -173,6 +178,7 @@ Invariants:
 - [x] Phone-wide privacy review by permission category
 - [x] Install APKs (drag and drop, split APKs included)
 - [x] Single-file Windows build published with each release
+- [x] Security review (stalkerware traits, root, patch level, Play Protect)
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

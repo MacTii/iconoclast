@@ -2,6 +2,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Application.Abstractions;
 
@@ -88,6 +89,9 @@ public interface IDeviceService
 
     // Version, install dates and permissions as the package manager reports them.
     Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default);
+
+    // Everything the security review looks at, read in one pass.
+    Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default);
 
     // Every app's permissions in one go, keyed by package name: the data behind the privacy review.
     Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default);

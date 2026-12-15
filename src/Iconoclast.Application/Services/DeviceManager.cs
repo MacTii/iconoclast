@@ -1,9 +1,11 @@
 using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Security;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Application.Services;
 
@@ -86,6 +88,14 @@ public sealed class DeviceManager
 
     public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
         => _device.GetAppDetailsAsync(serial, package, ct);
+
+    // Read-only, like everything else in the security review: it suggests, the user decides.
+    public async Task<IReadOnlyList<SecurityFinding>> ScanSecurityAsync(
+        string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
+    {
+        var snapshot = await _device.GetSecuritySnapshotAsync(serial, ct);
+        return SecurityAnalyzer.Analyze(snapshot, apps, DateOnly.FromDateTime(DateTime.Now));
+    }
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
         => _device.GetAllPermissionsAsync(serial, ct);

@@ -30,6 +30,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
+        Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -99,6 +100,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public AppDetailsViewModel Details { get; }
     public PrivacyViewModel Privacy { get; }
     public ApkInstallViewModel Install { get; }
+    public SecurityViewModel Security { get; }
+
+    // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
+    [ObservableProperty] private int _selectedTabIndex;
+    private const int AppsTabIndex = 1;
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -106,6 +112,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     // A closed panel skips the dumpsys round trips; reopening it loads the current row.
     partial void OnShowDetailsChanged(bool value) => ShowDetailsOfSelection();
+
+    private void OpenInApps(AppRowViewModel app)
+    {
+        SearchText = app.PackageName;
+        SelectedApp = Apps.FirstOrDefault(r => r.PackageName == app.PackageName);
+        ShowDetails = true;
+        SelectedTabIndex = AppsTabIndex;
+    }
+
+    [RelayCommand]
+    private Task ScanSecurityAsync() =>
+        SelectedDevice is { } device ? Security.ScanAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
 
     private void ShowDetailsOfSelection() =>
         _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null || !ShowDetails ? null : SelectedApp);
@@ -517,6 +535,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             SelectedCount = 0;
             PackageCount = 0;
             Privacy.Clear();
+            Security.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
@@ -569,6 +588,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusMessage = $"Loaded {_allApps.Count} packages.";
         _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
         _ = Privacy.LoadAsync(serial, _allApps.ToList());
+        _ = Security.ScanAsync(serial, _allApps.ToList());
     }
 
     private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

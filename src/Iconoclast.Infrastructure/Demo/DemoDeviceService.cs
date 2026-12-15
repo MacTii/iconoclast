@@ -3,6 +3,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Infrastructure.Demo;
 
@@ -210,10 +211,11 @@ internal sealed class DemoDeviceService : IDeviceService
         ["com.google.android.googlequicksearchbox"] = ["ACCESS_FINE_LOCATION", "RECORD_AUDIO", "READ_CONTACTS", "READ_CALENDAR", "PACKAGE_USAGE_STATS"],
         ["com.android.chrome"] = ["ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO"],
         ["com.spotify.music"] = ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE"],
-        ["com.whatsapp"] = ["READ_CONTACTS", "CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "READ_SMS", "READ_PHONE_STATE"],
+        ["com.whatsapp"] = ["READ_CONTACTS", "CAMERA", "RECORD_AUDIO", "ACCESS_FINE_LOCATION", "READ_PHONE_STATE"],
         ["com.miui.analytics"] = ["READ_PHONE_STATE", "ACCESS_COARSE_LOCATION"],
         ["com.miui.msa.global"] = ["SYSTEM_ALERT_WINDOW", "READ_PHONE_STATE"],
-        ["com.android.phone"] = ["CALL_PHONE", "READ_CONTACTS", "READ_CALL_LOG", "SEND_SMS"]
+        ["com.android.phone"] = ["CALL_PHONE", "READ_CONTACTS", "READ_CALL_LOG", "SEND_SMS"],
+        [SideloadedDemoApp] = ["READ_SMS", "RECEIVE_SMS", "ACCESS_FINE_LOCATION", "RECORD_AUDIO", "SYSTEM_ALERT_WINDOW"]
     };
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
@@ -239,7 +241,7 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
-    public Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
+    public async Task<AppDetails> GetAppDetailsAsync(string serial, string package, CancellationToken ct = default)
     {
         const string p = "android.permission.";
         var details = new AppDetails
@@ -250,7 +252,7 @@ internal sealed class DemoDeviceService : IDeviceService
             TargetSdk = 34,
             FirstInstalled = new DateTime(2026, 1, 12, 9, 30, 0),
             LastUpdated = new DateTime(2026, 11, 28, 18, 4, 0),
-            Installer = "com.android.vending",
+            Installer = package == SideloadedDemoApp ? null : "com.android.vending",
             MemoryBytes = 184L * 1024 * 1024,
             Permissions =
             [
@@ -265,12 +267,37 @@ internal sealed class DemoDeviceService : IDeviceService
             ]
         };
 
-        return Task.FromResult(details with
+        // Apps with a privacy profile show that same profile here, so the panel agrees with the
+        // Privacy and Security tabs; the rest share the generic list.
+        if ((await GetAllPermissionsAsync(serial, ct)).TryGetValue(package, out var profile))
+            return details with { Permissions = [.. profile, .. details.Permissions.Where(x => !x.IsSensitive)] };
+
+        return details with
         {
             Permissions = details.Permissions
                 .Select(x => _grants.TryGetValue((package, x.Name), out var granted) ? x with { Granted = granted } : x)
                 .ToList()
-        });
+        };
+    }
+
+    public async Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default)
+    {
+        var permissions = await GetAllPermissionsAsync(serial, ct);
+        return new SecuritySnapshot
+        {
+            SecurityPatch = "2026-11-01",
+            Encrypted = true,
+            AppVerificationOn = true,
+            DefaultSmsApp = "com.google.android.apps.messaging",
+            AccessibilityServices = new HashSet<string> { SideloadedDemoApp },
+            NotificationListeners = new HashSet<string> { SideloadedDemoApp },
+            LauncherPackages = Seed.Select(s => s.Package).Where(p => p != SideloadedDemoApp).ToHashSet(),
+            Packages = Seed.ToDictionary(s => s.Package, s => new AppDetails
+            {
+                Installer = s.Type == AppType.User && s.Package != SideloadedDemoApp ? "com.android.vending" : null,
+                Permissions = permissions.GetValueOrDefault(s.Package) ?? []
+            })
+        };
     }
 
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)
@@ -335,6 +362,8 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
+    private const string SideloadedDemoApp = "com.fastboost.batterysaver";
+
     private static readonly (string Package, string Label, AppType Type, AppState State)[] Seed =
     [
         ("com.facebook.katana", "Facebook", AppType.User, AppState.Enabled),
@@ -355,5 +384,7 @@ internal sealed class DemoDeviceService : IDeviceService
         ("com.android.systemui", "System UI", AppType.System, AppState.Enabled),
         ("com.android.settings", "Settings", AppType.System, AppState.Enabled),
         ("com.android.phone", "Phone", AppType.System, AppState.Enabled),
+        // Fictional, so the security review has something to show without casting a real app as malware.
+        (SideloadedDemoApp, "Battery Saver Pro", AppType.User, AppState.Enabled),
     ];
 }

@@ -4,6 +4,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Security;
 using Iconoclast.Infrastructure.Adb;
 
 namespace Iconoclast.Infrastructure.Android;
@@ -403,6 +404,48 @@ internal sealed class AndroidDeviceService : IDeviceService
         var details = PackageDumpParser.Parse(await _adb.ShellAsync(serial, $"dumpsys package {name}", ct));
         var memoryKb = AndroidOutputParser.ParseMemInfoTotalKb(await _adb.ShellAsync(serial, $"dumpsys meminfo {name}", ct));
         return details with { MemoryBytes = memoryKb * 1024 };
+    }
+
+    public async Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default)
+    {
+        Task<string> Shell(string command) => _adb.ShellAsync(serial, command, ct);
+
+        var props = AndroidOutputParser.ParseKeyValueLines(await Shell(
+            "echo patch=$(getprop ro.build.version.security_patch); echo crypto=$(getprop ro.crypto.state); " +
+            "echo debuggable=$(getprop ro.debuggable); echo verifier=$(settings get global package_verifier_enable); " +
+            "echo sms=$(settings get secure sms_default_application)"));
+        // Any su on the usual paths counts; an app reaching it is all rooting takes.
+        var su = await Shell("ls /system/xbin/su /system/bin/su /sbin/su /su/bin/su 2>/dev/null");
+
+        return new SecuritySnapshot
+        {
+            SecurityPatch = NullIfEmpty(props.GetValueOrDefault("patch")),
+            Encrypted = props.GetValueOrDefault("crypto") switch
+            {
+                "encrypted" => true,
+                "unencrypted" => false,
+                _ => null
+            },
+            Rooted = su.Trim().Length > 0 || props.GetValueOrDefault("debuggable") == "1",
+            // Unset means the default, which is on.
+            AppVerificationOn = props.GetValueOrDefault("verifier") switch
+            {
+                "0" => false,
+                "1" => true,
+                _ => null
+            },
+            DefaultSmsApp = NullIfEmpty(props.GetValueOrDefault("sms")),
+            AccessibilityServices = AndroidOutputParser.ParseComponentList(
+                await Shell("settings get secure enabled_accessibility_services")),
+            NotificationListeners = AndroidOutputParser.ParseComponentList(
+                await Shell("settings get secure enabled_notification_listeners")),
+            DeviceAdmins = AndroidOutputParser.ParseDeviceAdmins(await Shell("dumpsys device_policy")),
+            LauncherPackages = AndroidOutputParser.ParseLauncherPackages(await Shell(
+                "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1")),
+            Packages = PackageDumpParser.ParseAll(await Shell("dumpsys package packages"))
+        };
+
+        static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) || value == "null" ? null : value.Trim();
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)

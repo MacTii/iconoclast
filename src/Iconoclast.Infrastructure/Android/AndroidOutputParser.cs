@@ -78,6 +78,80 @@ internal static partial class AndroidOutputParser
         return null;
     }
 
+    // "key=value" per line, as printed by a chain of `echo key=$(…)`. The value keeps any '='.
+    public static Dictionary<string, string> ParseKeyValueLines(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split('=', 2))
+            .Where(parts => parts.Length == 2)
+            .GroupBy(parts => parts[0], StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First()[1].Trim(), StringComparer.Ordinal);
+
+    // `settings get secure enabled_accessibility_services` (and the notification-listener
+    // setting): "pkg/.Service:pkg2/pkg2.Other", or "null" when none is enabled.
+    public static HashSet<string> ParseComponentList(string output)
+    {
+        var value = output.Trim();
+        if (value.Length == 0 || value == "null")
+            return [];
+        return value.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(component => component.Split('/')[0])
+            .Where(package => PackageNamePattern().IsMatch(package))
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    // `dumpsys device_policy`: active admins are the component lines indented under an
+    // "Enabled Device Admins (User N, …):" header; other sections also print components.
+    public static HashSet<string> ParseDeviceAdmins(string output)
+    {
+        var admins = new HashSet<string>(StringComparer.Ordinal);
+        int? sectionIndent = null;
+        foreach (var line in output.Split('\n'))
+        {
+            var indent = line.Length - line.TrimStart().Length;
+            if (line.TrimStart().StartsWith("Enabled Device Admins", StringComparison.Ordinal))
+            {
+                sectionIndent = indent;
+                continue;
+            }
+            if (sectionIndent is not { } header || line.Trim().Length == 0)
+                continue;
+            if (indent <= header)
+            {
+                sectionIndent = null;
+                continue;
+            }
+            if (AdminComponentPattern().Match(line) is { Success: true } m)
+                admins.Add(m.Groups["package"].Value);
+        }
+        return admins;
+    }
+
+    // `cmd package query-activities --brief …LAUNCHER`: one "pkg/.Activity" line per match among
+    // lines of resolver details. Null when the phone does not know the command (before Android 7).
+    public static HashSet<string>? ParseLauncherPackages(string output)
+    {
+        if (output.Contains("Unknown command", StringComparison.OrdinalIgnoreCase) ||
+            output.Contains("Error", StringComparison.Ordinal))
+            return null;
+
+        var packages = output.Split('\n')
+            .Select(l => LauncherComponentPattern().Match(l))
+            .Where(m => m.Success)
+            .Select(m => m.Groups["package"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        // An empty answer is a phone that printed something else, not a phone with no apps.
+        return packages.Count == 0 ? null : packages;
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$")]
+    private static partial Regex PackageNamePattern();
+
+    [GeneratedRegex(@"^\s+(?<package>[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)/[\w.$]+:\s*$")]
+    private static partial Regex AdminComponentPattern();
+
+    [GeneratedRegex(@"^\s*(?<package>[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)/[\w.$]+\s*$")]
+    private static partial Regex LauncherComponentPattern();
+
     // adb install reports its outcome in text: a "Success" line, or "Failure [INSTALL_FAILED_…]"
     // (sometimes prefixed "adb: failed to install x.apk:"). Returns the reason, or null on success.
     // Output with neither is a failure too, e.g. adb's own error for a missing file.
