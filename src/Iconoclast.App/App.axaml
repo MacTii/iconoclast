@@ -2,6 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Iconoclast.App.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Fluent's 24px headers stop fitting one row at eleven tabs; wrapping pushes content down. -->
+    <x:Double x:Key="TabItemHeaderFontSize">20</x:Double>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />

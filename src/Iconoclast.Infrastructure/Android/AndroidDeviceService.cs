@@ -4,6 +4,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Messaging;
 using Iconoclast.Domain.Security;
 using Iconoclast.Infrastructure.Adb;
 
@@ -404,6 +405,40 @@ internal sealed class AndroidDeviceService : IDeviceService
         var details = PackageDumpParser.Parse(await _adb.ShellAsync(serial, $"dumpsys package {name}", ct));
         var memoryKb = AndroidOutputParser.ParseMemInfoTotalKb(await _adb.ShellAsync(serial, $"dumpsys meminfo {name}", ct));
         return details with { MemoryBytes = memoryKb * 1024 };
+    }
+
+    // SMS "type" column: 1 is the inbox; the rest are sent, drafts, outbox, failed and queued.
+    private const string SmsInbox = "1";
+    private static readonly string[] SmsProjection = ["address", "date", "type", "body"];
+    private static readonly string[] ContactProjection = ["data1", "display_name"];
+
+    public async Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default)
+    {
+        var rows = await QueryContentAsync(serial, "content://sms", SmsProjection, ct);
+        return rows?
+            .Where(r => !string.IsNullOrEmpty(r["address"]) && long.TryParse(r["date"], out _))
+            .Select(r => new SmsMessage(
+                r["address"]!,
+                DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(r["date"]!)).ToLocalTime(),
+                r["type"] == SmsInbox,
+                r["body"] ?? ""))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default)
+    {
+        var rows = await QueryContentAsync(serial, "content://com.android.contacts/data/phones", ContactProjection, ct);
+        return rows?
+            .Where(r => !string.IsNullOrWhiteSpace(r["data1"]))
+            .Select(r => new PhoneContact(r["display_name"] ?? r["data1"]!, r["data1"]!))
+            .ToList();
+    }
+
+    private async Task<List<Dictionary<string, string?>>?> QueryContentAsync(
+        string serial, string uri, IReadOnlyList<string> projection, CancellationToken ct)
+    {
+        var output = await _adb.ShellAsync(serial, $"content query --uri {uri} --projection {string.Join(':', projection)}", ct);
+        return AndroidOutputParser.IsContentAccessDenied(output) ? null : AndroidOutputParser.ParseContentRows(output, projection);
     }
 
     public async Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default)

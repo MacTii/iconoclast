@@ -1,10 +1,12 @@
 using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Security;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Messaging;
 using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Application.Services;
@@ -96,6 +98,21 @@ public sealed class DeviceManager
         var snapshot = await _device.GetSecuritySnapshotAsync(serial, ct);
         return SecurityAnalyzer.Analyze(snapshot, apps, DateOnly.FromDateTime(DateTime.Now));
     }
+
+    // Read-only and local: texts and contacts are analysed on this computer and never stored.
+    public async Task<MessagesReport> ScanMessagesAsync(string serial, CancellationToken ct = default)
+    {
+        var texts = await _device.GetTextMessagesAsync(serial, ct);
+        var contacts = await _device.GetContactsAsync(serial, ct);
+        var findings = MessageAnalyzer.Analyze(texts ?? [], contacts ?? []);
+        return new MessagesReport(texts?.Count, contacts?.Count, findings);
+    }
+
+    public Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default)
+        => _device.GetTextMessagesAsync(serial, ct);
+
+    public Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default)
+        => _device.GetContactsAsync(serial, ct);
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
         => _device.GetAllPermissionsAsync(serial, ct);

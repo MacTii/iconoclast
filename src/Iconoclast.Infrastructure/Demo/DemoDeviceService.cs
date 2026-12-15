@@ -3,6 +3,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Messaging;
 using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Infrastructure.Demo;
@@ -298,6 +299,42 @@ internal sealed class DemoDeviceService : IDeviceService
                 Permissions = permissions.GetValueOrDefault(s.Package) ?? []
             })
         };
+    }
+
+    // Fictional people and scams: UK 07700 900xxx is reserved for drama, the rest are made up.
+    public Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.Now;
+        IReadOnlyList<SmsMessage> texts =
+        [
+            new("+447700900123", now.AddHours(-3), true,
+                "Your parcel could not be delivered. Pay the 1.99 redelivery fee within 24h: bit.ly/3pkgFee"),
+            new("+48511222333", now.AddDays(-1), true,
+                "Your bank account will be suspended today. Confirm your details at secure-bank-login.top"),
+            new("+48512000111", now.AddDays(-2), true,
+                "Hi, it's Kate, this is my new number. Photos from the weekend: www.photo-share.site/k7"),
+            new("+48600100200", now.AddDays(-2).AddHours(4), true, "Dinner at 6? Recipe: www.example.com/soup"),
+            new("MyBank", now.AddDays(-4), true, "Your one-time code is 482913. Never share it with anyone."),
+            new("7255", now.AddDays(-9), false, "YES"),
+            new("7255", now.AddDays(-16), false, "YES"),
+            new("+48600100200", now.AddDays(-3), false, "See you on Sunday!")
+        ];
+        return Task.FromResult<IReadOnlyList<SmsMessage>?>(texts);
+    }
+
+    public Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default)
+    {
+        IReadOnlyList<PhoneContact> contacts =
+        [
+            new("Mum", "+48 600 100 200"),
+            new("Anna Nowak", "+48 601 234 567"),
+            new("Anna (work)", "601 234 567"),
+            new("Tom", "+48 602 345 678"),
+            new("Tom", "602345678"),
+            new("Dentist", "+48 22 123 45 67"),
+            new("Sailing club sat phone", "+882 1612 3456")
+        ];
+        return Task.FromResult<IReadOnlyList<PhoneContact>?>(contacts);
     }
 
     public Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)

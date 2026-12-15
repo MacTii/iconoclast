@@ -2,6 +2,7 @@ using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Domain.Files;
+using Iconoclast.Domain.Messaging;
 using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Application.Abstractions;
@@ -92,6 +93,10 @@ public interface IDeviceService
 
     // Everything the security review looks at, read in one pass.
     Task<SecuritySnapshot> GetSecuritySnapshotAsync(string serial, CancellationToken ct = default);
+
+    // Null when the phone refuses ADB access to the store: Android 10+ usually guards SMS this way.
+    Task<IReadOnlyList<SmsMessage>?> GetTextMessagesAsync(string serial, CancellationToken ct = default);
+    Task<IReadOnlyList<PhoneContact>?> GetContactsAsync(string serial, CancellationToken ct = default);
 
     // Every app's permissions in one go, keyed by package name: the data behind the privacy review.
     Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default);

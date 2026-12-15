@@ -192,6 +192,50 @@ public partial class MainWindow : Window
         vm.StatusMessage = $"Selection saved to {path}.";
     }
 
+    private static readonly FilePickerFileType VCardFileType = new("Contacts (vCard)") { Patterns = ["*.vcf"] };
+    private static readonly FilePickerFileType CsvFileType = new("Spreadsheet (CSV)") { Patterns = ["*.csv"] };
+
+    private void ExportContacts_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        ExportMessagesData("contacts", "contacts.vcf", VCardFileType, (vm, serial) => vm.Messages.ExportContactsAsync(serial));
+
+    private void ExportTexts_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        ExportMessagesData("texts", "texts.csv", CsvFileType, (vm, serial) => vm.Messages.ExportTextsAsync(serial));
+
+    // The phone is read before the file is picked, so a phone that refuses access never leaves an empty file.
+    private async void ExportMessagesData(string what, string fileName, FilePickerFileType type,
+        Func<MainWindowViewModel, string, Task<string?>> read)
+    {
+        if (DataContext is not MainWindowViewModel { SelectedDevice: { } device } vm)
+            return;
+
+        try
+        {
+            if (await read(vm, device.Serial) is not { } content)
+            {
+                vm.StatusMessage = $"This phone does not let ADB read its {what}.";
+                return;
+            }
+
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = $"Export {what}",
+                SuggestedFileName = fileName,
+                DefaultExtension = type.Patterns![0][2..],
+                FileTypeChoices = [type]
+            });
+            if (file?.TryGetLocalPath() is not { } path)
+                return;
+
+            // With a BOM, Excel opens Polish and other non-ASCII text as UTF-8 instead of guessing.
+            await File.WriteAllTextAsync(path, content, new System.Text.UTF8Encoding(true));
+            vm.StatusMessage = $"Saved {what} to {path}.";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusMessage = $"Export failed: {ex.Message}";
+        }
+    }
+
     private async void ImportSelection_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm)

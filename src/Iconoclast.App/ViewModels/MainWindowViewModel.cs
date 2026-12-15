@@ -31,6 +31,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
         Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
+        Messages = new MessagesViewModel(manager);
         Files = new FilesViewModel(manager);
         Photos = new PhotosViewModel(manager);
         Screen = new ScreenViewModel(manager);
@@ -101,6 +102,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public PrivacyViewModel Privacy { get; }
     public ApkInstallViewModel Install { get; }
     public SecurityViewModel Security { get; }
+    public MessagesViewModel Messages { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
@@ -124,6 +126,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task ScanSecurityAsync() =>
         SelectedDevice is { } device ? Security.ScanAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ScanMessagesAsync() =>
+        SelectedDevice is { } device ? Messages.ScanAsync(device.Serial) : Task.CompletedTask;
 
     private void ShowDetailsOfSelection() =>
         _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null || !ShowDetails ? null : SelectedApp);
@@ -536,6 +542,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             PackageCount = 0;
             Privacy.Clear();
             Security.Clear();
+            Messages.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";

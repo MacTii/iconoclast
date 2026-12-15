@@ -86,6 +86,55 @@ internal static partial class AndroidOutputParser
             .GroupBy(parts => parts[0], StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First()[1].Trim(), StringComparer.Ordinal);
 
+    // `content query --projection a:b:c`: "Row: N a=…, b=…, c=…" per row, "No result found." when
+    // empty. Values are not escaped, so a field is read up to ", <next field>=" and the last one to
+    // the end of the row, continuation lines included: put the free-text field (an SMS body, a
+    // contact name) last in the projection.
+    public static List<Dictionary<string, string?>> ParseContentRows(string output, IReadOnlyList<string> projection)
+    {
+        var rows = new List<string>();
+        foreach (var line in output.Replace("\r\n", "\n").Split('\n'))
+        {
+            if (ContentRowPattern().Match(line) is { Success: true } m)
+                rows.Add(line[m.Length..]);
+            else if (rows.Count > 0)
+                rows[^1] += "\n" + line;
+        }
+
+        var result = new List<Dictionary<string, string?>>();
+        foreach (var row in rows)
+        {
+            var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+            var position = 0;
+            for (var i = 0; i < projection.Count && position >= 0; i++)
+            {
+                var prefix = projection[i] + "=";
+                if (string.CompareOrdinal(row, position, prefix, 0, prefix.Length) != 0)
+                    break;
+                position += prefix.Length;
+
+                var end = i + 1 < projection.Count ? row.IndexOf($", {projection[i + 1]}=", position, StringComparison.Ordinal) : row.Length;
+                if (end < 0)
+                    break;
+                var value = row[position..end].TrimEnd('\n');
+                values[projection[i]] = value == "NULL" ? null : value;
+                position = end + 2;
+            }
+            if (values.Count == projection.Count)
+                result.Add(values);
+        }
+        return result;
+    }
+
+    // A content provider that refuses the shell user answers with an exception instead of rows.
+    public static bool IsContentAccessDenied(string output) =>
+        output.Contains("Permission Denial", StringComparison.Ordinal) ||
+        output.Contains("SecurityException", StringComparison.Ordinal) ||
+        output.Contains("Error while accessing provider", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"^Row: \d+ ")]
+    private static partial Regex ContentRowPattern();
+
     // `settings get secure enabled_accessibility_services` (and the notification-listener
     // setting): "pkg/.Service:pkg2/pkg2.Other", or "null" when none is enabled.
     public static HashSet<string> ParseComponentList(string output)
