@@ -503,14 +503,15 @@ internal sealed class DemoDeviceService : IDeviceService
         var idleDays = new Dictionary<string, double>
         {
             ["com.facebook.appmanager"] = 900,
-            ["com.netflix.partner.activation"] = 640,
             ["com.microsoft.skydrive"] = 143,
             ["com.google.android.apps.tachyon"] = 96,
             ["com.spotify.music"] = 47,
             ["com.miui.msa.global"] = 12,
         };
         var sinceLastUse = Seed.ToDictionary(s => s.Package,
-            s => TimeSpan.FromDays(idleDays.GetValueOrDefault(s.Package, 0.2)), StringComparer.Ordinal);
+            s => (TimeSpan?)TimeSpan.FromDays(idleDays.GetValueOrDefault(s.Package, 0.2)), StringComparer.Ordinal);
+        // An app installed and never opened since.
+        sinceLastUse["com.netflix.partner.activation"] = null;
         return Task.FromResult(new AppActivity(sinceLastUse)
         {
             Launchable = Seed.Select(s => s.Package).ToHashSet(StringComparer.Ordinal),

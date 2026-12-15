@@ -126,4 +126,26 @@ public class DataUsageTests
             File.Delete(db);
         }
     }
+
+    // Android 16 numbers the network type (0 mobile, 1 Wi-Fi) and adds "op=" to each bucket.
+    [Fact]
+    public void ParseNetstatsUid_ReadsNumericNetworkTypes()
+    {
+        const string android16 = """
+            UID stats:
+              Pending bytes: 1037359
+              Complete history:
+              ident=[{type=0, ratType=0, subscriberId=X, metered=true, defaultNetwork=true, subId=1, transports={0}}] uid=10200 set=DEFAULT tag=0x0
+                NetworkStatsHistory: bucketDuration=7200
+                  st=1796184000 rb=1000 rp=2 tb=24 tp=1 op=0
+              ident=[{type=1, ratType=-1, wifiNetworkKey=X, metered=false, defaultNetwork=true, transports={1}}] uid=10200 set=FOREGROUND tag=0x0
+                NetworkStatsHistory: bucketDuration=7200
+                  st=1796184000 rb=5000 rp=9 tb=100 tp=3 op=0
+            """;
+
+        var traffic = AndroidOutputParser.ParseNetstatsUid(android16, DateTimeOffset.FromUnixTimeSeconds(1796000000));
+
+        Assert.Contains(traffic, t => t is { Uid: 10200, Network: NetworkKind.Mobile, Foreground: false, Bytes: 1024 });
+        Assert.Contains(traffic, t => t is { Uid: 10200, Network: NetworkKind.Wifi, Foreground: true, Bytes: 5100 });
+    }
 }

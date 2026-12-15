@@ -76,7 +76,12 @@ public sealed class UnusedAppRowViewModel(UnusedApp unused, AppRowViewModel app)
     public string Name => App.DisplayName;
     public string Detail => App.PackageName;
     public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
-    public string UnusedFor => $"Not used for {Format(unused.Unused)}";
+    public string UnusedFor => unused switch
+    {
+        { NoUseOnRecord: true, InstallDateKnown: false } => "No use on record",
+        { NoUseOnRecord: true } => $"No use on record; installed {Format(unused.Unused)} ago",
+        _ => $"Not used for {Format(unused.Unused)}"
+    };
 
     private static string Format(TimeSpan span) => span.TotalDays switch
     {

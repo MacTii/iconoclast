@@ -262,16 +262,17 @@ internal static partial class AndroidOutputParser
         return totals.Select(kv => new UidTraffic(kv.Key.Uid, kv.Key.Network, kv.Key.Foreground, kv.Value)).ToList();
     }
 
+    // Android 16 writes the type as ConnectivityManager's number: 0 is mobile, 1 is Wi-Fi.
     private static NetworkKind NetworkOf(string type) => type switch
     {
-        "WIFI" => NetworkKind.Wifi,
-        "MOBILE" => NetworkKind.Mobile,
+        "WIFI" or "1" => NetworkKind.Wifi,
+        "MOBILE" or "0" => NetworkKind.Mobile,
         _ => NetworkKind.Other
     };
 
     // The identity can list several networks ("[{type=MOBILE, ...}, {...}]"); the first one's type
     // is the network kind, the same for all of them.
-    [GeneratedRegex(@"^ident=\[\{type=(?<type>[A-Z_]+).*\buid=(?<uid>-?\d+) set=(?<set>[A-Z_]+) tag=(?<tag>0x[0-9a-f]+)")]
+    [GeneratedRegex(@"^ident=\[\{type=(?<type>[A-Z_0-9]+).*\buid=(?<uid>-?\d+) set=(?<set>[A-Z_]+) tag=(?<tag>0x[0-9a-f]+)")]
     private static partial Regex NetstatsIdentPattern();
 
     [GeneratedRegex(@"^st=(?<st>\d+) rb=(?<rb>\d+) rp=\d+ tb=(?<tb>\d+)")]
@@ -550,18 +551,21 @@ internal static partial class AndroidOutputParser
     [GeneratedRegex(@"\(\s*(?<kb>\d[\d,. ]*)K cached pss")]
     private static partial Regex MemCachedPattern();
 
-    // `dumpsys usagestats`, "Package idle stats" section: one line per package with the time since
-    // Android last counted it as used. Android 8-9 write "lastUsedElapsed=+15d1h41m30s552ms", later
-    // versions "used=+…", and newer ones also "usedByUser=", which leaves out notifications and syncs
-    // and is preferred. Only the first user's line counts.
-    public static Dictionary<string, TimeSpan> ParseAppIdle(string output)
+    // `dumpsys usagestats`, the app-standby section ("Package idle stats" up to Android 9, "User 0 App
+    // Standby States" later): one line per package with the time since Android last counted it as
+    // used. Android 8-9 write "lastUsedElapsed=+15d1h41m30s552ms", later versions "used=+…" and
+    // "usedByUser=", which leaves out notifications and syncs and is preferred. "<uninitialized>"
+    // means no use on record and becomes null. Only the first user's line counts.
+    public static Dictionary<string, TimeSpan?> ParseAppIdle(string output)
     {
-        var result = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var result = new Dictionary<string, TimeSpan?>(StringComparer.Ordinal);
         var inSection = false;
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
-            if (line.TrimStart().StartsWith("Package idle stats", StringComparison.Ordinal))
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("Package idle stats", StringComparison.Ordinal) ||
+                trimmed.EndsWith("App Standby States:", StringComparison.Ordinal))
             {
                 inSection = true;
                 continue;
@@ -574,14 +578,14 @@ internal static partial class AndroidOutputParser
             var fields = AppIdleFieldPattern().Matches(line)
                 .GroupBy(f => f.Groups["key"].Value)
                 .ToDictionary(g => g.Key, g => g.First().Groups["value"].Value, StringComparer.Ordinal);
+            var keys = new[] { "usedByUser", "lastUsedByUserElapsed", "used", "lastUsedElapsed" };
             // "never" and other words carry no duration; the next, coarser field still does.
-            var value = new[] { "usedByUser", "lastUsedByUserElapsed", "used", "lastUsedElapsed" }
-                .Select(fields.GetValueOrDefault)
+            var value = keys.Select(fields.GetValueOrDefault)
                 .FirstOrDefault(v => v is not null && AppIdleDurationPattern().IsMatch(v));
-            if (value is null)
-                continue;
-
-            result[package.Groups["package"].Value] = value.StartsWith('-') ? TimeSpan.Zero : ParseDuration(value);
+            if (value is not null)
+                result[package.Groups["package"].Value] = value.StartsWith('-') ? TimeSpan.Zero : ParseDuration(value);
+            else if (keys.Any(k => fields.GetValueOrDefault(k) == "<uninitialized>"))
+                result[package.Groups["package"].Value] = null;
         }
         return result;
     }
