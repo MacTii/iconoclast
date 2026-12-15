@@ -35,8 +35,12 @@ public sealed partial class BackupViewModel : ObservableObject
 
         IsRunning = true;
         _cts = new CancellationTokenSource();
+        // Progress<T> posts each report to the UI thread, so the last one can land after the backup
+        // has returned and overwrite the summary; reports that arrive once it is over are dropped.
         var progress = new Progress<BackupProgress>(p =>
         {
+            if (!IsRunning)
+                return;
             IsIndeterminate = p.Total <= 1;
             Percent = p.Total > 0 ? 100.0 * p.Done / p.Total : 0;
             Status = p.Total > 1 ? $"{p.Step}: {p.Done} of {p.Total}…" : $"{p.Step}…";
@@ -46,6 +50,7 @@ public sealed partial class BackupViewModel : ObservableObject
         {
             var result = await _manager.BackupAsync(serial, deviceName, apps.Select(a => a.ToModel()).ToList(), root,
                 new BackupOptions(Photos, Contacts, Texts, AppList), progress, _cts.Token);
+            IsRunning = false;
             LastFolder = result.Folder;
             var photos = Photos
                 ? $" Photos: {result.FilesCopied} new ({FileSizeConverter.Format(result.BytesCopied)}), {result.FilesAlreadyThere} already there."
@@ -54,10 +59,12 @@ public sealed partial class BackupViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
+            IsRunning = false;
             Status = "Backup stopped. Files copied so far are kept; running it again continues where it stopped.";
         }
         catch (Exception ex)
         {
+            IsRunning = false;
             Status = $"Backup failed: {ex.Message}";
         }
         finally

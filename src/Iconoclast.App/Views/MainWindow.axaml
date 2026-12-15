@@ -687,7 +687,7 @@
                             <TextBlock Text="{Binding CategoryTitle}" FontSize="11" Opacity="0.6" />
                             <TextBlock Text="{Binding Permission.ShortName}" FontSize="12" Foreground="#FFB74D"
                                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding LastUsed}" FontSize="11" Opacity="0.55" />
+                            <TextBlock Text="{Binding LastUsed}" FontSize="11" Opacity="0.55" IsVisible="{Binding HasLastUsed}" />
                           </StackPanel>
                           <Button Grid.Column="1" Content="Revoke" VerticalAlignment="Center"
                                   FontSize="11" Padding="8,2" MinHeight="0" Margin="8,0,0,0"

@@ -180,7 +180,9 @@ public sealed class PrivacyAccessViewModel(AppPermission permission, PrivacyCate
     public AppPermission Permission { get; } = permission;
     public PrivacyCategory Category { get; } = category;
     public string CategoryTitle => PrivacyCategories.Title(Category);
-    public string LastUsed => lastUsed is { } ago ? $"last used {TimeAgo.Format(ago)}" : "no use on record";
+    public string LastUsed => lastUsed is { } ago ? $"last used {TimeAgo.Format(ago)}"
+        : PrivacyCategories.IsUseRecorded(category) ? "no use on record" : "";
+    public bool HasLastUsed => LastUsed.Length > 0;
 
     // Special access is switched in the phone's Settings; pm revoke only handles runtime grants.
     public bool CanRevoke => Permission.IsRuntime;

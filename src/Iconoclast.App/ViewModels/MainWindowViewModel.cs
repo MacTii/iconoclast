@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -653,7 +654,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var storage = await _manager.GetStorageAsync(serial);
         var memory = await _manager.GetMemoryAsync(serial);
 
-        var temp = battery.TemperatureCelsius is { } c ? $", {c:0.0} °C" : string.Empty;
+        var temp = battery.TemperatureCelsius is { } c
+            ? string.Create(CultureInfo.InvariantCulture, $", {c:0.0} °C") : string.Empty;
         BatterySummary = battery.LevelPercent is { } level
             ? $"{level}%{temp} ({battery.Status ?? "—"}, health: {battery.Health ?? "—"})"
             : "no data";
@@ -763,5 +765,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _ => AppState.Unknown
     };
 
-    private static string Gib(long bytes) => $"{bytes / 1024d / 1024d / 1024d:0.0} GiB";
+    private static string Gib(long bytes) =>
+        string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024d / 1024d / 1024d:0.0} GiB");
 }

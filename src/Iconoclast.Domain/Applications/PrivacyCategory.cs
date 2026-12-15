@@ -95,6 +95,9 @@ public static class PrivacyCategories
     public static PrivacyCategory? OfAppOp(string op) =>
         ByAppOp.TryGetValue(op, out var category) ? category : null;
 
+    // Files and special access have no op mapped here, so "no use on record" would be a false all-clear.
+    public static bool IsUseRecorded(PrivacyCategory category) => ByAppOp.ContainsValue(category);
+
     public static string Title(PrivacyCategory category) => category switch
     {
         PrivacyCategory.Sms => "SMS",

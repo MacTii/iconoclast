@@ -27,7 +27,8 @@ public sealed class FileSizeConverter : IValueConverter
             size /= 1024;
             unit++;
         }
-        return unit == 0 ? $"{bytes} B" : $"{size:0.0} {units[unit]}";
+        // The UI is English throughout, so "153.9 MB" rather than the system's "153,9 MB".
+        return unit == 0 ? $"{bytes} B" : string.Create(CultureInfo.InvariantCulture, $"{size:0.0} {units[unit]}");
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
