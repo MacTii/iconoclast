@@ -1009,8 +1009,8 @@
         </Grid>
       </TabItem>
 
-      <!-- ===================== Messages ===================== -->
-      <TabItem Header="Messages">
+      <!-- ===================== Contacts & Texts ===================== -->
+      <TabItem Header="Contacts &amp; Texts">
         <Grid RowDefinitions="Auto,*">
           <StackPanel Orientation="Horizontal" Spacing="16" Margin="8,4,8,6">
             <RadioButton GroupName="MessagesMode" Content="Review" IsChecked="{Binding Messages.IsReviewMode}" />
