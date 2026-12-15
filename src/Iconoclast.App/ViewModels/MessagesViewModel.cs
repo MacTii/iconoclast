@@ -31,13 +31,16 @@ public sealed partial class MessagesViewModel : ObservableObject
     [ObservableProperty] private bool _isTextsMode;
 
     // The address book and texts are read on the first visit to their view, never on connect.
-    partial void OnIsContactsModeChanged(bool value) => LoadBrowserIf(value);
-    partial void OnIsTextsModeChanged(bool value) => LoadBrowserIf(value);
-
-    private void LoadBrowserIf(bool entering)
+    partial void OnIsContactsModeChanged(bool value)
     {
-        if (entering && SerialProvider?.Invoke() is { } serial)
-            _ = Browser.EnsureLoadedAsync(serial);
+        if (value && SerialProvider?.Invoke() is { } serial)
+            _ = Browser.EnsureContactsAsync(serial);
+    }
+
+    partial void OnIsTextsModeChanged(bool value)
+    {
+        if (value && SerialProvider?.Invoke() is { } serial)
+            _ = Browser.EnsureTextsAsync(serial);
     }
 
     public ObservableCollection<MessageFindingViewModel> Findings { get; } = [];

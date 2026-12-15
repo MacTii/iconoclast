@@ -15,6 +15,7 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     private readonly DeviceManager _manager;
     private IReadOnlyList<ContactEntry> _contacts = [];
     private IReadOnlyList<PhoneContact> _phoneContacts = [];
+    private IReadOnlyList<SmsMessage>? _texts;
     private IReadOnlyList<Conversation> _conversations = [];
 
     public MessageBrowserViewModel(DeviceManager manager) => _manager = manager;
@@ -23,9 +24,9 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     public ObservableCollection<ConversationViewModel> Conversations { get; } = [];
 
     [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private string _busyText = ReadingText;
-    private const string ReadingText = "Reading contacts and texts…";
-    [ObservableProperty] private bool _isLoaded;
+    [ObservableProperty] private string _busyText = "";
+    [ObservableProperty] private bool _contactsLoaded;
+    [ObservableProperty] private bool _textsLoaded;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private string _contactsSummary = "";
     [ObservableProperty] private string _textsSummary = "";
@@ -45,8 +46,8 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
 
     // Contact writing is open only once this phone's own contacts are known, since duplicates are
     // found against them.
-    public bool CanEditContacts => IsLoaded && !ContactsUnavailable;
-    partial void OnIsLoadedChanged(bool value) => OnPropertyChanged(nameof(CanEditContacts));
+    public bool CanEditContacts => ContactsLoaded && !ContactsUnavailable;
+    partial void OnContactsLoadedChanged(bool value) => OnPropertyChanged(nameof(CanEditContacts));
     partial void OnContactsUnavailableChanged(bool value) => OnPropertyChanged(nameof(CanEditContacts));
 
     [RelayCommand]
@@ -81,40 +82,67 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
-    public async Task EnsureLoadedAsync(string serial)
-    {
-        if (!IsLoaded && !IsBusy)
-            await LoadAsync(serial);
-    }
+    public Task EnsureContactsAsync(string serial) =>
+        ContactsLoaded || IsBusy ? Task.CompletedTask : LoadContactsAsync(serial);
 
-    public async Task LoadAsync(string serial)
+    public Task EnsureTextsAsync(string serial) =>
+        TextsLoaded || IsBusy ? Task.CompletedTask : LoadTextsAsync(serial);
+
+    // The two stores are read separately: texts are slow on a phone with thousands of them, and
+    // either can be locked on its own, so the Contacts view never waits for (or fails with) texts.
+    public async Task LoadContactsAsync(string serial)
     {
-        BusyText = ReadingText;
+        BusyText = "Reading contacts…";
         IsBusy = true;
         try
         {
-            // Either store can be locked on its own; a refused one must not hide the other.
-            var contacts = await ReadOrNullAsync(() => _manager.GetContactsAsync(serial));
-            var texts = await ReadOrNullAsync(() => _manager.GetTextMessagesAsync(serial));
-
-            _phoneContacts = contacts ?? [];
-            _contacts = contacts is null ? [] : AddressBook.Contacts(contacts);
-            _conversations = texts is null ? [] : AddressBook.Conversations(texts, contacts ?? []);
-            ContactsUnavailable = contacts is null;
-            TextsUnavailable = texts is null;
-            ContactsSummary = contacts is null
-                ? "This phone did not let the computer read its contacts."
-                : $"{_contacts.Count} contacts, {_contacts.Sum(c => c.Numbers.Count)} numbers.";
-            TextsSummary = texts is null
-                ? ""
-                : $"{_conversations.Count} conversations, {texts.Count} texts.";
-            IsLoaded = true;
+            SetContacts(await ReadOrNullAsync(() => _manager.GetContactsAsync(serial)));
+            if (TextsLoaded)
+                SetTexts(_texts);
             ApplyFilter();
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    // Conversations show contact names, so the address book is read too if it has not been yet.
+    public async Task LoadTextsAsync(string serial)
+    {
+        BusyText = "Reading texts…";
+        IsBusy = true;
+        try
+        {
+            if (!ContactsLoaded)
+                SetContacts(await ReadOrNullAsync(() => _manager.GetContactsAsync(serial)));
+            SetTexts(await ReadOrNullAsync(() => _manager.GetTextMessagesAsync(serial)));
+            ApplyFilter();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void SetContacts(IReadOnlyList<PhoneContact>? contacts)
+    {
+        _phoneContacts = contacts ?? [];
+        _contacts = contacts is null ? [] : AddressBook.Contacts(contacts);
+        ContactsUnavailable = contacts is null;
+        ContactsSummary = contacts is null
+            ? "This phone did not let the computer read its contacts."
+            : $"{_contacts.Count} contacts, {_contacts.Sum(c => c.Numbers.Count)} numbers.";
+        ContactsLoaded = true;
+    }
+
+    private void SetTexts(IReadOnlyList<SmsMessage>? texts)
+    {
+        _texts = texts;
+        _conversations = texts is null ? [] : AddressBook.Conversations(texts, _phoneContacts);
+        TextsUnavailable = texts is null;
+        TextsSummary = texts is null ? "" : $"{_conversations.Count} conversations, {texts.Count} texts.";
+        TextsLoaded = true;
     }
 
     public void Clear()
@@ -127,7 +155,8 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
         Contacts.Clear();
         Conversations.Clear();
         SelectedConversation = null;
-        IsLoaded = false;
+        _texts = null;
+        ContactsLoaded = TextsLoaded = false;
         ContactsUnavailable = TextsUnavailable = false;
         ContactsSummary = TextsSummary = "";
         SearchText = "";

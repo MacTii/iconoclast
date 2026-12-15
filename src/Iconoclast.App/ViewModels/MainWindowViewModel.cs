@@ -64,8 +64,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (SelectedDevice is not { } device)
             return;
         await LoadAppsCoreAsync(device.Serial);
-        if (Messages.Browser.IsLoaded)
-            await Messages.Browser.LoadAsync(device.Serial);
+        if (Messages.Browser.ContactsLoaded)
+            await Messages.Browser.LoadContactsAsync(device.Serial);
     }
 
     // An empty device list would still open as a blank drop-down; it is disabled and says why instead.
@@ -228,7 +228,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private Task ReloadMessageBrowserAsync() =>
-        SelectedDevice is { } device ? Messages.Browser.LoadAsync(device.Serial) : Task.CompletedTask;
+        SelectedDevice is not { } device ? Task.CompletedTask
+        : Messages.IsTextsMode ? Messages.Browser.LoadTextsAsync(device.Serial)
+        : Messages.Browser.LoadContactsAsync(device.Serial);
 
     // The other connected phones, offered as sources for copying contacts onto the selected one.
     public IEnumerable<Device> OtherDevices => Devices.Where(d => d.Serial != SelectedDevice?.Serial);
@@ -316,7 +318,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var progress = new Progress<int>(done => StatusMessage = $"Adding contacts… {done} of {contacts.Count}");
             var record = await _manager.AddContactsAsync(device.Serial, contacts, progress);
             History.SetDevice(device.Serial);
-            await browser.LoadAsync(device.Serial);
+            await browser.LoadContactsAsync(device.Serial);
             // Set last: Progress<T> posts its reports late and would overwrite this.
             await Task.Yield();
             StatusMessage = (record.Succeeded, record.Detail) switch
@@ -806,8 +808,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         History.SetDevice(device.Serial);
         // Another phone's texts and contacts must never stay on screen under this one's name.
         Messages.Clear();
-        if (Messages.IsContactsMode || Messages.IsTextsMode)
-            _ = Messages.Browser.LoadAsync(device.Serial);
+        if (Messages.IsContactsMode)
+            _ = Messages.Browser.LoadContactsAsync(device.Serial);
+        else if (Messages.IsTextsMode)
+            _ = Messages.Browser.LoadTextsAsync(device.Serial);
 
         // Gauges and specs come after the app list, which takes seconds on a slow phone; the
         // Dashboard shows it is loading from the start rather than sitting at 0%.

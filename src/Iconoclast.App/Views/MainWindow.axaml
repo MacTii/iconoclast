@@ -1128,7 +1128,7 @@
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                   <Binding Path="$parent[TabItem].DataContext.Messages.IsTextsMode" />
                   <Binding Path="!TextsUnavailable" />
-                  <Binding Path="IsLoaded" />
+                  <Binding Path="TextsLoaded" />
                 </MultiBinding>
               </Button.IsVisible>
             </Button>
