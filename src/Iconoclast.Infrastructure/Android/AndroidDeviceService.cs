@@ -286,6 +286,17 @@ internal sealed class AndroidDeviceService : IDeviceService
         };
     }
 
+    public async Task<MemoryUse> GetMemoryUseAsync(string serial, CancellationToken ct = default)
+    {
+        // dumpsys gives a service 10 s by default, and measuring every process takes longer than
+        // that on a slow phone; Android 7 and older know no -t, and no time limit either.
+        var output = await _adb.ShellAsync(serial, "dumpsys -t 60 meminfo", ct);
+        if (output.Contains("Can't find service", StringComparison.Ordinal))
+            output = await _adb.ShellAsync(serial, "dumpsys meminfo", ct);
+        return AndroidOutputParser.ParseMemoryUse(output)
+               ?? throw new AdbException($"The phone did not report its memory use: {FirstLine(output.Trim())}");
+    }
+
     private const string SharedStorage = "/sdcard/";
     private const string ThumbnailCache = "/sdcard/DCIM/.thumbnails";
     private const string LargeFileThreshold = "+25M";

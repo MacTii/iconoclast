@@ -80,6 +80,9 @@ public interface IDeviceService
     // When each app was last used, which apps can be opened and when they were installed.
     Task<AppActivity> GetAppActivityAsync(string serial, CancellationToken ct = default);
 
+    // What each process holds in RAM right now. Slow: the phone measures every process.
+    Task<MemoryUse> GetMemoryUseAsync(string serial, CancellationToken ct = default);
+
     // What fills shared storage and which files are likely safe to remove; reads only.
     Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default);
 

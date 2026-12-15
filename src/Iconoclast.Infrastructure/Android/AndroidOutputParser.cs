@@ -467,6 +467,89 @@ internal static partial class AndroidOutputParser
         return admins;
     }
 
+    // `dumpsys meminfo`, "Total PSS by OOM adjustment" section: a group line ("    475,187K: Cached")
+    // followed by its processes ("        144,292K: com.app:search (pid 6642 / activities)"), then
+    // the totals at the end ("Total RAM: 1,904,000K (status normal)", "Free RAM: 977,819K
+    // (475,187K cached pss + …)"). Null when the totals are missing, as after a dump timeout.
+    public static MemoryUse? ParseMemoryUse(string output)
+    {
+        var processes = new List<ProcessMemory>();
+        long? total = null, free = null;
+        long cached = 0;
+        var inSection = false;
+        var state = ProcessState.Other;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("Total PSS by OOM adjustment", StringComparison.Ordinal))
+            {
+                inSection = true;
+                continue;
+            }
+            if (trimmed.StartsWith("Total PSS by", StringComparison.Ordinal))
+                inSection = false;
+
+            if (trimmed.StartsWith("Total RAM:", StringComparison.Ordinal))
+                total = KilobytesAfter(trimmed, "Total RAM:");
+            else if (trimmed.StartsWith("Free RAM:", StringComparison.Ordinal))
+            {
+                free = KilobytesAfter(trimmed, "Free RAM:");
+                var pss = MemCachedPattern().Match(trimmed);
+                if (pss.Success)
+                    cached = ParseKilobytes(pss.Groups["kb"].Value);
+            }
+
+            if (!inSection)
+                continue;
+            // Numbers are right-aligned, so indentation does not tell a group from a process; only
+            // processes carry a pid, and each belongs to the group above it.
+            if (MemProcessPattern().Match(line) is { Success: true } process)
+                processes.Add(new ProcessMemory(process.Groups["name"].Value, int.Parse(process.Groups["pid"].Value),
+                    ParseKilobytes(process.Groups["kb"].Value), state));
+            else if (MemGroupPattern().Match(line) is { Success: true } group)
+                state = ToProcessState(group.Groups["name"].Value);
+        }
+
+        return total is { } t && free is { } f
+            ? new MemoryUse(t, f, processes) { CachedBytes = cached }
+            : null;
+    }
+
+    private static ProcessState ToProcessState(string group) => group switch
+    {
+        "Native" => ProcessState.Native,
+        "System" => ProcessState.System,
+        "Persistent" or "Persistent Service" => ProcessState.Persistent,
+        "Foreground" => ProcessState.Foreground,
+        "Visible" => ProcessState.Visible,
+        "Perceptible" or "Perceptible Low" or "Perceptible Medium" or "Heavy Weight" or "Backup" => ProcessState.Perceptible,
+        "A Services" or "B Services" => ProcessState.Service,
+        "Home" => ProcessState.Home,
+        "Previous" => ProcessState.Previous,
+        "Cached" => ProcessState.Cached,
+        _ => ProcessState.Other
+    };
+
+    private static long KilobytesAfter(string line, string label) =>
+        MemKilobytesPattern().Match(line[label.Length..]) is { Success: true } m ? ParseKilobytes(m.Groups["kb"].Value) : 0;
+
+    // Grouping separators depend on the phone's locale: "1,904,000", "1.904.000" or "1 904 000".
+    private static long ParseKilobytes(string text) =>
+        long.Parse(new string(text.Where(char.IsDigit).ToArray()), CultureInfo.InvariantCulture) * 1024;
+
+    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*)K: (?<name>\S+) \(pid (?<pid>\d+)")]
+    private static partial Regex MemProcessPattern();
+
+    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*)K: (?<name>[A-Za-z][A-Za-z ]*?)\s*(\(|$)")]
+    private static partial Regex MemGroupPattern();
+
+    [GeneratedRegex(@"^\s*(?<kb>\d[\d,. ]*)K")]
+    private static partial Regex MemKilobytesPattern();
+
+    [GeneratedRegex(@"\(\s*(?<kb>\d[\d,. ]*)K cached pss")]
+    private static partial Regex MemCachedPattern();
+
     // `dumpsys usagestats`, "Package idle stats" section: one line per package with the time since
     // Android last counted it as used. Android 8-9 write "lastUsedElapsed=+15d1h41m30s552ms", later
     // versions "used=+…", and newer ones also "usedByUser=", which leaves out notifications and syncs

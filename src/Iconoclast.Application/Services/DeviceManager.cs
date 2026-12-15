@@ -154,6 +154,9 @@ public sealed class DeviceManager
         string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
         => UnusedAppsAnalyzer.Find(await _device.GetAppActivityAsync(serial, ct), apps, DateTime.Now);
 
+    public async Task<MemoryUseReport> GetMemoryUseAsync(string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
+        => MemoryAnalyzer.Analyze(await _device.GetMemoryUseAsync(serial, ct), apps);
+
     public Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
         => _device.GetCleanupReportAsync(serial, ct);
 

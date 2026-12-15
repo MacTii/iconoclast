@@ -254,7 +254,11 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.FromResult(result);
     }
 
-    public Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default) => Task.CompletedTask;
+    public Task ForceStopAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        _stopped.Add(packageName);
+        return Task.CompletedTask;
+    }
 
     public Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default)
     {
@@ -444,6 +448,37 @@ internal sealed class DemoDeviceService : IDeviceService
     }
 
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
+    private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
+
+    // An 8 GB phone: the fictional sideloaded app keeps a service running, video and chat sit in the cache.
+    public Task<MemoryUse> GetMemoryUseAsync(string serial, CancellationToken ct = default)
+    {
+        const long mb = 1024 * 1024;
+        var pid = 4000;
+        ProcessMemory P(string name, long megabytes, ProcessState state) => new(name, pid++, megabytes * mb, state);
+
+        List<ProcessMemory> processes =
+        [
+            P("surfaceflinger", 60, ProcessState.Native),
+            P("system", 420, ProcessState.System),
+            P("com.android.systemui", 310, ProcessState.Persistent),
+            P("com.android.phone", 95, ProcessState.Persistent),
+            P("com.google.android.googlequicksearchbox", 240, ProcessState.Home),
+            P("com.facebook.katana", 380, ProcessState.Foreground),
+            P("com.whatsapp", 210, ProcessState.Service),
+            P(SideloadedDemoApp, 185, ProcessState.Service),
+            P(SideloadedDemoApp + ":push", 60, ProcessState.Perceptible),
+            P("com.spotify.music", 170, ProcessState.Perceptible),
+            P("com.android.chrome", 290, ProcessState.Previous),
+            P("com.netflix.mediaclient", 260, ProcessState.Cached),
+            P("com.android.vending", 140, ProcessState.Cached),
+            P("com.microsoft.skydrive", 90, ProcessState.Cached),
+        ];
+        processes.RemoveAll(p => _stopped.Contains(p.Name.Split(':')[0]));
+        var cached = processes.Where(p => p.State == ProcessState.Cached).Sum(p => p.Bytes);
+        return Task.FromResult(new MemoryUse(8L * 1024 * mb, 3_300 * mb + cached, processes) { CachedBytes = cached });
+    }
+
     // Most apps were used today; a handful were left alone for weeks or years.
     public Task<AppActivity> GetAppActivityAsync(string serial, CancellationToken ct = default)
     {

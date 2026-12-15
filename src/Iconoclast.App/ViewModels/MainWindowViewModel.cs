@@ -37,6 +37,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         BatteryUse = new BatteryUseViewModel(manager) { AppOpener = OpenInApps };
         DataUse = new DataUseViewModel(manager) { AppOpener = OpenInApps, BackgroundDataSetter = SetBackgroundDataAsync };
         UnusedApps = new UnusedAppsViewModel(manager) { AppOpener = OpenInApps, Disabler = DisableUnusedAsync };
+        MemoryUse = new MemoryUseViewModel(manager) { AppOpener = OpenInApps, Stopper = StopFromMemoryAsync };
         Files = new FilesViewModel(manager);
         Cleanup = new CleanupViewModel(manager);
         Photos = new PhotosViewModel(manager);
@@ -124,6 +125,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public BatteryUseViewModel BatteryUse { get; }
     public DataUseViewModel DataUse { get; }
     public UnusedAppsViewModel UnusedApps { get; }
+    public MemoryUseViewModel MemoryUse { get; }
 
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
@@ -169,6 +171,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshUnusedAppsAsync() =>
         SelectedDevice is { } device ? UnusedApps.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task CheckMemoryUseAsync() =>
+        SelectedDevice is { } device ? MemoryUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+
+    private async Task StopFromMemoryAsync(AppRowViewModel row)
+    {
+        if (SelectedDevice is not { } device)
+            return;
+
+        await RunAsync(async () =>
+        {
+            await _manager.ForceStopAsync(device.Serial, row.PackageName);
+            StatusMessage = $"Stopped {row.DisplayName}. It starts again when opened, or when Android wakes it.";
+        });
+        // Measured again outside the device queue, since that takes seconds on a slow phone.
+        await MemoryUse.LoadAsync(device.Serial, _allApps.ToList());
+    }
 
     private Task DisableUnusedAsync(AppRowViewModel row) => RunAsync(async () =>
     {
@@ -615,6 +635,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             BatteryUse.Clear();
             DataUse.Clear();
             UnusedApps.Clear();
+            MemoryUse.Clear();
             BatterySummary = "—";
             StorageSummary = "—";
             MemorySummary = "—";
