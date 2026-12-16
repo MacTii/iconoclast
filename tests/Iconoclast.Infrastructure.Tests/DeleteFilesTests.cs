@@ -32,7 +32,7 @@ public class DeleteFilesTests
             Assert.Equal(before.Count - 2, (await manager.ListFolderFilesAsync(Serial, Camera)).Count);
             Assert.Equal(2, Directory.GetFiles(record.Target!, "*.jpg", SearchOption.AllDirectories).Length);
 
-            await manager.UndoAsync(record);
+            await manager.UndoAsync(record.DeviceSerial, record);
 
             var after = await manager.ListFolderFilesAsync(Serial, Camera);
             Assert.Equal(before.Select(f => f.Path).Order(), after.Select(f => f.Path).Order());

@@ -117,7 +117,7 @@ public class DataUsageTests
             Assert.Equal(ChangeAction.RestrictBackgroundData, record.Action);
             Assert.True((await manager.GetDataUseAsync("demo-1", apps)).Rows.Single(r => r.PackageName == app.PackageName).BackgroundRestricted);
 
-            await manager.UndoAsync(record);
+            await manager.UndoAsync(record.DeviceSerial, record);
             Assert.False((await manager.GetDataUseAsync("demo-1", apps)).Rows.Single(r => r.PackageName == app.PackageName).BackgroundRestricted);
         }
         finally

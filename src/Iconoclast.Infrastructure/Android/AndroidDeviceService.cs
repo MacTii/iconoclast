@@ -712,6 +712,13 @@ internal sealed class AndroidDeviceService : IDeviceService
         return all.ToDictionary(p => p.Key, p => p.Value.Permissions, StringComparer.Ordinal);
     }
 
+    public async Task<string?> GetHardwareSerialAsync(string serial, CancellationToken ct = default)
+    {
+        var value = (await _adb.ShellAsync(serial, "getprop ro.serialno", ct)).Trim();
+        // Some emulators and custom builds leave it empty or set it to "unknown".
+        return value.Length == 0 || value.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? null : value;
+    }
+
     public async Task<string?> GetInstallerAsync(string serial, string packageName, CancellationToken ct = default)
     {
         var package = Shell.Package(packageName);

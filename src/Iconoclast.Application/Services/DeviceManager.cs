@@ -25,6 +25,7 @@ public sealed class DeviceManager
     private readonly IApkInspector _apks;
     private readonly string _removedAppsFolder;
     private readonly string _deletedFilesFolder;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _phoneIds = new(StringComparer.Ordinal);
 
     // removedAppsFolder keeps the APKs of user apps removed from phones, so the removal can be undone.
     public DeviceManager(IDeviceService device, IChangeLog log, IPackageCatalog catalog, IApkInspector apks,
@@ -146,7 +147,7 @@ public sealed class DeviceManager
 
         var record = new ChangeRecord
         {
-            DeviceSerial = serial,
+            DeviceSerial = await PhoneIdAsync(serial, ct),
             PackageName = added.Count == 1 ? contacts[0].Name : $"{added.Count} contacts",
             Action = ChangeAction.AddContacts,
             Target = string.Join(',', added),
@@ -218,7 +219,7 @@ public sealed class DeviceManager
     // log's folder until the user removes them.
     public async Task<ChangeRecord> DeleteFilesAsync(string serial, IReadOnlyList<RemoteFileStat> files, CancellationToken ct = default)
     {
-        var folder = Path.Combine(_deletedFilesFolder, SafeFolderName(serial), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
+        var folder = Path.Combine(_deletedFilesFolder, SafeFolderName(await PhoneIdAsync(serial, ct)), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
         var deleted = 0;
         string? error = null;
         try
@@ -251,7 +252,7 @@ public sealed class DeviceManager
         // can be undone; restoring one that was never deleted only rewrites the same bytes.
         var record = new ChangeRecord
         {
-            DeviceSerial = serial,
+            DeviceSerial = await PhoneIdAsync(serial, ct),
             PackageName = files.Count == 1 ? Path.GetFileName(files[0].Path) : $"{files.Count} files",
             Action = ChangeAction.DeleteFiles,
             Target = folder,
@@ -293,14 +294,14 @@ public sealed class DeviceManager
     public Task TrimCachesAsync(string serial, CancellationToken ct = default)
         => _device.TrimCachesAsync(serial, ct);
 
-    public Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
+    public async Task<ChangeRecord> ApplyAsync(string serial, InstalledApp app, ChangeAction action, CancellationToken ct = default)
     {
         if (action == ChangeAction.UninstallForUser && app.Type == AppType.User)
-            return RemoveUserAppAsync(serial, app, ct);
+            return await RemoveUserAppAsync(serial, app, ct);
 
         // A user app removed earlier comes back from the copy kept then, if there is one.
-        var target = action == ChangeAction.Reinstall ? LatestRemovedCopy(serial, app.PackageName) : null;
-        return ApplyAndLogAsync(serial, app.PackageName, action, target, app.State,
+        var target = action == ChangeAction.Reinstall ? LatestRemovedCopy(await PhoneIdAsync(serial, ct), app.PackageName) : null;
+        return await ApplyAndLogAsync(serial, app.PackageName, action, target, app.State,
             () => ExecuteAsync(serial, app.PackageName, action, target, ct), ct);
     }
 
@@ -310,7 +311,7 @@ public sealed class DeviceManager
     // first, and the removal is refused when that copy cannot be made.
     private async Task<ChangeRecord> RemoveUserAppAsync(string serial, InstalledApp app, CancellationToken ct)
     {
-        var folder = Path.Combine(_removedAppsFolder, SafeFolderName(serial), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}");
+        var folder = Path.Combine(_removedAppsFolder, SafeFolderName(await PhoneIdAsync(serial, ct)), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}");
         return await ApplyAndLogAsync(serial, app.PackageName, ChangeAction.UninstallForUser, Path.Combine(folder, app.PackageName),
             app.State, async () =>
             {
@@ -333,9 +334,9 @@ public sealed class DeviceManager
             }, ct);
     }
 
-    private string? LatestRemovedCopy(string serial, string packageName)
+    private string? LatestRemovedCopy(string phoneId, string packageName)
     {
-        var root = Path.Combine(_removedAppsFolder, SafeFolderName(serial));
+        var root = Path.Combine(_removedAppsFolder, SafeFolderName(phoneId));
         if (!Directory.Exists(root))
             return null;
         // Folder names are timestamps, so the last one in order is the newest copy.
@@ -401,7 +402,7 @@ public sealed class DeviceManager
 
         var record = new ChangeRecord
         {
-            DeviceSerial = serial,
+            DeviceSerial = await PhoneIdAsync(serial, ct),
             PackageName = packageName,
             Action = action,
             Target = target,
@@ -415,17 +416,46 @@ public sealed class DeviceManager
         return record with { Id = id };
     }
 
-    public async Task UndoAsync(ChangeRecord record, CancellationToken ct = default)
+    // `serial` is the connection the phone is on now, which may differ from the one the change
+    // was made over (USB then, Wi-Fi now): the record only names the phone.
+    public async Task UndoAsync(string serial, ChangeRecord record, CancellationToken ct = default)
     {
         if (record.Reverted)
             return;
 
-        await ExecuteAsync(record.DeviceSerial, record.PackageName, Inverse(record.Action), record.Target, ct);
+        await ExecuteAsync(serial, record.PackageName, Inverse(record.Action), record.Target, ct);
         await _log.MarkRevertedAsync(record.Id, ct);
     }
 
-    public Task<IReadOnlyList<ChangeRecord>> GetHistoryAsync(string serial, CancellationToken ct = default)
-        => _log.GetForDeviceAsync(serial, ct);
+    // Entries written before history was kept per phone carry the connection's serial instead, so
+    // both are read.
+    public async Task<IReadOnlyList<ChangeRecord>> GetHistoryAsync(string serial, CancellationToken ct = default)
+    {
+        var phoneId = await PhoneIdAsync(serial, ct);
+        var records = await _log.GetForDeviceAsync(phoneId, ct);
+        if (phoneId == serial)
+            return records;
+        return [.. records.Concat(await _log.GetForDeviceAsync(serial, ct)).OrderByDescending(r => r.Id)];
+    }
+
+    // A phone gets a different adb serial over Wi-Fi ("192.168.0.5:5555") than over USB, so the
+    // change log is keyed by the phone's own serial number to keep one history per phone.
+    private async Task<string> PhoneIdAsync(string serial, CancellationToken ct)
+    {
+        if (_phoneIds.TryGetValue(serial, out var known))
+            return known;
+        try
+        {
+            var id = await _device.GetHardwareSerialAsync(serial, ct) ?? serial;
+            _phoneIds[serial] = id;
+            return id;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A change that already happened must still be logged, even if the phone just dropped off.
+            return serial;
+        }
+    }
 
     private Task ExecuteAsync(string serial, string packageName, ChangeAction action, string? target, CancellationToken ct) => action switch
     {

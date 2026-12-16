@@ -13,12 +13,15 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public HistoryViewModel(DeviceManager manager) => _manager = manager;
 
-    public ObservableCollection<ChangeRecord> Records { get; } = [];
+    public ObservableCollection<HistoryRow> Records { get; } = [];
+
+    // Set by the owner: turns a package name into the app's label, when the app is on the phone.
+    public Func<string, string?>? AppNameOf { get; set; }
 
     // Set by the owner: an undo changes the phone, so the app list and privacy review must reload.
     public Func<Task>? AfterUndo { get; set; }
 
-    [ObservableProperty] private ChangeRecord? _selectedRecord;
+    [ObservableProperty] private HistoryRow? _selectedRow;
     [ObservableProperty] private bool _isBusy;
     // What IsBusy is waiting for, shown over the view while it lasts.
     [ObservableProperty] private string _busyText = "";
@@ -42,7 +45,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     [RelayCommand]
     private async Task UndoSelectedAsync()
     {
-        if (_serial is null || SelectedRecord is not { } record)
+        if (_serial is not { } serial || SelectedRow?.Record is not { } record)
             return;
         if (record.Reverted || !record.Succeeded)
         {
@@ -61,9 +64,9 @@ public sealed partial class HistoryViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            await _manager.UndoAsync(record);
+            await _manager.UndoAsync(serial, record);
             await LoadAsync();
-            Status = $"Undone: {record.PackageName}";
+            Status = $"Undone: {NameOf(record)}.";
             if (AfterUndo is { } refresh)
                 await refresh();
         }
@@ -77,6 +80,9 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
     }
 
+    // Changes to apps are logged by package; contacts and files by what was added or deleted.
+    private string NameOf(ChangeRecord record) => AppNameOf?.Invoke(record.PackageName) ?? record.PackageName;
+
     private async Task LoadAsync()
     {
         if (_serial is not { } serial)
@@ -89,7 +95,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             var records = await _manager.GetHistoryAsync(serial);
             Records.Clear();
             foreach (var record in records)
-                Records.Add(record);
+                Records.Add(new HistoryRow(record, NameOf(record)));
             Status = records.Count == 0 ? "No changes recorded yet." : records.Count == 1 ? "1 change" : $"{records.Count} changes";
         }
         catch (Exception ex)
@@ -101,4 +107,10 @@ public sealed partial class HistoryViewModel : ObservableObject
             IsBusy = false;
         }
     }
+}
+
+public sealed record HistoryRow(ChangeRecord Record, string Item)
+{
+    public string Succeeded => Record.Succeeded ? "Yes" : "No";
+    public string Reverted => Record.Reverted ? "Yes" : "No";
 }

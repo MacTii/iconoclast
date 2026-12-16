@@ -74,6 +74,9 @@ internal sealed class DemoDeviceService : IDeviceService
 
     // A demo app removed earlier comes back from its placeholder copy (see BackupApkAsync), whose
     // folder is named after the package; anything else needs a real phone.
+    public Task<string?> GetHardwareSerialAsync(string serial, CancellationToken ct = default)
+        => Task.FromResult<string?>(serial);
+
     public Task<string?> GetInstallerAsync(string serial, string packageName, CancellationToken ct = default)
         => Task.FromResult<string?>("com.android.vending");
 

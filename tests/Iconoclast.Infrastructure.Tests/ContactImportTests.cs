@@ -81,7 +81,7 @@ public class ContactImportTests
             Assert.Equal("2 contacts", record.PackageName);
             Assert.Equal(before + 3, (await manager.GetContactsAsync("demo-1"))!.Count);
 
-            await manager.UndoAsync(record);
+            await manager.UndoAsync(record.DeviceSerial, record);
             Assert.Equal(before, (await manager.GetContactsAsync("demo-1"))!.Count);
         }
         finally

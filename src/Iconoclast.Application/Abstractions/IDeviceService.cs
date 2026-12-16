@@ -31,6 +31,9 @@ public interface IDeviceService
     // store the phone should treat as the app's source (e.g. Google Play, which then keeps updating it).
     Task InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default);
 
+    // The phone's own serial number, the same over USB and Wi-Fi, or null when it hides it.
+    Task<string?> GetHardwareSerialAsync(string serial, CancellationToken ct = default);
+
     // The package of the store that installed the app, or null when it was sideloaded.
     Task<string?> GetInstallerAsync(string serial, string packageName, CancellationToken ct = default);
 

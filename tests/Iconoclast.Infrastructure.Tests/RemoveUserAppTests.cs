@@ -45,7 +45,7 @@ public class RemoveUserAppTests
         Assert.True(File.Exists(Path.Combine(record.Target!, "base.apk")));
         Assert.Equal(AppState.UninstalledForUser, (await AppAsync(manager, "com.facebook.katana")).State);
 
-        await manager.UndoAsync(record);
+        await manager.UndoAsync(record.DeviceSerial, record);
         Assert.Equal(AppState.Enabled, (await AppAsync(manager, "com.facebook.katana")).State);
     });
 

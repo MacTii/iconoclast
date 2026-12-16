@@ -6,7 +6,10 @@ namespace Iconoclast.App.Converters;
 
 public sealed class ChangeActionToTextConverter : IValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is ChangeAction action ? Text(action) : value?.ToString() ?? string.Empty;
+
+    public static string Text(ChangeAction action) => action switch
     {
         ChangeAction.UninstallForUser => "Remove",
         ChangeAction.Reinstall => "Restore",
@@ -23,7 +26,7 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.DeleteFiles => "Delete files",
         ChangeAction.RestoreFiles => "Restore deleted files",
         ChangeAction.AllowBackgroundData => "Allow background data",
-        _ => value?.ToString() ?? string.Empty
+        _ => action.ToString()
     };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

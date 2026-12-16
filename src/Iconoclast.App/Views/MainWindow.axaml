@@ -1599,21 +1599,21 @@
 
           <DataGrid Grid.Row="1"
                     ItemsSource="{Binding Records}"
-                    SelectedItem="{Binding SelectedRecord}"
+                    SelectedItem="{Binding SelectedRow}"
                     IsReadOnly="True" AutoGenerateColumns="False"
                     GridLinesVisibility="Horizontal">
             <DataGrid.Columns>
               <DataGridTextColumn Header="When (UTC)" Width="Auto"
-                                  Binding="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
+                                  Binding="{Binding Record.TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" />
               <!-- OneWay: DataGrid text columns bind two-way by default, and the failed convert-back
                    reset the cell to the enum's first value ("Remove") on every row. -->
               <DataGridTextColumn Header="Action" Width="Auto"
-                                  Binding="{Binding Action, Mode=OneWay, Converter={StaticResource ActionText}}" />
-              <DataGridTextColumn Header="App or item" Width="2*" Binding="{Binding PackageName}" />
+                                  Binding="{Binding Record.Action, Mode=OneWay, Converter={StaticResource ActionText}}" />
+              <DataGridTextColumn Header="App or item" Width="2*" Binding="{Binding Item}" />
               <DataGridTextColumn Header="Details" Width="2*"
-                                  Binding="{Binding ., Mode=OneWay, Converter={StaticResource ChangeDetails}}" />
-              <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />
-              <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted}" />
+                                  Binding="{Binding Record, Mode=OneWay, Converter={StaticResource ChangeDetails}}" />
+              <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded, Mode=OneWay}" />
+              <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted, Mode=OneWay}" />
             </DataGrid.Columns>
           </DataGrid>
 

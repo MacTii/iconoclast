@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Iconoclast.App.Converters;
 using Iconoclast.App.Settings;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Application.Messaging;
@@ -89,7 +90,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Logcat = new LogcatViewModel(manager);
         History = new HistoryViewModel(manager)
         {
-            AfterUndo = AfterUndoAsync
+            AfterUndo = AfterUndoAsync,
+            AppNameOf = AppNameOf
         };
         _statusMessage = "Connect a phone with USB debugging enabled and click “Refresh”.";
         _ = RefreshDevicesCommand.ExecuteAsync(null);
@@ -555,13 +557,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        await _manager.UndoAsync(last);
+        await _manager.UndoAsync(device.Serial, last);
         await AfterUndoAsync();
         History.SetDevice(device.Serial);
-        // An AddContacts target is a list of row ids, meaningless to the user.
-        StatusMessage = last.Target is { } target && last.Action != ChangeAction.AddContacts
-            ? $"Undone: {last.Action} {target} for {last.PackageName}."
-            : $"Undone: {last.PackageName}.";
+        StatusMessage = $"Undone: {ChangeActionToTextConverter.Text(last.Action)}, {AppNameOf(last.PackageName) ?? last.PackageName}.";
     });
 
     private Task ApplyToSelectedAsync(ChangeAction action, string verb) => RunAsync(async () =>
@@ -626,6 +625,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         History.SetDevice(device.Serial);
     });
+
+    private string? AppNameOf(string packageName) =>
+        _allApps.FirstOrDefault(a => a.PackageName == packageName)?.DisplayName;
 
     private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
 
