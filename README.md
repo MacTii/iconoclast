@@ -27,9 +27,9 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Security tab · apps with the access stalkerware and banking trojans rely on, and weak phone settings</sub>
 
-![Iconoclast — contacts and texts review](docs/screenshot-messages.png)
+![Iconoclast — special access](docs/screenshot-special-access.png)
 
-<sub>Contacts & Texts tab · scam texts and address-book clutter, found locally (demo data, all fictional)</sub>
+<sub>Security › Special access · who can draw over other apps, install apps, read usage or reach every file, as the phone grants it now</sub>
 
 ![Iconoclast — device dashboard](docs/screenshot-dashboard.png)
 
@@ -39,9 +39,32 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Dashboard · battery use since the last full charge, per app and per piece of hardware</sub>
 
+<details>
+<summary><b>More screenshots</b> (all in demo mode, every name and number fictional)</summary>
+
+![Iconoclast — apps that start with the phone](docs/screenshot-startup.png)
+
+<sub>Security › Starts with phone · apps woken as soon as the phone has started</sub>
+
+![Iconoclast — contacts and texts review](docs/screenshot-messages.png)
+
+<sub>Contacts & Texts › Review · scam texts and address-book clutter, found locally</sub>
+
+![Iconoclast — contacts](docs/screenshot-contacts.png)
+
+<sub>Contacts & Texts › Contacts · add, import from vCard and export the address book</sub>
+
 ![Iconoclast — data use per app](docs/screenshot-data.png)
 
 <sub>Dashboard · mobile and Wi-Fi data per app over 30 days, with an undoable switch for background data</sub>
+
+![Iconoclast — apps you don't use](docs/screenshot-unused.png)
+
+<sub>Dashboard · apps not opened for a month or more</sub>
+
+![Iconoclast — memory in use](docs/screenshot-memory.png)
+
+<sub>Dashboard · what holds RAM right now, and which apps run in the background on their own</sub>
 
 ![Iconoclast — built-in file browser](docs/screenshot-files.png)
 
@@ -53,11 +76,17 @@ Take back control of a device the manufacturer treats as its own.
 
 ![Iconoclast — photos gallery](docs/screenshot-photos.png)
 
-<sub>Photos tab · DCIM gallery with thumbnails</sub>
+<sub>Photos tab · gallery with full-size preview, save to PC and undoable delete</sub>
 
 ![Iconoclast — live logcat](docs/screenshot-logcat.png)
 
 <sub>Logcat tab · live device logs, color-coded by priority</sub>
+
+![Iconoclast — change history](docs/screenshot-history.png)
+
+<sub>History tab · every change with what it touched, undoable one by one</sub>
+
+</details>
 
 </div>
 
@@ -101,14 +130,16 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 🖥️ **Screen** — capture a screenshot (with preview), record the screen, or **mirror the phone live** (scrcpy) in an interactive window.
 - 💻 **ADB console** — run raw shell commands and read their output.
 - 📜 **Logcat** — live device logs, color-coded by priority (error / warning / info / debug), with a substring filter.
-- 🕓 **History** — the full change log with per-entry undo.
+- 🕓 **History** — the full change log with per-entry undo, naming the app or item each change touched. One phone keeps one history whether it is reached over USB or Wi-Fi, since entries are keyed by the phone's own serial number.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
-- 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered.
-- 📦 **Package list** split into system / user with state (enabled, disabled, uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
+- 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered. The PC must be on the phone's network.
+- 📦 **Package list** split into system / user with state (enabled, disabled, *sleeping* — put aside by the phone's own auto-disable until used — and uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
 - 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
 - 🛡️ **Revoke / grant permissions** — take a runtime permission (microphone, location, contacts…) away from an app with one click, logged and undoable from History like any other change. **Force stop** a running app from the same panel.
 - 🕵️ **Privacy review** — one screen for the whole phone: how many apps can reach your location, microphone, camera, contacts, SMS, calls, calendar and files, or hold special access (draw over other apps, install apps, read usage). Click a category to list those apps, pick one to see exactly what it holds and revoke it on the spot. It also shows when each app last *used* that access (from Android's app-op records), so an app that grabbed your location four minutes ago stands out from one that merely holds the permission.
 - 🛡️ **Security review** — flags user-installed apps that hold the powers malware depends on (accessibility access, device administrator, reading all notifications, reading SMS or the call log without being the messaging app), apps hidden from the home screen that still hold sensitive permissions, and apps from outside Google Play; plus root, an outdated security patch, unencrypted storage and Play Protect scanning switched off. It is **not an antivirus** (there are no malware signatures) and it changes nothing: each finding links to the app, where it can be disabled, removed or have permissions revoked.
+- 🔑 **Special access** — the powers Android grants outside the usual permission prompts (display over other apps, install unknown apps, usage access, modify system settings, all files access, accessibility, notification access, device admin), listed for the apps you installed as the phone grants them *now*, with who granted each one (you in Settings, or the phone's own software) and when it was last used. The app-op ones switch off with one click and come back exactly as they were from History; the rest open their Settings page on the phone, since Android lets only the owner change them.
+- 🚀 **Starts with phone** — the apps you installed that Android wakes as soon as the phone has started. Where the phone allows it (older Android), one click switches off just their start-up receivers, undoable from History; newer Android lets only the app itself do that, so Iconoclast opens the app's page on the phone, where *Battery › Restricted* does the job. Alarm, calendar and reminder apps carry a warning, as their alarms may not come back after a restart.
 - ✉️ **Contacts & Texts** — on a click, the *Review* view reads texts and contacts and flags likely scam texts: links from senders not in your contacts, shortened links, links to bare IP addresses and "pay / log in / act now" wording (English and Polish), plus texts sent to premium short numbers. In the address book it finds numbers saved more than once and premium-rate or satellite numbers. The *Contacts* and *Texts* views list the address book and the conversations (numbers matched to saved names, searchable by name, number or message text) and export them, contacts to vCard and texts to CSV. Nothing leaves your computer and no number is looked up online. Many phones refuse ADB access to texts (an LG on Android 8.1 does, too); contacts still work.
 - 👥 **Add and move contacts** — add a contact from the computer, or copy contacts from a second connected phone or a vCard file (Android 2.1, 3.0 and 4.0 exports, Polish letters included). Only people the phone does not already have, matched by number in any format, are added. Contacts are saved on the phone itself, not in a Google account, and one undo in History removes exactly the ones that were added.
 - 📲 **Install APKs** — drop an `.apk` on the window (or a folder saved by *Back up APK…*, base + splits together) or use *Install APK…*. Iconoclast reads the app's name and version from the file and asks before installing. A new app can be uninstalled again from History; replacing an installed app keeps its data but cannot be undone, since Android refuses downgrades.
@@ -116,7 +147,7 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 📤 **Export / import a selection** — save the ticked apps to a JSON file and tick the same set on another phone. Importing only ticks; nothing changes until you pick an action.
 - 🏷️ **Brand filter** — show only the connected maker's own packages (e.g. `com.lge.*`) to spot manufacturer bloat fast.
 - ☑️ **Multi-select + batch actions** — tick several apps (or pick a **Safe / Recommended / Aggressive** quick-select profile) and remove, disable, restore or enable them in one go.
-- 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset.
+- 🗑️ **Uninstall for the user** (`pm uninstall -k --user 0`) and **restore** (`cmd package install-existing`) — without a factory reset. An app you installed yourself has its APKs copied to the PC first, so the undo reinstalls it with its data kept and Google Play still listed as its source, so it keeps updating.
 - 🔌 **Disable / enable** apps you do not want to remove.
 - 🎚️ **Risk rating** per app on the UAD-ng scale (`Safe to remove` · `Advanced` · `Experts only` · `Do not remove`), backed by the **bundled UAD-ng database (~5,400 packages)** with offline lookups and short descriptions.
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
@@ -125,8 +156,9 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 📶 **Data use per app** — the last 30 days of mobile and Wi-Fi traffic per app on the Dashboard, flagging apps that spend mobile data in the background. One click restricts an app's background data (Android's own per-app switch: it stays off mobile data unless it is on screen); the change is logged and can be undone from History.
 - 💤 **Apps you don't use** — the apps in the app drawer that were not opened for a month or more, longest first, from Android's own app-standby records (`dumpsys usagestats`), so it works on phones that keep only days of usage history. System apps are listed only when the catalog rates them safe to remove, and an app is never called unused for longer than it has been installed. One click disables an app, logged and undoable from History.
 - 🧠 **Memory in use** — on request, what each app holds in RAM right now (`dumpsys meminfo`, its processes added up) and why Android keeps it: on screen, a background service, or merely cached. Cached apps are labelled as such, since Android frees that memory by itself; a *Stop* button appears only for user-installed apps that run in the background on their own.
-- 🪫 **Battery use per app** — what drained the battery since the last full charge (`dumpsys batterystats`): apps and hardware (screen, mobile standby, Wi-Fi) by mAh and share, flagging apps that keep the phone awake in the background or lean on GPS or mobile data, and apps the user exempted from battery optimization. Android only counts while the phone is unplugged, so a phone kept on the cable shows little; connect over Wi-Fi to look at a day's use.
+- 🪫 **Battery use per app** — what drained the battery since the last full charge (`dumpsys batterystats`): apps, hardware (screen, mobile network, Wi-Fi, GPS…) and Android's own services (audio server, Bluetooth, the adb connection itself) by mAh and share, in both the old and the Android 12+ report format, flagging apps that keep the phone awake in the background or lean on GPS or mobile data, and apps the user exempted from battery optimization. Android only counts while the phone is unplugged, so a phone kept on the cable shows little; connect over Wi-Fi to look at a day's use.
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
+- 🎨 **Buttons say what they do** — blue marks a view's main step, red anything that takes something away on the phone; everything else stays grey.
 - 💡 **Remembers your setup** — window size and position, the app-list filters and whether the details panel is shown carry over to the next run.
 - 🧪 **Demo mode** (`--demo`) — explore the interface without a phone connected.
 
@@ -213,6 +245,10 @@ Invariants:
 - [x] One-click, incremental backup of photos, contacts, texts and the app list
 - [x] Data use per app, with a reversible background-data restriction
 - [x] Privacy review shows when each app last used location, microphone, camera, contacts and the rest
+- [x] Apps you don't use, memory in use per app, photo preview with undoable delete
+- [x] Special access overview and apps that start with the phone (undoable where Android allows it)
+- [x] One change history per phone over USB and Wi-Fi
+- [ ] Wi-Fi without the first USB connection (Android 11+ pairing code) and automatic reconnect
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety
