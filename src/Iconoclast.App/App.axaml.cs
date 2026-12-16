@@ -18,6 +18,8 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var demo = desktop.Args?.Contains("--demo") == true;
+            PhotosViewModel.ClearCache();
+            desktop.Exit += (_, _) => PhotosViewModel.ClearCache();
             var services = ServiceConfiguration.Build(demo);
             var viewModel = services.GetRequiredService<MainWindowViewModel>();
             var window = new MainWindow { DataContext = viewModel };

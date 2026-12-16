@@ -15,6 +15,8 @@ public sealed partial class PhotosViewModel : ObservableObject
     private const int PageSize = 60;
     private const int PreviewWidth = 1600;
     private static readonly string Cache = Path.Combine(Path.GetTempPath(), "iconoclast-thumbs");
+    // Paging through a camera roll would otherwise pile up hundreds of MB in one sitting.
+    private const long CacheLimitBytes = 500L * 1024 * 1024;
 
     private readonly DeviceManager _manager;
     private string? _serial;
@@ -160,8 +162,45 @@ public sealed partial class PhotosViewModel : ObservableObject
         var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)), 0, 10);
         var local = Path.Combine(Cache, hash + Path.GetExtension(item.Name).ToLowerInvariant());
         if (!File.Exists(local) || new FileInfo(local).Length != item.Stat.Bytes)
+        {
             await _manager.PullAsync(serial, item.Stat.Path, local);
+            TrimCache(keep: local);
+        }
         return File.Exists(local) && new FileInfo(local).Length > 0 ? local : null;
+    }
+
+    // The copies are the user's own photos, so they live for one session only: cleared when the
+    // app closes, and again at start in case the last session ended in a crash.
+    public static void ClearCache()
+    {
+        if (!Directory.Exists(Cache))
+            return;
+        foreach (var file in Directory.EnumerateFiles(Cache))
+            TryDelete(file);
+        try { Directory.Delete(Cache); }
+        catch (IOException) { /* a photo still open in the PC's viewer */ }
+    }
+
+    private static void TrimCache(string keep)
+    {
+        var files = new DirectoryInfo(Cache).GetFiles().OrderBy(f => f.LastWriteTimeUtc).ToList();
+        var total = files.Sum(f => f.Length);
+        foreach (var file in files)
+        {
+            if (total <= CacheLimitBytes)
+                break;
+            if (string.Equals(file.FullName, keep, StringComparison.OrdinalIgnoreCase))
+                continue;
+            total -= file.Length;
+            TryDelete(file.FullName);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     [RelayCommand]
