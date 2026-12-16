@@ -73,7 +73,8 @@
               CornerRadius="4" Padding="10,4" MinHeight="32">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="adb, Google's Android tool the app needs, is not on this PC." />
+                     Text="This PC lacks adb, Google's Android tool."
+                     ToolTip.Tip="Iconoclast talks to phones through adb. It is Google's, under Google's terms, so it is downloaded from Google rather than shipped with the app." />
           <HyperlinkButton Grid.Column="1" Content="Google's terms" NavigateUri="{Binding AdbTermsUrl}"
                            VerticalAlignment="Center" Margin="8,0" />
           <Button Grid.Column="2" Classes="accent" Command="{Binding DownloadAdbCommand}" IsEnabled="{Binding !IsDownloadingAdb}"
