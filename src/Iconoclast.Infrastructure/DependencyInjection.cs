@@ -14,7 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddIconoclastInfrastructure(
         this IServiceCollection services, bool demo = false, string? databasePath = null)
     {
-        databasePath ??= DefaultDatabasePath();
+        databasePath ??= demo ? DemoDatabasePath() : DefaultDatabasePath();
 
         if (demo)
         {
@@ -45,5 +45,23 @@ public static class DependencyInjection
     {
         var baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(baseDir, "Iconoclast", "iconoclast.db");
+    }
+
+    // A fresh history per demo run keeps the fictional phone's changes out of the real history
+    // and makes README screenshots start from the same empty state every time.
+    private static string DemoDatabasePath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "iconoclast-demo");
+        // One folder per process, so a second demo window never deletes the database the first has open.
+        if (Directory.Exists(root))
+        {
+            foreach (var stale in Directory.GetDirectories(root))
+            {
+                try { Directory.Delete(stale, recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        return Path.Combine(root, Environment.ProcessId.ToString(), "iconoclast.db");
     }
 }

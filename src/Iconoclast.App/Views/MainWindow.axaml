@@ -20,6 +20,7 @@
     <conv:MeterBrushConverter x:Key="MeterBrush" />
     <conv:SpecValueBrushConverter x:Key="SpecValueBrush" />
     <conv:ChangeActionToTextConverter x:Key="ActionText" />
+    <conv:ChangeDetailsConverter x:Key="ChangeDetails" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -1596,8 +1597,9 @@
                    reset the cell to the enum's first value ("Remove") on every row. -->
               <DataGridTextColumn Header="Action" Width="Auto"
                                   Binding="{Binding Action, Mode=OneWay, Converter={StaticResource ActionText}}" />
-              <DataGridTextColumn Header="Package" Width="2*" Binding="{Binding PackageName}" />
-              <DataGridTextColumn Header="Details" Width="2*" Binding="{Binding Target}" />
+              <DataGridTextColumn Header="App or item" Width="2*" Binding="{Binding PackageName}" />
+              <DataGridTextColumn Header="Details" Width="2*"
+                                  Binding="{Binding ., Mode=OneWay, Converter={StaticResource ChangeDetails}}" />
               <DataGridTextColumn Header="OK" Width="Auto" Binding="{Binding Succeeded}" />
               <DataGridTextColumn Header="Reverted" Width="Auto" Binding="{Binding Reverted}" />
             </DataGrid.Columns>

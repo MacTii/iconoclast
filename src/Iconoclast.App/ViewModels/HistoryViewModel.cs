@@ -90,7 +90,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             Records.Clear();
             foreach (var record in records)
                 Records.Add(record);
-            Status = records.Count == 0 ? "No changes recorded yet." : $"{records.Count} changes";
+            Status = records.Count == 0 ? "No changes recorded yet." : records.Count == 1 ? "1 change" : $"{records.Count} changes";
         }
         catch (Exception ex)
         {
