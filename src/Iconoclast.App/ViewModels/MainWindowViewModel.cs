@@ -966,8 +966,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var android = string.IsNullOrWhiteSpace(device.AndroidVersion) ? "?" : device.AndroidVersion;
-        DeviceSpec = $"{device.DisplayName} · Android {android} (SDK {device.SdkLevel})";
+        // An offline or unauthorized phone reports no version, which would read "Android ? (SDK )".
+        DeviceSpec = device.SdkLevel is { } sdk
+            ? $"{device.DisplayName} · Android {device.AndroidVersion} (SDK {sdk})"
+            : $"{device.DisplayName} · {ConnectionStateToTextConverter.Text(device)}";
         // Show the hero as soon as the device is known; it binds to the Device fields, not the
         // slower specification load, so it should not wait for RebuildSpecGroups.
         HasDevice = true;
