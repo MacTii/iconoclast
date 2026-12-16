@@ -4,29 +4,33 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Iconoclast.Application.Ios;
+using Iconoclast.Domain.Devices;
 using Iconoclast.Domain.Ios;
 
 namespace Iconoclast.App.ViewModels;
 
-// The iPhone tab: what can be read from an iPhone over USB. Nothing here changes the phone.
+// What Iconoclast shows for an iPhone picked in the device list: the Dashboard and Apps views
+// switch to it. Nothing here changes the phone.
 public sealed partial class IphoneViewModel : ObservableObject
 {
     private readonly IIosDeviceService _ios;
     private readonly List<IphoneAppRowViewModel> _allApps = [];
+    private string? _udid;
 
     public IphoneViewModel(IIosDeviceService ios) => _ios = ios;
 
-    public ObservableCollection<IosDevice> Devices { get; } = [];
     public ObservableCollection<IphoneAppRowViewModel> Apps { get; } = [];
     public ObservableCollection<IphoneReportRowViewModel> Reports { get; } = [];
 
-    [ObservableProperty] private IosDevice? _selectedDevice;
+    // Run after iPhone support is set up, so the device list picks the iPhone up.
+    public Func<Task>? AfterSetUp { get; set; }
+
     [ObservableProperty] private IosSupportState _supportState = IosSupportState.Ready;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isSettingUp;
     [ObservableProperty] private string? _message;
+    [ObservableProperty] private string? _setupStatus;
     [ObservableProperty] private string _searchText = "";
-    [ObservableProperty] private bool _isAppsMode = true;
 
     [ObservableProperty] private IosOverview? _overview;
     [ObservableProperty] private string _storageText = "";
@@ -38,65 +42,46 @@ public sealed partial class IphoneViewModel : ObservableObject
     [ObservableProperty] private string _appsSummary = "";
     [ObservableProperty] private string _reportsSummary = "";
 
-    public bool HasLoaded { get; private set; }
     public bool NeedsSetup => SupportState == IosSupportState.NeedsSetup;
     public bool HasNoPython => SupportState == IosSupportState.NoPython;
+    public bool ShowSetupOffer => SupportState != IosSupportState.Ready;
     public bool HasOverview => Overview is not null;
 
     partial void OnSupportStateChanged(IosSupportState value)
     {
         OnPropertyChanged(nameof(NeedsSetup));
         OnPropertyChanged(nameof(HasNoPython));
+        OnPropertyChanged(nameof(ShowSetupOffer));
     }
 
     partial void OnOverviewChanged(IosOverview? value) => OnPropertyChanged(nameof(HasOverview));
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
-    partial void OnSelectedDeviceChanged(IosDevice? value)
+    // iPhones for the shared device list. Empty when iPhone support is not set up or Apple's USB
+    // service is missing: most users only have Android phones, and that is no error for them.
+    public async Task<IReadOnlyList<Device>> GetDevicesAsync()
     {
-        if (value is not null)
-            _ = LoadDeviceAsync(value);
-    }
-
-    [RelayCommand]
-    private async Task RefreshAsync()
-    {
-        HasLoaded = true;
         // Looking for Python starts processes; the UI thread must not wait on them.
         SupportState = await Task.Run(() => _ios.SupportState);
         if (SupportState != IosSupportState.Ready)
-        {
-            Message = null;
-            return;
-        }
-
-        IsBusy = true;
-        Message = "Looking for iPhones…";
+            return [];
         try
         {
-            var devices = await _ios.GetDevicesAsync();
-            Devices.Clear();
-            foreach (var device in devices)
-                Devices.Add(device);
-
-            if (Devices.Count == 0)
+            var phones = await _ios.GetDevicesAsync();
+            return phones.Select(p => new Device
             {
-                Clear();
-                Message = "No iPhone found. Connect it with a cable and unlock it, then click Refresh.";
-                return;
-            }
-            Message = null;
-            SelectedDevice = Devices.FirstOrDefault(d => d.Udid == SelectedDevice?.Udid) ?? Devices[0];
+                Serial = p.Udid,
+                Manufacturer = "Apple",
+                Model = p.ModelName,
+                IosVersion = p.Version,
+                Platform = DevicePlatform.Ios,
+                State = p.Paired ? DeviceConnectionState.Online : DeviceConnectionState.Unauthorized
+            }).ToList();
         }
-        catch (IosException ex)
+        catch (IosException)
         {
-            Clear();
-            Message = Explain(ex);
-        }
-        finally
-        {
-            IsBusy = false;
+            return [];
         }
     }
 
@@ -106,12 +91,14 @@ public sealed partial class IphoneViewModel : ObservableObject
         IsSettingUp = true;
         try
         {
-            await _ios.SetUpAsync(new Progress<string>(step => Message = step));
-            await RefreshAsync();
+            await _ios.SetUpAsync(new Progress<string>(step => SetupStatus = step));
+            SupportState = await Task.Run(() => _ios.SupportState);
+            if (AfterSetUp is not null)
+                await AfterSetUp();
         }
         catch (IosException ex)
         {
-            Message = ex.Message;
+            SetupStatus = ex.Message;
         }
         finally
         {
@@ -119,31 +106,43 @@ public sealed partial class IphoneViewModel : ObservableObject
         }
     }
 
-    private async Task LoadDeviceAsync(IosDevice device)
+    [RelayCommand]
+    private Task ReloadAsync() => _udid is { } udid ? LoadAsync(udid) : Task.CompletedTask;
+
+    public async Task LoadAsync(string udid)
     {
+        Clear();
+        _udid = udid;
         IsBusy = true;
-        Message = device.Paired
-            ? $"Reading {device.DisplayName}…"
-            : "Unlock the iPhone and tap Trust if it asks whether to trust this computer…";
+        Message = "Reading the iPhone. Unlock it and tap Trust if it asks whether to trust this computer…";
         try
         {
-            ShowOverview(await _ios.GetOverviewAsync(device.Udid));
+            var overview = await _ios.GetOverviewAsync(udid);
+            if (_udid != udid)
+                return;
+            ShowOverview(overview);
             Message = "Reading the apps; the phone works out their sizes, which takes a few seconds…";
 
-            var appsTask = _ios.GetAppsAsync(device.Udid);
-            var reportsTask = _ios.GetCrashReportNamesAsync(device.Udid);
+            var appsTask = _ios.GetAppsAsync(udid);
+            var reportsTask = _ios.GetCrashReportNamesAsync(udid);
             var apps = await appsTask;
+            var reports = await reportsTask;
+            // Another phone may have been picked meanwhile; its view must not get this one's data.
+            if (_udid != udid)
+                return;
             ShowApps(apps);
-            ShowReports(IosCrashReports.Summarize(await reportsTask, apps, DateTime.Now.AddDays(-30)));
+            ShowReports(IosCrashReports.Summarize(reports, apps, DateTime.Now.AddDays(-30)));
             Message = null;
         }
         catch (IosException ex)
         {
-            Message = Explain(ex);
+            if (_udid == udid)
+                Message = Explain(ex);
         }
         finally
         {
-            IsBusy = false;
+            if (_udid == udid)
+                IsBusy = false;
         }
     }
 
@@ -186,7 +185,12 @@ public sealed partial class IphoneViewModel : ObservableObject
             .Select(a => new IphoneAppRowViewModel(a)));
         var outside = _allApps.Count(a => a.IsOutsideAppStore);
         AppsSummary = $"{apps.Count} apps you installed, {Gb(apps.Sum(a => a.TotalSize))} with their data, largest first."
-                      + (outside > 0 ? $" {outside} did not come from the App Store and are listed on top." : "")
+                      + outside switch
+                      {
+                          0 => "",
+                          1 => " 1 did not come from the App Store and is listed on top.",
+                          _ => $" {outside} did not come from the App Store and are listed on top."
+                      }
                       + " iOS does not show a computer what each app was allowed, so these are what it can ask for.";
         ApplyFilter();
     }
@@ -218,8 +222,11 @@ public sealed partial class IphoneViewModel : ObservableObject
             Apps.Add(app);
     }
 
-    private void Clear()
+    public void Clear()
     {
+        _udid = null;
+        IsBusy = false;
+        Message = null;
         Overview = null;
         _allApps.Clear();
         Apps.Clear();

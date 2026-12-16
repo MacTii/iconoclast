@@ -61,7 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup, IIosDeviceService ios)
     {
-        Iphone = new IphoneViewModel(ios);
+        Iphone = new IphoneViewModel(ios) { AfterSetUp = () => RefreshDevicesCommand.ExecuteAsync(null) };
         _manager = manager;
         _adbSetup = adbSetup;
         _isAdbMissing = !adbSetup.IsAdbAvailable;
@@ -196,16 +196,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
     private const int AppsTabIndex = 1;
-    private const int IphoneTabIndex = 11;
 
     public IphoneViewModel Iphone { get; }
 
-    // The iPhone tab starts Python processes, so it waits until someone opens it.
-    partial void OnSelectedTabIndexChanged(int value)
-    {
-        if (value == IphoneTabIndex && !Iphone.HasLoaded)
-            _ = Iphone.RefreshCommand.ExecuteAsync(null);
-    }
+    // An iPhone fills the Dashboard and Apps views; the other tabs need adb and are hidden for it.
+    public bool IsIphone => SelectedDevice?.IsIphone == true;
+    public bool IsAndroidView => !IsIphone;
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -292,7 +288,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         : Messages.Browser.LoadContactsAsync(device.Serial);
 
     // The other connected phones, offered as sources for copying contacts onto the selected one.
-    public IEnumerable<Device> OtherDevices => Devices.Where(d => d.Serial != SelectedDevice?.Serial);
+    // Contacts are copied over adb, so only other Android phones qualify.
+    public IEnumerable<Device> OtherDevices => Devices.Where(d => d.Serial != SelectedDevice?.Serial && !d.IsIphone);
     public bool HasOtherDevices => OtherDevices.Any();
 
     [RelayCommand]
@@ -450,6 +447,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedDeviceChanged(Device? value)
     {
         NotifyDeviceListChanged();
+        OnPropertyChanged(nameof(IsIphone));
+        OnPropertyChanged(nameof(IsAndroidView));
+        if (value is { IsIphone: true } iphone)
+        {
+            // The tab in view may be one an iPhone does not have.
+            if (SelectedTabIndex > AppsTabIndex)
+                SelectedTabIndex = 0;
+            StatusMessage = "iPhone: read without changing anything. The other tabs need Android's debugging tools, which iOS does not have.";
+            _ = Iphone.LoadAsync(iphone.Serial);
+        }
+        else
+        {
+            Iphone.Clear();
+        }
         _ = LoadSelectedDeviceAsync();
     }
 
@@ -480,12 +491,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var (reconnected, unreachable) = await ReconnectWifiAsync(devices);
         if (reconnected.Count > 0)
             devices = await _manager.GetDevicesAsync();
+        var previous = SelectedDevice?.Serial;
         Devices.Clear();
-        foreach (var d in devices)
+        foreach (var d in devices.Concat(await Iphone.GetDevicesAsync()))
             Devices.Add(d);
 
-        // Setting SelectedDevice triggers LoadSelectedDeviceAsync, which joins the queue.
-        SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
+        // Refresh keeps the phone being looked at. Setting SelectedDevice triggers
+        // LoadSelectedDeviceAsync, which joins the queue.
+        SelectedDevice = Devices.FirstOrDefault(d => d.Serial == previous)
+                         ?? Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
                          ?? Devices.FirstOrDefault();
 
         StatusMessage = (Devices.Count, reconnected.Count, unreachable.Count) switch
@@ -578,7 +592,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task ToggleWifiAsync() => RunAsync(async () =>
     {
-        if (SelectedDevice is not { } device)
+        if (SelectedDevice is not { IsIphone: false } device)
         {
             StatusMessage = "Select a device first.";
             return;
@@ -611,7 +625,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         var devices = await _manager.GetDevicesAsync();
         Devices.Clear();
-        foreach (var d in devices)
+        foreach (var d in devices.Concat(await Iphone.GetDevicesAsync()))
             Devices.Add(d);
     }
 
@@ -651,7 +665,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private Task UndoLastAsync() => RunAsync(async () =>
     {
-        if (SelectedDevice is not { } device)
+        // Nothing is ever changed on an iPhone, so there is nothing to undo there.
+        if (SelectedDevice is not { IsIphone: false } device)
             return;
 
         var history = await _manager.GetHistoryAsync(device.Serial);
@@ -917,7 +932,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private Task LoadSelectedDeviceAsync() => RunAsync(async () =>
     {
-        if (SelectedDevice is not { } device)
+        // An iPhone is read by Iphone; what adb showed for the previous phone is cleared.
+        if (SelectedDevice is not { IsIphone: false } device)
         {
             _allApps.Clear();
             Apps.Clear();
@@ -945,6 +961,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Console.SetDevice(null);
             Logcat.SetDevice(null);
             History.SetDevice(null);
+            if (SelectedDevice is { IsIphone: true } iphone)
+                DeviceSpec = $"{iphone.DisplayName} · iOS {iphone.IosVersion ?? "?"}";
             return;
         }
 

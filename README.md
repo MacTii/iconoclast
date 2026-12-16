@@ -39,9 +39,9 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>Dashboard · battery use since the last full charge, per app and per piece of hardware</sub>
 
-![Iconoclast — iPhone](docs/screenshot-iphone.png)
+![Iconoclast — iPhone dashboard](docs/screenshot-iphone.png)
 
-<sub>iPhone tab · battery health, storage and every app with what it can ask for, read over USB</sub>
+<sub>Dashboard with an iPhone picked · battery health, storage, crashes and restarts, read over USB</sub>
 
 <details>
 <summary><b>More screenshots</b> (all in demo mode, every name and number fictional)</summary>
@@ -90,9 +90,9 @@ Take back control of a device the manufacturer treats as its own.
 
 <sub>History tab · every change with what it touched, undoable one by one</sub>
 
-![Iconoclast — iPhone crashes and restarts](docs/screenshot-iphone-crashes.png)
+![Iconoclast — iPhone apps](docs/screenshot-iphone-apps.png)
 
-<sub>iPhone › Crashes and restarts · the last 30 days, from report names only</sub>
+<sub>Apps with an iPhone picked · every app with what it can ask for and do in the background</sub>
 
 </details>
 
@@ -129,7 +129,7 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 
 ## Features
 
-Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Texts · Files · Photos · Screen · Console · Logcat · History · iPhone**. Every view says what it is reading while it loads, so a slow phone never looks frozen.
+Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Texts · Files · Photos · Screen · Console · Logcat · History**. Android phones and iPhones share one device list: pick an iPhone and the Dashboard and Apps views switch to it, while the tabs that need Android's debugging tools step aside. Every view says what it is reading while it loads, so a slow phone never looks frozen.
 
 - 📊 **Dashboard** — full device specification (manufacturer, chipset, security patch, resolution, DPI, ABI, kernel, bootloader, uptime…) with live RAM / storage / battery meters.
 - 🗂️ **File browser** — navigate the phone's storage (`/sdcard`, `Download`, `DCIM`…), **pull files to the PC**, **upload** from the PC, and **delete** on the device.
@@ -168,7 +168,7 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - ↩️ **Logging and undo** for every change, persisted in SQLite.
 - 🎨 **Buttons say what they do** — blue marks a view's main step, red anything that takes something away on the phone; everything else stays grey.
 - 💡 **Remembers your setup** — window size and position, the app-list filters and whether the details panel is shown carry over to the next run.
-- 🍏 **iPhone** — connect an iPhone over USB to read, without changing anything: model and iOS version, storage, **battery health** (the capacity it holds against when new, charge cycles against what Apple rates the battery for, temperature), every app you installed with its size and data, what it can ask for (location, also in background, contacts, photos, tracking…) and what it may do in the background, with apps signed outside the App Store put first. *Crashes and restarts* sums up the last 30 days from the names of the phone's diagnostic reports, never their contents: restarts on its own, memory running short, app crashes and processes iOS caught draining the battery. iOS does not let a computer see which permissions were granted, nor remove its own apps, so this tab only looks. It runs on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Iconoclast sets up on first use in its own folder.
+- 🍏 **iPhone** — connect an iPhone over USB and pick it in the device list to read, without changing anything: model and iOS version, storage, **battery health** (the capacity it holds against when new, charge cycles against what Apple rates the battery for, temperature), every app you installed with its size and data, what it can ask for (location, also in background, contacts, photos, tracking…) and what it may do in the background, with apps signed outside the App Store put first. *Crashes and restarts* sums up the last 30 days from the names of the phone's diagnostic reports, never their contents: restarts on its own, memory running short, app crashes and processes iOS caught draining the battery. iOS does not let a computer see which permissions were granted, nor remove its own apps, so Iconoclast only looks. It runs on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3), which Iconoclast sets up on first use in its own folder.
 - 🧪 **Demo mode** (`--demo`) — explore the interface without a phone connected.
 
 ## Download
@@ -186,7 +186,7 @@ Each [release](https://github.com/MacTii/iconoclast/releases) has a ready-to-run
 - **scrcpy** *(optional)* — only needed for the live screen mirror; found the same way in `tools/scrcpy/`, the `ICONOCLAST_SCRCPY` variable, or your `PATH`.
 - On the phone: **Developer options → USB debugging** and an authorized computer.
   Xiaomi also requires: *USB debugging (Security settings)*.
-- **For iPhones** *(optional)*: Apple's USB driver, from the **Apple Devices** app (Microsoft Store) or iTunes, and **Python 3.9+**, which the iPhone tab uses to set up pymobiledevice3 in `%LOCALAPPDATA%\Iconoclast\ios` (about 300 MB with its parts). Unlock the iPhone and tap *Trust* on first connection.
+- **For iPhones** *(optional)*: Apple's USB driver, from the **Apple Devices** app (Microsoft Store) or iTunes, and **Python 3.9+**, which Iconoclast uses (the Dashboard offers it while no phone is connected) to set up pymobiledevice3 in `%LOCALAPPDATA%\Iconoclast\ios` (about 300 MB with its parts). Unlock the iPhone and tap *Trust* on first connection.
 
 ## Quick start
 
