@@ -27,5 +27,20 @@
     <Style Selector="DataGridCell /template/ Rectangle#CurrencyVisual">
       <Setter Property="Opacity" Value="0" />
     </Style>
+
+    <!-- Two kinds of emphasis, each with one meaning: "accent" (Fluent's own blue) is the main
+         step of a view, "danger" is anything that takes something away on the phone. The rest
+         stay grey, so colour alone says which buttons deserve a second look. -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="#4A2326" />
+      <Setter Property="Foreground" Value="#FFCDD2" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#6B2C31" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3A1B1E" />
+    </Style>
   </Application.Styles>
 </Application>

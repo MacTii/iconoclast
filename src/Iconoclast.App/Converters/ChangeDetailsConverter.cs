@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
+using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Changes;
 using Iconoclast.Domain.Security;
 
@@ -25,6 +26,9 @@ public sealed class ChangeDetailsConverter : IValueConverter
         ChangeAction.DenySpecialAccess or ChangeAction.RestoreSpecialAccess => SpecialAccessTitle(record.Target),
         ChangeAction.BlockBootStart or ChangeAction.AllowBootStart when record.Target is { } t =>
             t.Split(',').Length is var n && n == 1 ? "1 start-up receiver" : $"{n} start-up receivers",
+        // The android.permission. prefix only pushes the name out of the column.
+        ChangeAction.RevokePermission or ChangeAction.GrantPermission when record.Target is { } permission =>
+            new AppPermission(permission, false, false, false).ShortName,
         _ => record.Target
     };
 
