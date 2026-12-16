@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using Iconoclast.Application.Abstractions;
 using Iconoclast.Domain.Applications;
 using Iconoclast.Domain.Devices;
@@ -12,7 +13,7 @@ using Iconoclast.Infrastructure.Android.Icons;
 
 namespace Iconoclast.Infrastructure.Android;
 
-internal sealed class AndroidDeviceService : IDeviceService
+internal sealed partial class AndroidDeviceService : IDeviceService
 {
     private readonly IAdb _adb;
     private readonly ApkAppearanceReader _appearance;
@@ -298,6 +299,110 @@ internal sealed class AndroidDeviceService : IDeviceService
         var uses = AndroidOutputParser.ParseAppOps(await _adb.ShellAsync(serial, "dumpsys appops", ct));
         return uses.ToDictionary(kv => kv.Key, kv => (IReadOnlyDictionary<PrivacyCategory, TimeSpan>)kv.Value, StringComparer.Ordinal);
     }
+
+    public async Task<IReadOnlyList<SpecialAccessGrant>> GetSpecialAccessAsync(
+        string serial, IReadOnlyCollection<string> packages, CancellationToken ct = default)
+    {
+        Task<string> Run(string command) => _adb.ShellAsync(serial, command, ct);
+        var wanted = packages.ToHashSet(StringComparer.Ordinal);
+        var grants = new List<SpecialAccessGrant>();
+
+        void AddServices(IEnumerable<string> holders, SpecialAccessKind kind) =>
+            grants.AddRange(holders.Where(wanted.Contains).Select(p => new SpecialAccessGrant(p, kind)));
+        AddServices(AndroidOutputParser.ParseComponentList(await Run("settings get secure enabled_accessibility_services")),
+            SpecialAccessKind.Accessibility);
+        AddServices(AndroidOutputParser.ParseComponentList(await Run("settings get secure enabled_notification_listeners")),
+            SpecialAccessKind.NotificationAccess);
+        AddServices(AndroidOutputParser.ParseDeviceAdmins(await Run("dumpsys device_policy")), SpecialAccessKind.DeviceAdmin);
+
+        // Only an app that asks for the permission can be given the op, so only those are queried:
+        // a few dozen `appops get` calls instead of one per app and op.
+        var permissions = PackageDumpParser.ParseAll(await Run("dumpsys package packages"));
+        var candidates = (
+            from package in wanted
+            let details = permissions.GetValueOrDefault(package)
+            where details is not null
+            from entry in SpecialAccessKinds.AppOps
+            let permission = details.Permissions.FirstOrDefault(p => p.Name == entry.Value.Permission)
+            where permission is not null
+            select (Package: package, Kind: entry.Key, Op: entry.Value.AppOp, permission.Granted)).ToList();
+
+        var states = new Dictionary<(string Package, string Op), AppOpState>();
+        // Batched to keep each command line short; older shells cap its length.
+        foreach (var batch in candidates.Chunk(40))
+        {
+            var script = string.Concat(batch.Select(c =>
+                $"echo '@{Shell.Package(c.Package)} {c.Op}'; appops get {c.Package} {c.Op} 2>&1; "));
+            foreach (var (key, state) in AndroidOutputParser.ParseAppOpQueries(await Run(script)))
+                states[key] = state;
+        }
+
+        foreach (var c in candidates)
+        {
+            var state = states.GetValueOrDefault((c.Package, c.Op)) ?? new AppOpState("default", false, null);
+            // "default" hands the decision to the permission; any other mode than allow refuses it.
+            var holds = state.Mode == "allow" || (state.Mode == "default" && c.Granted);
+            if (holds)
+                grants.Add(new SpecialAccessGrant(c.Package, c.Kind)
+                {
+                    AppOp = c.Op,
+                    Mode = state.Mode,
+                    IsUidMode = state.IsUidMode,
+                    LastUsed = state.LastUsed
+                });
+        }
+        return grants;
+    }
+
+    public async Task SetAppOpAsync(string serial, string packageName, string appOp, string mode, bool forUid, CancellationToken ct = default)
+    {
+        if (!AppOpWordPattern().IsMatch(appOp) || !AppOpWordPattern().IsMatch(mode))
+            throw new ArgumentException($"Not an app op and mode: \"{appOp} {mode}\".");
+        var uid = forUid ? "--uid " : "";
+        var output = (await _adb.ShellAsync(serial, $"appops set {uid}{Shell.Package(packageName)} {appOp} {mode}", ct)).Trim();
+        // Prints nothing on success; anything else is an error or usage text.
+        if (output.Length > 0)
+            throw new AdbException($"Could not change {appOp} for {packageName}: {FirstLine(output)}");
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default)
+    {
+        // LOCKED_BOOT_COMPLETED reaches apps before the first unlock, so it counts as starting at boot too.
+        var output = await _adb.ShellAsync(serial,
+            "cmd package query-receivers --brief -a android.intent.action.BOOT_COMPLETED 2>&1; " +
+            "cmd package query-receivers --brief -a android.intent.action.LOCKED_BOOT_COMPLETED 2>&1", ct);
+        return AndroidOutputParser.ParseReceivers(output)
+            .ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal);
+    }
+
+    public async Task SetComponentsEnabledAsync(string serial, IReadOnlyList<string> components, bool enabled, CancellationToken ct = default)
+    {
+        var verb = enabled ? "enable" : "disable";
+        foreach (var component in components)
+        {
+            var parts = component.Split('/', 2);
+            if (parts.Length != 2 || !ClassNamePattern().IsMatch(parts[1]))
+                throw new ArgumentException($"Not an app component: \"{component}\".");
+            var output = await _adb.ShellAsync(serial, $"pm {verb} {Shell.Package(parts[0])}/{parts[1]}", ct);
+            // Success reads "Component {…} new state: disabled"; a refusal is an exception trace.
+            if (!output.Contains("new state", StringComparison.Ordinal))
+                throw new AdbException($"Could not {verb} {component}: {FirstLine(output)}");
+        }
+    }
+
+    public async Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default)
+    {
+        var output = await _adb.ShellAsync(serial, $"am start -a {Shell.Permission(intentAction)} 2>&1", ct);
+        if (output.Contains("Error", StringComparison.Ordinal))
+            throw new AdbException($"The phone could not open that Settings page: {FirstLine(output)}");
+    }
+
+    [GeneratedRegex(@"^[A-Za-z_]+$")]
+    private static partial Regex AppOpWordPattern();
+
+    // "Receiver" or ".sub.Receiver$Inner" after the package's slash.
+    [GeneratedRegex(@"^\.?[A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)*$")]
+    private static partial Regex ClassNamePattern();
 
     public async Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {

@@ -184,6 +184,46 @@ public sealed class DeviceManager
             () => ExecuteAsync(serial, app.PackageName, action, target: null, ct), ct);
     }
 
+    public Task<IReadOnlyList<SpecialAccessGrant>> GetSpecialAccessAsync(
+        string serial, IReadOnlyCollection<string> packages, CancellationToken ct = default)
+        => _device.GetSpecialAccessAsync(serial, packages, ct);
+
+    public Task<ChangeRecord> DenySpecialAccessAsync(string serial, InstalledApp app, SpecialAccessGrant grant, CancellationToken ct = default)
+    {
+        if (grant.AppOp is not { } op || grant.Mode is not { } mode)
+            throw new InvalidOperationException($"{SpecialAccessKinds.Title(grant.Kind)} is switched off in the phone's Settings.");
+        var target = $"{op}={mode}{(grant.IsUidMode ? UidSuffix : "")}";
+        return ApplyAndLogAsync(serial, app.PackageName, ChangeAction.DenySpecialAccess, target, app.State,
+            () => ExecuteAsync(serial, app.PackageName, ChangeAction.DenySpecialAccess, target, ct), ct);
+    }
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default)
+        => _device.GetBootReceiversAsync(serial, ct);
+
+    public Task<ChangeRecord> BlockBootStartAsync(string serial, InstalledApp app, IReadOnlyList<string> receivers, CancellationToken ct = default)
+    {
+        var target = string.Join(',', receivers);
+        return ApplyAndLogAsync(serial, app.PackageName, ChangeAction.BlockBootStart, target, app.State,
+            () => ExecuteAsync(serial, app.PackageName, ChangeAction.BlockBootStart, target, ct), ct);
+    }
+
+    public Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default)
+        => _device.OpenSettingsAsync(serial, intentAction, ct);
+
+    private const string UidSuffix = ";uid";
+
+    // The op is denied with "ignore", which every Android version accepts ("deny" came later).
+    private Task SetSpecialAccessAsync(string serial, string packageName, string target, bool restore, CancellationToken ct)
+    {
+        var forUid = target.EndsWith(UidSuffix, StringComparison.Ordinal);
+        var (op, mode) = target[..^(forUid ? UidSuffix.Length : 0)].Split('=', 2) switch
+        {
+            [var o, var m] => (o, m),
+            _ => throw new InvalidOperationException($"This change log entry does not say which access it changed: \"{target}\".")
+        };
+        return _device.SetAppOpAsync(serial, packageName, op, restore ? mode : "ignore", forUid, ct);
+    }
+
     public Task<BackupResult> BackupAsync(string serial, string deviceName, IReadOnlyList<InstalledApp> apps, string root,
         BackupOptions options, IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
         => new PhoneBackup(_device).RunAsync(serial, deviceName, apps, root, options, progress, ct);
@@ -473,11 +513,18 @@ public sealed class DeviceManager
         ChangeAction.AllowBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, false, ct),
         ChangeAction.RemoveContacts => _device.RemoveContactsAsync(serial, RawContactIds(target), ct),
         ChangeAction.RestoreFiles => RestoreFilesAsync(serial, RequireTarget(target), ct),
+        ChangeAction.DenySpecialAccess => SetSpecialAccessAsync(serial, packageName, RequireTarget(target), restore: false, ct),
+        ChangeAction.RestoreSpecialAccess => SetSpecialAccessAsync(serial, packageName, RequireTarget(target), restore: true, ct),
+        ChangeAction.BlockBootStart => _device.SetComponentsEnabledAsync(serial, Components(target), false, ct),
+        ChangeAction.AllowBootStart => _device.SetComponentsEnabledAsync(serial, Components(target), true, ct),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action.")
     };
 
     private static IReadOnlyList<long> RawContactIds(string? target) =>
         (target ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToList();
+
+    private static IReadOnlyList<string> Components(string? target) =>
+        RequireTarget(target).Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     private static string RequireTarget(string? target) =>
         target ?? throw new InvalidOperationException("This change log entry does not say which permission it changed.");
@@ -495,6 +542,8 @@ public sealed class DeviceManager
         ChangeAction.AllowBackgroundData => ChangeAction.RestrictBackgroundData,
         ChangeAction.AddContacts => ChangeAction.RemoveContacts,
         ChangeAction.DeleteFiles => ChangeAction.RestoreFiles,
+        ChangeAction.DenySpecialAccess => ChangeAction.RestoreSpecialAccess,
+        ChangeAction.BlockBootStart => ChangeAction.AllowBootStart,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")
     };
 }

@@ -949,6 +949,70 @@ internal static partial class AndroidOutputParser
             System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
     }
 
+    // App-op state per (package, op) from a script that prints "@package OP" before each
+    // `appops get package OP`. That command prints the uid's mode first, as "Uid mode: OP: mode",
+    // when one is set (it overrides the package's), then "OP: mode; time=+5m2s ago; ..." for the
+    // package; "No operations." means the op was never set or used.
+    public static Dictionary<(string Package, string Op), AppOpState> ParseAppOpQueries(string output)
+    {
+        var result = new Dictionary<(string, string), AppOpState>();
+        (string Package, string Op)? current = null;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith('@'))
+            {
+                var parts = line[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                current = parts.Length == 2 ? (parts[0], parts[1]) : null;
+                if (current is { } key)
+                    result[key] = new AppOpState("default", false, null);
+                continue;
+            }
+            if (current is not { } at)
+                continue;
+
+            var isUid = line.StartsWith("Uid mode:", StringComparison.Ordinal);
+            var body = isUid ? line["Uid mode:".Length..].Trim() : line;
+            if (!body.StartsWith(at.Op + ":", StringComparison.Ordinal))
+                continue;
+
+            var fields = body[(at.Op.Length + 1)..].Split(';', StringSplitOptions.TrimEntries);
+            var mode = fields[0];
+            var time = fields.FirstOrDefault(f => f.StartsWith("time=", StringComparison.Ordinal));
+            var lastUsed = time is null ? (TimeSpan?)null : ParseDuration(time["time=".Length..]);
+            var previous = result[at];
+            result[at] = isUid
+                ? previous with { Mode = mode, IsUidMode = true }
+                // The uid's mode, printed first, decides; the package line still carries the time.
+                : previous.IsUidMode
+                    ? previous with { LastUsed = lastUsed ?? previous.LastUsed }
+                    : new AppOpState(mode, false, lastUsed);
+        }
+        return result;
+    }
+
+    // `cmd package query-receivers --brief -a <action>`: each receiver is a "package/.Class" line
+    // under a "Receiver #n:" header; the lines with "=" are its filter's details.
+    public static Dictionary<string, List<string>> ParseReceivers(string output)
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.Trim();
+            var slash = line.IndexOf('/');
+            if (slash <= 0 || line.Contains('=') || line.Contains(' '))
+                continue;
+            var package = line[..slash];
+            if (!PackageNamePattern().IsMatch(package))
+                continue;
+            if (!result.TryGetValue(package, out var components))
+                result[package] = components = [];
+            if (!components.Contains(line))
+                components.Add(line);
+        }
+        return result;
+    }
+
     private static int? ParseInt(string value)
         => int.TryParse(value, out var n) ? n : null;
 
@@ -977,3 +1041,5 @@ internal static partial class AndroidOutputParser
         _ => null
     };
 }
+
+internal sealed record AppOpState(string Mode, bool IsUidMode, TimeSpan? LastUsed);

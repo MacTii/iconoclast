@@ -26,6 +26,10 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.DeleteFiles => "Delete files",
         ChangeAction.RestoreFiles => "Restore deleted files",
         ChangeAction.AllowBackgroundData => "Allow background data",
+        ChangeAction.DenySpecialAccess => "Turn off special access",
+        ChangeAction.RestoreSpecialAccess => "Restore special access",
+        ChangeAction.BlockBootStart => "Stop starting with phone",
+        ChangeAction.AllowBootStart => "Start with phone again",
         _ => action.ToString()
     };
 

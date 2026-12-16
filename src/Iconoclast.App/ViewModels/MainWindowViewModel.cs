@@ -71,7 +71,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
         Privacy = new PrivacyViewModel(manager) { PermissionToggler = TogglePermissionAsync };
         Install = new ApkInstallViewModel(manager) { Installer = InstallPendingAsync };
-        Security = new SecurityViewModel(manager) { AppOpener = OpenInApps };
+        Security = new SecurityViewModel(manager)
+        {
+            AppOpener = OpenInApps,
+            AfterChange = () => { History.SetDevice(SelectedDevice?.Serial); return Task.CompletedTask; }
+        };
         Devices.CollectionChanged += (_, _) => NotifyDeviceListChanged();
         Messages = new MessagesViewModel(manager) { SerialProvider = () => SelectedDevice?.Serial };
         Backup = new BackupViewModel(manager);

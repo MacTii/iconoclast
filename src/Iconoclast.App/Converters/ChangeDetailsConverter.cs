@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Data.Converters;
 using Iconoclast.Domain.Changes;
+using Iconoclast.Domain.Security;
 
 namespace Iconoclast.App.Converters;
 
@@ -13,13 +14,27 @@ public sealed class ChangeDetailsConverter : IValueConverter
         if (value is not ChangeRecord record)
             return string.Empty;
 
-        var target = ShowsTarget(record.Action) ? record.Target : null;
-        return string.Join(" · ", new[] { target, record.Detail }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        return string.Join(" · ", new[] { Target(record), record.Detail }.Where(s => !string.IsNullOrWhiteSpace(s)));
     }
 
-    // Contact entries store the phone's internal row ids, which mean nothing to the user.
-    private static bool ShowsTarget(ChangeAction action)
-        => action is not (ChangeAction.AddContacts or ChangeAction.RemoveContacts);
+    // Some targets are bookkeeping for the undo: contact row ids, an app op with its old mode,
+    // receiver class names. Those are shown as what they mean to the user.
+    private static string? Target(ChangeRecord record) => record.Action switch
+    {
+        ChangeAction.AddContacts or ChangeAction.RemoveContacts => null,
+        ChangeAction.DenySpecialAccess or ChangeAction.RestoreSpecialAccess => SpecialAccessTitle(record.Target),
+        ChangeAction.BlockBootStart or ChangeAction.AllowBootStart when record.Target is { } t =>
+            t.Split(',').Length is var n && n == 1 ? "1 start-up receiver" : $"{n} start-up receivers",
+        _ => record.Target
+    };
+
+    private static string? SpecialAccessTitle(string? target)
+    {
+        var op = target?.Split('=')[0];
+        return SpecialAccessKinds.AppOps.FirstOrDefault(kv => kv.Value.AppOp == op) is { Value.AppOp: not null } match
+            ? SpecialAccessKinds.Title(match.Key)
+            : op;
+    }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

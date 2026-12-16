@@ -529,6 +529,74 @@ internal sealed class DemoDeviceService : IDeviceService
         return Task.CompletedTask;
     }
 
+    // Benign real apps hold what they plausibly would; only the fictional sideloaded app holds
+    // the set malware collects.
+    private readonly Dictionary<(string Package, SpecialAccessKind Kind), string> _appOps = new()
+    {
+        [("com.facebook.katana", SpecialAccessKind.DisplayOverApps)] = "allow",
+        [("com.microsoft.skydrive", SpecialAccessKind.AllFilesAccess)] = "allow",
+        [(SideloadedDemoApp, SpecialAccessKind.DisplayOverApps)] = "allow",
+        [(SideloadedDemoApp, SpecialAccessKind.InstallApps)] = "allow",
+        [(SideloadedDemoApp, SpecialAccessKind.UsageAccess)] = "allow"
+    };
+
+    public Task<IReadOnlyList<SpecialAccessGrant>> GetSpecialAccessAsync(
+        string serial, IReadOnlyCollection<string> packages, CancellationToken ct = default)
+    {
+        var grants = new List<SpecialAccessGrant>
+        {
+            new(SideloadedDemoApp, SpecialAccessKind.Accessibility),
+            new(SideloadedDemoApp, SpecialAccessKind.NotificationAccess)
+        };
+        grants.AddRange(_appOps
+            .Where(kv => kv.Value == "allow")
+            .Select(kv => new SpecialAccessGrant(kv.Key.Package, kv.Key.Kind)
+            {
+                AppOp = SpecialAccessKinds.AppOps[kv.Key.Kind].AppOp,
+                Mode = "allow",
+                LastUsed = TimeSpan.FromMinutes(StableHash(kv.Key.Package + kv.Key.Kind) % 3000)
+            }));
+        return Task.FromResult<IReadOnlyList<SpecialAccessGrant>>(grants.Where(g => packages.Contains(g.PackageName)).ToList());
+    }
+
+    public Task SetAppOpAsync(string serial, string packageName, string appOp, string mode, bool forUid, CancellationToken ct = default)
+    {
+        var kind = SpecialAccessKinds.AppOps.First(kv => kv.Value.AppOp == appOp).Key;
+        _appOps[(packageName, kind)] = mode;
+        return Task.CompletedTask;
+    }
+
+    private readonly Dictionary<string, string[]> _bootReceivers = new(StringComparer.Ordinal)
+    {
+        ["com.whatsapp"] = ["com.whatsapp/.BootReceiver"],
+        ["com.spotify.music"] = ["com.spotify.music/.BootReceiver"],
+        ["com.microsoft.skydrive"] = ["com.microsoft.skydrive/.upload.BootReceiver"],
+        [SideloadedDemoApp] = [$"{SideloadedDemoApp}/.StartReceiver", $"{SideloadedDemoApp}/.KeepAliveReceiver"],
+        ["com.google.android.gms"] = ["com.google.android.gms/.chimera.GmsIntentOperationService$BootReceiver"]
+    };
+    private readonly HashSet<string> _disabledComponents = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default)
+    {
+        IReadOnlyDictionary<string, IReadOnlyList<string>> enabled = _bootReceivers
+            .Select(kv => (kv.Key, Components: kv.Value.Where(c => !_disabledComponents.Contains(c)).ToList()))
+            .Where(x => x.Components.Count > 0)
+            .ToDictionary(x => x.Key, x => (IReadOnlyList<string>)x.Components, StringComparer.Ordinal);
+        return Task.FromResult(enabled);
+    }
+
+    public Task SetComponentsEnabledAsync(string serial, IReadOnlyList<string> components, bool enabled, CancellationToken ct = default)
+    {
+        foreach (var component in components)
+            if (enabled)
+                _disabledComponents.Remove(component);
+            else
+                _disabledComponents.Add(component);
+        return Task.CompletedTask;
+    }
+
+    public Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default) => Task.CompletedTask;
+
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
     private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
 

@@ -83,6 +83,23 @@ public interface IDeviceService
     // Android's per-app "Background data" switch: off keeps the app from mobile data unless it is on screen.
     Task SetBackgroundDataRestrictedAsync(string serial, string packageName, bool restricted, CancellationToken ct = default);
 
+    // Which of `packages` hold each special access right now, as Android decides it (app-op mode,
+    // falling back to the permission), not merely which ones ask for it.
+    Task<IReadOnlyList<SpecialAccessGrant>> GetSpecialAccessAsync(
+        string serial, IReadOnlyCollection<string> packages, CancellationToken ct = default);
+
+    // `appops set`: `mode` is "ignore" to switch an access off, or the mode to put back.
+    Task SetAppOpAsync(string serial, string packageName, string appOp, string mode, bool forUid, CancellationToken ct = default);
+
+    // The receivers each app has enabled for the phone finishing its start-up, keyed by package.
+    Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default);
+
+    // `pm enable` / `pm disable` for single components ("package/.Receiver"), leaving the rest of the app alone.
+    Task SetComponentsEnabledAsync(string serial, IReadOnlyList<string> components, bool enabled, CancellationToken ct = default);
+
+    // Shows a Settings page on the phone's screen; changes nothing.
+    Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default);
+
     // How long ago each app last used each kind of sensitive data, from Android's app-op records.
     Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(
         string serial, CancellationToken ct = default);

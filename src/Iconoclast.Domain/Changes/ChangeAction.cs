@@ -34,7 +34,20 @@ public enum ChangeAction
     DeleteFiles,
 
     // Puts the copies of a DeleteFiles entry back where they were. Only ever run as its undo.
-    RestoreFiles
+    RestoreFiles,
+
+    // Switches off a special access held as an app op. The target is "OP=mode", with ";uid" when
+    // the mode was the uid's, so the undo puts back exactly the mode the app had.
+    DenySpecialAccess,
+
+    // Puts back the mode a DenySpecialAccess entry recorded. Only ever run as its undo.
+    RestoreSpecialAccess,
+
+    // Disables the app's receivers for the end of start-up; the target lists them, comma-separated.
+    BlockBootStart,
+
+    // Enables the receivers a BlockBootStart entry disabled. Only ever run as its undo.
+    AllowBootStart
 }
 
 public static class ChangeActions
@@ -42,5 +55,6 @@ public static class ChangeActions
     public static bool IsReversible(this ChangeAction action) => action is
         ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
         or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install
-        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts or ChangeAction.DeleteFiles;
+        or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts or ChangeAction.DeleteFiles
+        or ChangeAction.DenySpecialAccess or ChangeAction.BlockBootStart;
 }
