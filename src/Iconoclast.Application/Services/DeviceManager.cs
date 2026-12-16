@@ -210,6 +210,9 @@ public sealed class DeviceManager
     public Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default)
         => _device.OpenSettingsAsync(serial, intentAction, ct);
 
+    public Task OpenAppSettingsAsync(string serial, string packageName, CancellationToken ct = default)
+        => _device.OpenAppSettingsAsync(serial, packageName, ct);
+
     private const string UidSuffix = ";uid";
 
     // The op is denied with "ignore", which every Android version accepts ("deny" came later).
@@ -433,6 +436,11 @@ public sealed class DeviceManager
         try
         {
             await execute();
+        }
+        // The phone refused before changing anything: nothing happened, so nothing is logged.
+        catch (NotSupportedException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

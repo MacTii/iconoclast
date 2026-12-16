@@ -166,7 +166,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
 
         // pm grant/revoke print nothing on success, and an exception trace or message otherwise.
         if (output.Length > 0)
-            throw new AdbException($"Could not {verb} {permission}: {FirstLine(output)}");
+            throw new AdbException($"Could not {verb} {permission}: {ExceptionMessage(output)}");
     }
 
     public async Task InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default)
@@ -362,7 +362,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         var output = (await _adb.ShellAsync(serial, $"appops set {uid}{Shell.Package(packageName)} {appOp} {mode}", ct)).Trim();
         // Prints nothing on success; anything else is an error or usage text.
         if (output.Length > 0)
-            throw new AdbException($"Could not change {appOp} for {packageName}: {FirstLine(output)}");
+            throw new AdbException($"Could not change {appOp} for {packageName}: {ExceptionMessage(output)}");
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default)
@@ -385,9 +385,32 @@ internal sealed partial class AndroidDeviceService : IDeviceService
                 throw new ArgumentException($"Not an app component: \"{component}\".");
             var output = await _adb.ShellAsync(serial, $"pm {verb} {Shell.Package(parts[0])}/{parts[1]}", ct);
             // Success reads "Component {…} new state: disabled"; a refusal is an exception trace.
-            if (!output.Contains("new state", StringComparison.Ordinal))
-                throw new AdbException($"Could not {verb} {component}: {FirstLine(output)}");
+            if (output.Contains("new state", StringComparison.Ordinal))
+                continue;
+            // Newer Android (seen on 16) lets adb switch components only in debuggable apps. Checked on
+            // the first component, so a refusal leaves the app as it was.
+            if (output.Contains("Shell cannot change component state", StringComparison.Ordinal))
+                throw new NotSupportedException(
+                    "This phone does not let a computer switch off an app's start-up. Set the app's battery use to Restricted in its settings on the phone instead.");
+            throw new AdbException($"Could not {verb} {component}: {ExceptionMessage(output)}");
         }
+    }
+
+    public async Task OpenAppSettingsAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        var output = await _adb.ShellAsync(serial,
+            $"am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:{Shell.Package(packageName)} 2>&1", ct);
+        if (output.Contains("Error", StringComparison.Ordinal))
+            throw new AdbException($"The phone could not open the app's settings: {FirstLine(output)}");
+    }
+
+    // A shell command that throws prints "Exception occurred while executing 'x':", then the
+    // exception's own line ("java.lang.SecurityException: <message>"), then the stack.
+    private static string ExceptionMessage(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var exception = lines.FirstOrDefault(l => l.Contains("Exception: ", StringComparison.Ordinal));
+        return exception is null ? lines.FirstOrDefault() ?? "" : exception[(exception.IndexOf("Exception: ", StringComparison.Ordinal) + 11)..];
     }
 
     public async Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default)

@@ -95,10 +95,14 @@ public interface IDeviceService
     Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetBootReceiversAsync(string serial, CancellationToken ct = default);
 
     // `pm enable` / `pm disable` for single components ("package/.Receiver"), leaving the rest of the app alone.
+    // Throws NotSupportedException, having changed nothing, where the phone allows that only to the app itself.
     Task SetComponentsEnabledAsync(string serial, IReadOnlyList<string> components, bool enabled, CancellationToken ct = default);
 
     // Shows a Settings page on the phone's screen; changes nothing.
     Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default);
+
+    // Shows the app's own page in the phone's Settings (its battery, permissions, storage); changes nothing.
+    Task OpenAppSettingsAsync(string serial, string packageName, CancellationToken ct = default);
 
     // How long ago each app last used each kind of sensitive data, from Android's app-op records.
     Task<IReadOnlyDictionary<string, IReadOnlyDictionary<PrivacyCategory, TimeSpan>>> GetRecentAccessAsync(

@@ -98,6 +98,7 @@ public sealed partial class SecurityViewModel : ObservableObject
         HighCount = MediumCount = LowCount = SpecialAccessCount = BootStartCount = 0;
         _serial = null;
         ActionStatus = null;
+        CanBlockBoot = true;
     }
 
     // Apps the user installed only: system apps hold these by design, can rarely do without them,
@@ -158,11 +159,42 @@ public sealed partial class SecurityViewModel : ObservableObject
     [RelayCommand]
     private Task BlockBootAsync(BootStartRowViewModel row) => ChangeAsync(async serial =>
     {
-        var record = await _manager.BlockBootStartAsync(serial, row.App.ToModel(), row.Components);
-        return record.Succeeded
-            ? $"{row.App.DisplayName} will no longer start with the phone. Undo it here or from History."
-            : $"Could not stop {row.App.DisplayName} starting with the phone: {record.Detail}";
+        try
+        {
+            var record = await _manager.BlockBootStartAsync(serial, row.App.ToModel(), row.Components);
+            return record.Succeeded
+                ? $"{row.App.DisplayName} will no longer start with the phone. Undo it here or from History."
+                : $"Could not stop {row.App.DisplayName} starting with the phone: {record.Detail}";
+        }
+        catch (NotSupportedException ex)
+        {
+            // Holds for every app on this phone, so the buttons give way to the app's own settings.
+            CanBlockBoot = false;
+            return ex.Message;
+        }
     });
+
+    // False once the phone has refused: newer Android lets only the app itself switch its receivers.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CannotBlockBoot))]
+    private bool _canBlockBoot = true;
+    public bool CannotBlockBoot => !CanBlockBoot;
+
+    [RelayCommand]
+    private async Task OpenAppSettingsAsync(BootStartRowViewModel row)
+    {
+        if (_serial is not { } serial)
+            return;
+        try
+        {
+            await _manager.OpenAppSettingsAsync(serial, row.App.PackageName);
+            ActionStatus = $"Opened {row.App.DisplayName}'s settings on the phone's screen: Battery › Restricted keeps it from running in the background.";
+        }
+        catch (Exception ex)
+        {
+            ActionStatus = ex.Message;
+        }
+    }
 
     [RelayCommand]
     private Task UndoAsync(IUndoableRow row) => ChangeAsync(async serial =>

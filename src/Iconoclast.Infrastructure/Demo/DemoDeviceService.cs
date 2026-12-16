@@ -597,6 +597,8 @@ internal sealed class DemoDeviceService : IDeviceService
 
     public Task OpenSettingsAsync(string serial, string intentAction, CancellationToken ct = default) => Task.CompletedTask;
 
+    public Task OpenAppSettingsAsync(string serial, string packageName, CancellationToken ct = default) => Task.CompletedTask;
+
     // A day off the charger: the screen leads, and the fictional sideloaded app keeps the phone awake.
     private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
 
