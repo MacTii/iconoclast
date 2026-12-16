@@ -89,6 +89,12 @@ public sealed class DeviceManager
     public Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default)
         => _device.ConnectOverWifiAsync(serial, ct);
 
+    public Task<string> ConnectToAddressAsync(string address, CancellationToken ct = default)
+        => _device.ConnectToAddressAsync(address, ct);
+
+    public Task<string> PairAndConnectAsync(string pairingAddress, string code, string? connectAddress, CancellationToken ct = default)
+        => _device.PairAndConnectAsync(pairingAddress, code, connectAddress, ct);
+
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)
         => _device.DisconnectWifiAsync(endpoint, ct);
 

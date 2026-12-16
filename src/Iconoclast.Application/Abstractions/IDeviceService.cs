@@ -137,6 +137,14 @@ public interface IDeviceService
     // or the connection is refused. The device keeps listening on TCP until it reboots.
     Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default);
 
+    // `adb connect` to an address typed by the user, a port of 5555 when none is given. Returns
+    // the "ip:port" endpoint; throws when the phone does not answer.
+    Task<string> ConnectToAddressAsync(string address, CancellationToken ct = default);
+
+    // Android 11+ wireless debugging without a cable: pairs this PC using the code and port in
+    // the phone's pairing dialog, then connects, on `connectAddress` or the port the phone announces.
+    Task<string> PairAndConnectAsync(string pairingAddress, string code, string? connectAddress, CancellationToken ct = default);
+
     // Drop a Wi-Fi connection (adb disconnect ip:port). The device keeps listening.
     Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default);
 

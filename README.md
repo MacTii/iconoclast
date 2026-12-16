@@ -132,7 +132,7 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 📜 **Logcat** — live device logs, color-coded by priority (error / warning / info / debug), with a substring filter.
 - 🕓 **History** — the full change log with per-entry undo, naming the app or item each change touched. One phone keeps one history whether it is reached over USB or Wi-Fi, since entries are keyed by the phone's own serial number.
 - 📱 **Device detection** via ADB + reading manufacturer, model, and Android version.
-- 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered. The PC must be on the phone's network.
+- 📶 **ADB over Wi-Fi** — switch a USB-connected phone to wireless debugging (`tcpip` + `connect`), then unplug and keep working untethered; or skip the cable altogether on Android 11+, pairing with the six-digit code from *Wireless debugging* (*Connect by IP…*, which also takes an address by hand). Phones reached over Wi-Fi are remembered: when the network blips or the phone sleeps, *Refresh* connects them again. The PC must be on the phone's network.
 - 📦 **Package list** split into system / user with state (enabled, disabled, *sleeping* — put aside by the phone's own auto-disable until used — and uninstalled-restorable), **app size** and **data size** (sortable, to find the apps hogging storage), and each app's **real name and launcher icon** (adaptive and vector icons included), read straight from its APK on the device. Search matches names as well as package ids.
 - 🔎 **App details** — highlight an app to see its version, target SDK, where it came from (Google Play, preinstalled, sideloaded…), install/update dates, its data and cache on the phone, whether it is running and how much RAM it uses, and every permission it requested, with the sensitive ones (location, camera, contacts, SMS…) flagged and their grant state.
 - 🛡️ **Revoke / grant permissions** — take a runtime permission (microphone, location, contacts…) away from an app with one click, logged and undoable from History like any other change. **Force stop** a running app from the same panel.
@@ -248,7 +248,7 @@ Invariants:
 - [x] Apps you don't use, memory in use per app, photo preview with undoable delete
 - [x] Special access overview and apps that start with the phone (undoable where Android allows it)
 - [x] One change history per phone over USB and Wi-Fi
-- [ ] Wi-Fi without the first USB connection (Android 11+ pairing code) and automatic reconnect
+- [x] Wi-Fi without the first USB connection (Android 11+ pairing code) and automatic reconnect
 - [ ] iOS module (diagnostics) via `pymobiledevice3`
 
 ## Safety

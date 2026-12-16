@@ -41,6 +41,10 @@ internal interface IAdb
     Task<string> EnableTcpIpAsync(string serial, int port, CancellationToken ct = default);
     Task<string> ConnectAsync(string endpoint, CancellationToken ct = default);
     Task<string> DisconnectAsync(string endpoint, CancellationToken ct = default);
+    Task<string> PairAsync(string endpoint, string code, CancellationToken ct = default);
+
+    // `adb mdns services`: the wireless-debugging endpoints phones announce on the local network.
+    Task<string> MdnsServicesAsync(CancellationToken ct = default);
 }
 
 internal sealed record AdbDevice(string Serial, string State, string? Model, string? Product, string? Name);

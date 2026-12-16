@@ -653,17 +653,46 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         // adbd restarts to listen on TCP; it refuses connections for a moment while it comes back.
         await Task.Delay(1500, ct);
 
-        var endpoint = $"{ip}:{WifiPort}";
+        return await ConnectToAddressAsync($"{ip}:{WifiPort}", ct);
+    }
+
+    public async Task<string> ConnectToAddressAsync(string address, CancellationToken ct = default)
+    {
+        var endpoint = WifiAddress.Normalize(address, WifiPort)
+            ?? throw new ArgumentException($"\"{address}\" is not an address like 192.168.0.12 or 192.168.0.12:5555.");
         var result = await _adb.ConnectAsync(endpoint, ct);
-
         // adb connect exits zero even on failure, so the status text is authoritative.
-        if (result.Contains("unable", StringComparison.OrdinalIgnoreCase)
-            || result.Contains("failed", StringComparison.OrdinalIgnoreCase)
-            || result.Contains("cannot", StringComparison.OrdinalIgnoreCase)
-            || result.Contains("refused", StringComparison.OrdinalIgnoreCase))
-            throw new AdbException($"Wi-Fi connect failed: {result}");
-
+        if (!WifiAddress.IsConnected(result))
+            throw new AdbException($"Could not connect to {endpoint}: {result}");
         return endpoint;
+    }
+
+    public async Task<string> PairAndConnectAsync(string pairingAddress, string code, string? connectAddress, CancellationToken ct = default)
+    {
+        // The pairing port is the one in the phone's pairing dialog, not the one it connects on.
+        var pairing = WifiAddress.Normalize(pairingAddress, defaultPort: null)
+            ?? throw new ArgumentException($"\"{pairingAddress}\" is not the address and port the pairing dialog shows.");
+        var digits = new string(code.Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length != 6)
+            throw new ArgumentException("The pairing code is the six digits the phone shows.");
+
+        var result = await _adb.PairAsync(pairing, digits, ct);
+        if (!result.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase))
+            throw new AdbException($"Pairing failed: {result}");
+
+        if (!string.IsNullOrWhiteSpace(connectAddress))
+            return await ConnectToAddressAsync(connectAddress, ct);
+
+        // A paired phone announces where it accepts connections; adb may need a moment to see it.
+        var host = pairing[..pairing.LastIndexOf(':')];
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (WifiAddress.FindConnectService(await _adb.MdnsServicesAsync(ct), host) is { } announced)
+                return await ConnectToAddressAsync(announced, ct);
+            await Task.Delay(1000, ct);
+        }
+        throw new AdbException(
+            "Paired, but the phone did not say which port to connect on. Enter the IP address and port shown at the top of Wireless debugging.");
     }
 
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default)

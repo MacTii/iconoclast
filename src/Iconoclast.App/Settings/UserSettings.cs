@@ -16,6 +16,9 @@ public sealed record UserSettings
     public bool ShowUser { get; init; } = true;
     public bool BrandOnly { get; init; }
     public bool ShowDetails { get; init; } = true;
+
+    // Phones last reached over Wi-Fi ("ip:port"), reconnected on Refresh until disconnected by hand.
+    public IReadOnlyList<string> WifiEndpoints { get; init; } = [];
 }
 
 public static class SettingsStore

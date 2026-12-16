@@ -169,6 +169,12 @@ internal sealed class AdvancedSharpAdb : IAdb
     public Task<string> DisconnectAsync(string endpoint, CancellationToken ct = default)
         => RunAdbCaptureAsync(ct, "disconnect", endpoint);
 
+    public Task<string> PairAsync(string endpoint, string code, CancellationToken ct = default)
+        => RunAdbCaptureAsync(ct, "pair", endpoint, code);
+
+    public Task<string> MdnsServicesAsync(CancellationToken ct = default)
+        => RunAdbCaptureAsync(ct, "mdns", "services");
+
     // install prints its progress to stdout and the reason for a failure ("Failure [INSTALL_…]")
     // to stderr, so both are returned for the caller to judge.
     public async Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default)
@@ -218,6 +224,12 @@ internal sealed class AdvancedSharpAdb : IAdb
             psi.ArgumentList.Add(arg);
 
         using var proc = Process.Start(psi) ?? throw new AdbException($"Could not start adb for {args.FirstOrDefault()}.");
+        // `adb connect` to an address nobody answers waits about 20 s; a caller that gives up
+        // sooner must not leave that process behind.
+        using var kill = ct.Register(() =>
+        {
+            try { proc.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* already exited */ }
+        });
         // Both streams are drained at once: reading one to the end first can deadlock when adb
         // fills the other's pipe buffer.
         var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);

@@ -397,6 +397,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowUser = settings.ShowUser;
         BrandOnly = settings.BrandOnly;
         ShowDetails = settings.ShowDetails;
+        _wifiEndpoints.Clear();
+        _wifiEndpoints.AddRange(settings.WifiEndpoints.Distinct());
     }
 
     public UserSettings CaptureSettings(UserSettings window) => window with
@@ -404,7 +406,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowSystem = ShowSystem,
         ShowUser = ShowUser,
         BrandOnly = BrandOnly,
-        ShowDetails = ShowDetails
+        ShowDetails = ShowDetails,
+        WifiEndpoints = _wifiEndpoints.ToList()
     };
 
     // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
@@ -462,6 +465,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         var devices = await _manager.GetDevicesAsync();
+        var (reconnected, unreachable) = await ReconnectWifiAsync(devices);
+        if (reconnected.Count > 0)
+            devices = await _manager.GetDevicesAsync();
         Devices.Clear();
         foreach (var d in devices)
             Devices.Add(d);
@@ -470,12 +476,85 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
                          ?? Devices.FirstOrDefault();
 
-        StatusMessage = Devices.Count switch
+        StatusMessage = (Devices.Count, reconnected.Count, unreachable.Count) switch
         {
-            0 => "No devices detected. Check the cable and USB debugging authorization.",
-            1 => $"Device detected: {Devices[0].DisplayName}.",
+            (0, _, > 0) => $"No devices detected. {string.Join(", ", unreachable)} did not answer over Wi-Fi: "
+                           + "check the phone is awake and on this PC's network. After a restart it needs the cable once more, or Wi-Fi pairing.",
+            (0, _, _) => "No devices detected. Check the cable and USB debugging authorization.",
+            (_, > 0, _) => $"Reconnected over Wi-Fi to {string.Join(", ", reconnected)}.",
+            (1, _, _) => $"Device detected: {Devices[0].DisplayName}.",
             _ => $"Detected {Devices.Count} devices."
         };
+    });
+
+    // Phones last used over Wi-Fi drop off when the network blips or the phone sleeps; adb does
+    // not reconnect by itself. Each gets a few seconds: an address nobody answers would hold
+    // Refresh for about 20 s.
+    private readonly List<string> _wifiEndpoints = [];
+    private static readonly TimeSpan ReconnectTimeout = TimeSpan.FromSeconds(5);
+
+    private async Task<(List<string> Reconnected, List<string> Unreachable)> ReconnectWifiAsync(IReadOnlyList<Device> devices)
+    {
+        var missing = _wifiEndpoints
+            .Where(e => !devices.Any(d => d.Serial == e && d.State == DeviceConnectionState.Online))
+            .ToList();
+        var results = await Task.WhenAll(missing.Select(async endpoint =>
+        {
+            using var timeout = new CancellationTokenSource(ReconnectTimeout);
+            try
+            {
+                // An "offline" entry left by the drop makes adb answer "already connected" without reconnecting.
+                if (devices.Any(d => d.Serial == endpoint))
+                    await _manager.DisconnectWifiAsync(endpoint, timeout.Token);
+                await _manager.ConnectToAddressAsync(endpoint, timeout.Token);
+                return (endpoint, ok: true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return (endpoint, ok: false);
+            }
+        }));
+        return (results.Where(r => r.ok).Select(r => r.endpoint).ToList(),
+                results.Where(r => !r.ok).Select(r => r.endpoint).ToList());
+    }
+
+    private void RememberWifi(string endpoint)
+    {
+        if (!_wifiEndpoints.Contains(endpoint))
+            _wifiEndpoints.Add(endpoint);
+    }
+
+    [ObservableProperty] private string _wifiAddress = "";
+    [ObservableProperty] private string _pairingAddress = "";
+    [ObservableProperty] private string _pairingCode = "";
+    [ObservableProperty] private string? _wifiFormStatus;
+
+    [RelayCommand]
+    private Task ConnectToAddressAsync() => ConnectWirelessAsync(
+        "Connecting…", () => _manager.ConnectToAddressAsync(WifiAddress));
+
+    [RelayCommand]
+    private Task PairAndConnectAsync() => ConnectWirelessAsync(
+        "Pairing…", () => _manager.PairAndConnectAsync(PairingAddress, PairingCode,
+            string.IsNullOrWhiteSpace(WifiAddress) ? null : WifiAddress));
+
+    private Task ConnectWirelessAsync(string progress, Func<Task<string>> connect) => RunAsync(async () =>
+    {
+        WifiFormStatus = progress;
+        try
+        {
+            var endpoint = await connect();
+            RememberWifi(endpoint);
+            await ReloadDevicesCoreAsync();
+            SelectedDevice = Devices.FirstOrDefault(d => d.Serial == endpoint) ?? SelectedDevice;
+            PairingCode = "";
+            WifiFormStatus = $"Connected to {endpoint}.";
+            StatusMessage = $"Connected over Wi-Fi ({endpoint}).";
+        }
+        catch (Exception ex)
+        {
+            WifiFormStatus = ex.Message;
+        }
     });
 
     [RelayCommand]
@@ -490,6 +569,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (device.Serial.Contains(':'))
         {
             await _manager.DisconnectWifiAsync(device.Serial);
+            // Disconnecting by hand means "stop", so Refresh must not bring it back.
+            _wifiEndpoints.Remove(device.Serial);
             await ReloadDevicesCoreAsync();
             SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
                              ?? Devices.FirstOrDefault();
@@ -499,6 +580,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         StatusMessage = "Enabling wireless debugging…";
         var endpoint = await _manager.ConnectOverWifiAsync(device.Serial);
+        RememberWifi(endpoint);
         await ReloadDevicesCoreAsync();
         // Prefer the new wireless endpoint so the user can unplug straight away.
         SelectedDevice = Devices.FirstOrDefault(d => d.Serial == endpoint) ?? SelectedDevice;

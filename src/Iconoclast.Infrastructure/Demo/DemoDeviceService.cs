@@ -268,6 +268,10 @@ internal sealed class DemoDeviceService : IDeviceService
     public Task<string> ConnectOverWifiAsync(string serial, CancellationToken ct = default)
         => Task.FromResult(serial.Contains(':') ? serial : "192.168.1.50:5555");
     public Task DisconnectWifiAsync(string endpoint, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<string> ConnectToAddressAsync(string address, CancellationToken ct = default)
+        => Task.FromResult(address.Contains(':') ? address.Trim() : $"{address.Trim()}:5555");
+    public Task<string> PairAndConnectAsync(string pairingAddress, string code, string? connectAddress, CancellationToken ct = default)
+        => Task.FromResult(connectAddress ?? "192.168.1.50:41523");
     public Task StartScreenMirrorAsync(string serial, CancellationToken ct = default) => Task.CompletedTask;
     // Grants changed in the demo, so toggling a permission shows its new state on reload.
     private readonly Dictionary<(string Package, string Permission), bool> _grants = [];
