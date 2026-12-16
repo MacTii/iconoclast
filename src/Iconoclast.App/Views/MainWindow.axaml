@@ -71,7 +71,7 @@
       </Border>
       <Button Grid.Column="2" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
               ToolTip.Tip="Scan for connected phones again and reload the app list." />
-      <Button Grid.Column="3" Content="{Binding WifiButtonText}" Margin="8,0,0,0" Command="{Binding ToggleWifiCommand}" IsEnabled="{Binding HasAndroidPhone}"
+      <Button Grid.Column="3" Content="{Binding WifiButtonText}" Margin="8,0,0,0" Command="{Binding Wifi.ToggleCommand}" CommandParameter="{Binding SelectedDevice}" IsEnabled="{Binding HasAndroidPhone}"
               ToolTip.Tip="Switch the selected phone to wireless debugging so the USB cable can be unplugged. Connect over USB once first." />
       <Button Grid.Column="4" Content="Connect by IP…" Margin="8,0,0,0"
               ToolTip.Tip="Reach a phone over Wi-Fi by its address, or pair one without a cable (Android 11 and newer).">
@@ -81,19 +81,19 @@
               <TextBlock Text="Connect over Wi-Fi" FontWeight="SemiBold" />
               <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                          Text="The phone and this PC must be on the same network. On Android 11 and newer, turn on Settings › Developer options › Wireless debugging: its screen shows the address and port." />
-              <TextBox Text="{Binding WifiAddress}" Watermark="IP address and port, e.g. 192.168.0.12:41523" />
-              <Button Content="Connect" Classes="accent" HorizontalAlignment="Right" Command="{Binding ConnectToAddressCommand}" />
+              <TextBox Text="{Binding Wifi.Address}" Watermark="IP address and port, e.g. 192.168.0.12:41523" />
+              <Button Content="Connect" Classes="accent" HorizontalAlignment="Right" Command="{Binding Wifi.ConnectToAddressCommand}" />
               <Separator Margin="0,4" />
               <TextBlock Text="Not paired with this PC yet?" FontWeight="SemiBold" />
               <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                          Text="On the phone, tap Pair device with pairing code, then enter what it shows. No cable needed. The address above can stay empty: the phone announces it after pairing." />
               <Grid ColumnDefinitions="*,8,110">
-                <TextBox Grid.Column="0" Text="{Binding PairingAddress}" Watermark="Pairing IP and port" />
-                <TextBox Grid.Column="2" Text="{Binding PairingCode}" Watermark="6-digit code" MaxLength="7" />
+                <TextBox Grid.Column="0" Text="{Binding Wifi.PairingAddress}" Watermark="Pairing IP and port" />
+                <TextBox Grid.Column="2" Text="{Binding Wifi.PairingCode}" Watermark="6-digit code" MaxLength="7" />
               </Grid>
-              <Button Content="Pair and connect" Classes="accent" HorizontalAlignment="Right" Command="{Binding PairAndConnectCommand}" />
-              <TextBlock Text="{Binding WifiFormStatus}" TextWrapping="Wrap" FontSize="12" Foreground="#64B5F6"
-                         IsVisible="{Binding WifiFormStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Content="Pair and connect" Classes="accent" HorizontalAlignment="Right" Command="{Binding Wifi.PairAndConnectCommand}" />
+              <TextBlock Text="{Binding Wifi.FormStatus}" TextWrapping="Wrap" FontSize="12" Foreground="#64B5F6"
+                         IsVisible="{Binding Wifi.FormStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
           </Flyout>
         </Button.Flyout>

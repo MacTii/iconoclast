@@ -30,7 +30,7 @@ public partial class App : Avalonia.Application
                 window.ApplyPlacement(settings);
                 void Save() => SettingsStore.Save(SettingsStore.DefaultPath, viewModel.CaptureSettings(window.CapturePlacement()));
                 window.Closing += (_, _) => Save();
-                viewModel.SettingsChanged = Save;
+                viewModel.Wifi.EndpointsChanged = Save;
             }
 
             desktop.MainWindow = window;

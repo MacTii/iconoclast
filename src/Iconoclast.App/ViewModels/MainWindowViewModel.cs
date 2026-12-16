@@ -18,7 +18,6 @@ namespace Iconoclast.App.ViewModels;
 public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;
-    private readonly List<AppRowViewModel> _allApps = [];
     private readonly AppAppearanceLoader _appearance;
 
     // Serializes device operations: selecting a device loads apps while RefreshDevices
@@ -62,6 +61,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup, IIosDeviceService ios)
     {
         Iphone = new IphoneViewModel(ios) { AfterSetUp = () => RefreshDevicesCommand.ExecuteAsync(null) };
+        Wifi = new WifiViewModel(manager)
+        {
+            RunQueued = RunAsync,
+            ShowDevice = ShowDeviceAsync,
+            ReportStatus = status => StatusMessage = status
+        };
+        // Details are read-only and per row, so they load outside the device-operation queue:
+        // moving the highlight should never wait behind a long batch action.
+        AppList.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppListViewModel.SelectedApp))
+                ShowDetailsOfSelection();
+        };
         _manager = manager;
         _adbSetup = adbSetup;
         _isAdbMissing = !adbSetup.IsAdbAvailable;
@@ -119,7 +131,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     // An empty device list would still open as a blank drop-down; it is disabled and says why instead.
     public bool HasDevices => Devices.Count > 0;
-    public ObservableCollection<AppRowViewModel> Apps { get; } = [];
+    public AppListViewModel AppList { get; } = new();
+    public WifiViewModel Wifi { get; }
     public ObservableCollection<DeviceSpec> Specs { get; } = [];
     public ObservableCollection<SpecGroupVm> SpecGroups { get; } = [];
 
@@ -175,11 +188,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WifiButtonText))]
-    [NotifyPropertyChangedFor(nameof(BrandFilterText))]
     private Device? _selectedDevice;
-    [ObservableProperty] private AppRowViewModel? _selectedApp;
 
-    // All packages on the phone; Apps holds only those passing the current filter.
     [ObservableProperty] private int _packageCount;
 
     public AppDetailsViewModel Details { get; }
@@ -204,28 +214,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsAndroidView => !IsIphone;
     public bool HasAndroidPhone => SelectedDevice is { IsIphone: false };
 
-    // Details are read-only and per row, so they load outside the device-operation queue:
-    // moving the highlight should never wait behind a long batch action.
-    partial void OnSelectedAppChanged(AppRowViewModel? value) => ShowDetailsOfSelection();
-
     // A closed panel skips the dumpsys round trips; reopening it loads the current row.
     partial void OnShowDetailsChanged(bool value) => ShowDetailsOfSelection();
 
     private void OpenInApps(AppRowViewModel app)
     {
-        SearchText = app.PackageName;
-        SelectedApp = Apps.FirstOrDefault(r => r.PackageName == app.PackageName);
+        AppList.Reveal(app.PackageName);
         ShowDetails = true;
         SelectedTabIndex = AppsTabIndex;
     }
 
     [RelayCommand]
     private Task ScanSecurityAsync() =>
-        SelectedDevice is { } device ? Security.ScanAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+        SelectedDevice is { } device ? Security.ScanAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     [RelayCommand]
     private Task RefreshDataUseAsync() =>
-        SelectedDevice is { } device ? DataUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+        SelectedDevice is { } device ? DataUse.LoadAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     private Task SetBackgroundDataAsync(AppRowViewModel row, bool restricted) => RunAsync(async () =>
     {
@@ -238,16 +243,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
             : $"Could not change background data for {row.DisplayName}: {record.Detail}";
 
         History.SetDevice(device.Serial);
-        await DataUse.LoadAsync(device.Serial, _allApps.ToList());
+        await DataUse.LoadAsync(device.Serial, AppList.All.ToList());
     });
 
     [RelayCommand]
     private Task RefreshUnusedAppsAsync() =>
-        SelectedDevice is { } device ? UnusedApps.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+        SelectedDevice is { } device ? UnusedApps.LoadAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     [RelayCommand]
     private Task CheckMemoryUseAsync() =>
-        SelectedDevice is { } device ? MemoryUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+        SelectedDevice is { } device ? MemoryUse.LoadAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     private async Task StopFromMemoryAsync(AppRowViewModel row)
     {
@@ -260,7 +265,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             StatusMessage = $"Stopped {row.DisplayName}. It starts again when opened, or when Android wakes it.";
         });
         // Measured again outside the device queue, since that takes seconds on a slow phone.
-        await MemoryUse.LoadAsync(device.Serial, _allApps.ToList());
+        await MemoryUse.LoadAsync(device.Serial, AppList.All.ToList());
     }
 
     private Task DisableUnusedAsync(AppRowViewModel row) => RunAsync(async () =>
@@ -280,7 +285,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private Task RefreshBatteryUseAsync() =>
-        SelectedDevice is { } device ? BatteryUse.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
+        SelectedDevice is { } device ? BatteryUse.LoadAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     [RelayCommand]
     private Task ReloadMessageBrowserAsync() =>
@@ -396,42 +401,32 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SelectedDevice is { } device ? Messages.ScanAsync(device.Serial) : Task.CompletedTask;
 
     private void ShowDetailsOfSelection() =>
-        _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null || !ShowDetails ? null : SelectedApp);
+        _ = Details.ShowAsync(SelectedDevice?.Serial ?? "", SelectedDevice is null || !ShowDetails ? null : AppList.SelectedApp);
 
     [RelayCommand]
     private void CloseDetails() => ShowDetails = false;
 
     public void ApplySettings(UserSettings settings)
     {
-        ShowSystem = settings.ShowSystem;
-        ShowUser = settings.ShowUser;
-        BrandOnly = settings.BrandOnly;
+        AppList.ShowSystem = settings.ShowSystem;
+        AppList.ShowUser = settings.ShowUser;
+        AppList.BrandOnly = settings.BrandOnly;
         ShowDetails = settings.ShowDetails;
-        _wifiEndpoints.Clear();
-        _wifiEndpoints.AddRange(settings.WifiEndpoints.Distinct());
+        Wifi.LoadEndpoints(settings.WifiEndpoints);
     }
 
     public UserSettings CaptureSettings(UserSettings window) => window with
     {
-        ShowSystem = ShowSystem,
-        ShowUser = ShowUser,
-        BrandOnly = BrandOnly,
+        ShowSystem = AppList.ShowSystem,
+        ShowUser = AppList.ShowUser,
+        BrandOnly = AppList.BrandOnly,
         ShowDetails = ShowDetails,
-        WifiEndpoints = _wifiEndpoints.ToList()
+        WifiEndpoints = Wifi.Endpoints.ToList()
     };
 
-    // Wireless endpoints are addressed as "ip:port"; a USB serial never contains a colon.
-    public string WifiButtonText =>
-        SelectedDevice?.Serial.Contains(':') == true ? "Disconnect Wi-Fi" : "Connect over Wi-Fi";
+    public string WifiButtonText => WifiViewModel.ToggleText(SelectedDevice);
 
-    public string BrandFilterText =>
-        SelectedDevice?.Manufacturer is { Length: > 0 } m ? $"{m} only" : "Brand only";
-    [ObservableProperty] private string _searchText = string.Empty;
-    [ObservableProperty] private bool _showSystem = true;
-    [ObservableProperty] private bool _showUser = true;
-    [ObservableProperty] private bool _brandOnly;
     [ObservableProperty] private bool _showDetails = true;
-    [ObservableProperty] private int _selectedCount;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isLoadingApps;
     [ObservableProperty] private bool _isLoadingDiagnostics;
@@ -451,6 +446,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsIphone));
         OnPropertyChanged(nameof(IsAndroidView));
         OnPropertyChanged(nameof(HasAndroidPhone));
+        AppList.Manufacturer = value?.Manufacturer;
         if (value is { IsIphone: true } iphone)
         {
             // The tab in view may be one an iPhone does not have.
@@ -473,10 +469,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(OtherDevices));
         OnPropertyChanged(nameof(HasOtherDevices));
     }
-    partial void OnSearchTextChanged(string value) => ApplyFilter();
-    partial void OnShowSystemChanged(bool value) => ApplyFilter();
-    partial void OnShowUserChanged(bool value) => ApplyFilter();
-    partial void OnBrandOnlyChanged(bool value) => ApplyFilter();
 
     [RelayCommand]
     private Task RefreshDevicesAsync() => RunAsync(async () =>
@@ -490,7 +482,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         var devices = await _manager.GetDevicesAsync();
-        var (reconnected, unreachable) = await ReconnectWifiAsync(devices);
+        var (reconnected, unreachable) = await Wifi.ReconnectAsync(devices);
         if (reconnected.Count > 0)
             devices = await _manager.GetDevicesAsync();
         var previous = SelectedDevice?.Serial;
@@ -515,120 +507,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
     });
 
-    // Phones last used over Wi-Fi drop off when the network blips or the phone sleeps; adb does
-    // not reconnect by itself. Each gets a few seconds: an address nobody answers would hold
-    // Refresh for about 20 s.
-    private readonly List<string> _wifiEndpoints = [];
-    private static readonly TimeSpan ReconnectTimeout = TimeSpan.FromSeconds(5);
-
-    private async Task<(List<string> Reconnected, List<string> Unreachable)> ReconnectWifiAsync(IReadOnlyList<Device> devices)
+    // Reloads the device list, then selects `serial`; with none given, the first phone online.
+    private async Task ShowDeviceAsync(string? serial)
     {
-        var missing = _wifiEndpoints
-            .Where(e => !devices.Any(d => d.Serial == e && d.State == DeviceConnectionState.Online))
-            .ToList();
-        var results = await Task.WhenAll(missing.Select(async endpoint =>
-        {
-            using var timeout = new CancellationTokenSource(ReconnectTimeout);
-            try
-            {
-                // An "offline" entry left by the drop makes adb answer "already connected" without reconnecting.
-                if (devices.Any(d => d.Serial == endpoint))
-                    await _manager.DisconnectWifiAsync(endpoint, timeout.Token);
-                await _manager.ConnectToAddressAsync(endpoint, timeout.Token);
-                return (endpoint, ok: true);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                return (endpoint, ok: false);
-            }
-        }));
-        return (results.Where(r => r.ok).Select(r => r.endpoint).ToList(),
-                results.Where(r => !r.ok).Select(r => r.endpoint).ToList());
-    }
-
-    // Saved straight away rather than on closing: a crash or a killed process must not lose the
-    // phone the user just paired.
-    public Action? SettingsChanged { get; set; }
-
-    private void RememberWifi(string endpoint)
-    {
-        if (_wifiEndpoints.Contains(endpoint))
-            return;
-        _wifiEndpoints.Add(endpoint);
-        SettingsChanged?.Invoke();
-    }
-
-    [ObservableProperty] private string _wifiAddress = "";
-    [ObservableProperty] private string _pairingAddress = "";
-    [ObservableProperty] private string _pairingCode = "";
-    [ObservableProperty] private string? _wifiFormStatus;
-
-    [RelayCommand]
-    private Task ConnectToAddressAsync() => ConnectWirelessAsync(
-        "Connecting…", () => _manager.ConnectToAddressAsync(WifiAddress));
-
-    [RelayCommand]
-    private Task PairAndConnectAsync() => ConnectWirelessAsync(
-        "Pairing…", () => _manager.PairAndConnectAsync(PairingAddress, PairingCode,
-            string.IsNullOrWhiteSpace(WifiAddress) ? null : WifiAddress));
-
-    private Task ConnectWirelessAsync(string progress, Func<Task<string>> connect) => RunAsync(async () =>
-    {
-        WifiFormStatus = progress;
-        try
-        {
-            var endpoint = await connect();
-            RememberWifi(endpoint);
-            await ReloadDevicesCoreAsync();
-            SelectedDevice = Devices.FirstOrDefault(d => d.Serial == endpoint) ?? SelectedDevice;
-            PairingCode = "";
-            WifiFormStatus = $"Connected to {endpoint}.";
-            StatusMessage = $"Connected over Wi-Fi ({endpoint}).";
-        }
-        catch (Exception ex)
-        {
-            WifiFormStatus = ex.Message;
-        }
-    });
-
-    [RelayCommand]
-    private Task ToggleWifiAsync() => RunAsync(async () =>
-    {
-        if (SelectedDevice is not { IsIphone: false } device)
-        {
-            StatusMessage = "Select a device first.";
-            return;
-        }
-
-        if (device.Serial.Contains(':'))
-        {
-            await _manager.DisconnectWifiAsync(device.Serial);
-            // Disconnecting by hand means "stop", so Refresh must not bring it back.
-            if (_wifiEndpoints.Remove(device.Serial))
-                SettingsChanged?.Invoke();
-            await ReloadDevicesCoreAsync();
-            SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
-                             ?? Devices.FirstOrDefault();
-            StatusMessage = $"Disconnected {device.Serial}.";
-            return;
-        }
-
-        StatusMessage = "Enabling wireless debugging…";
-        var endpoint = await _manager.ConnectOverWifiAsync(device.Serial);
-        RememberWifi(endpoint);
-        await ReloadDevicesCoreAsync();
-        // Prefer the new wireless endpoint so the user can unplug straight away.
-        SelectedDevice = Devices.FirstOrDefault(d => d.Serial == endpoint) ?? SelectedDevice;
-        StatusMessage = $"Connected over Wi-Fi ({endpoint}). You can unplug the USB cable now.";
-    });
-
-    // Repopulates the device list without re-selecting; callers set SelectedDevice themselves.
-    private async Task ReloadDevicesCoreAsync()
-    {
+        var previous = SelectedDevice?.Serial;
         var devices = await _manager.GetDevicesAsync();
         Devices.Clear();
         foreach (var d in devices.Concat(await Iphone.GetDevicesAsync()))
             Devices.Add(d);
+        SelectedDevice = serial is null
+            ? Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online) ?? Devices.FirstOrDefault()
+            : Devices.FirstOrDefault(d => d.Serial == serial) ?? Devices.FirstOrDefault(d => d.Serial == previous);
     }
 
     [RelayCommand]
@@ -640,7 +529,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public Task StartBackupAsync(string root) =>
         SelectedDevice is { } device
-            ? Backup.RunAsync(device.Serial, device.DisplayName, _allApps.ToList(), root)
+            ? Backup.RunAsync(device.Serial, device.DisplayName, AppList.All.ToList(), root)
             : Task.CompletedTask;
 
     [RelayCommand]
@@ -693,7 +582,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        var picked = TargetRows();
+        var picked = AppList.Targets();
         if (picked.Count == 0)
         {
             StatusMessage = "Select an app (or tick several) first.";
@@ -748,10 +637,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         History.SetDevice(device.Serial);
     });
 
-    private string? AppNameOf(string packageName) =>
-        _allApps.FirstOrDefault(a => a.PackageName == packageName)?.DisplayName;
-
-    private List<AppRowViewModel> CheckedRows() => _allApps.Where(a => a.IsSelected).ToList();
+    private string? AppNameOf(string packageName) => AppList.Find(packageName)?.DisplayName;
 
     private Task ForceStopSelectedAsync() => RunAsync(async () =>
     {
@@ -778,21 +664,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         History.SetDevice(device.Serial);
         if (Details.App == row)
             await Details.ShowAsync(device.Serial, row);
-        await Privacy.LoadAsync(device.Serial, _allApps.ToList());
+        await Privacy.LoadAsync(device.Serial, AppList.All.ToList());
     });
 
     [RelayCommand]
     private Task RefreshPrivacyAsync() =>
-        SelectedDevice is { } device ? Privacy.LoadAsync(device.Serial, _allApps.ToList()) : Task.CompletedTask;
-
-    // What an action applies to: every ticked row, or the highlighted row when none is ticked.
-    private List<AppRowViewModel> TargetRows()
-    {
-        var targets = CheckedRows();
-        if (targets.Count == 0 && SelectedApp is { } focused)
-            targets = [focused];
-        return targets;
-    }
+        SelectedDevice is { } device ? Privacy.LoadAsync(device.Serial, AppList.All.ToList()) : Task.CompletedTask;
 
     // Called by the view once the user has picked a folder. Worth doing before removing an app
     // the phone cannot reinstall by itself (e.g. one that came from an APK file).
@@ -800,7 +677,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (SelectedDevice is not { } device)
             return;
-        var targets = TargetRows();
+        var targets = AppList.Targets();
         if (targets.Count == 0)
         {
             StatusMessage = "Select an app (or tick several) to back up.";
@@ -846,7 +723,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         var problem = Install.Prepare(paths,
-            package => _allApps.FirstOrDefault(r => r.PackageName == package));
+            AppList.Find);
         StatusMessage = problem ?? "Check the app in the bar above the list and confirm to install it.";
     }
 
@@ -868,7 +745,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         await LoadAppsCoreAsync(device.Serial);
-        SearchText = apk.PackageName;
+        AppList.SearchText = apk.PackageName;
         StatusMessage = record.Action == ChangeAction.Install
             ? $"Installed {name}. Undo it from History to uninstall."
             : $"Updated {name}.";
@@ -876,7 +753,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public string? ExportSelection()
     {
-        var packages = CheckedRows().Select(r => r.PackageName).ToList();
+        var packages = AppList.Ticked().Select(r => r.PackageName).ToList();
         if (packages.Count == 0)
         {
             StatusMessage = "Tick the apps to export first.";
@@ -900,14 +777,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         var wanted = packages.ToHashSet(StringComparer.Ordinal);
-        foreach (var app in _allApps)
-            app.IsSelected = wanted.Contains(app.PackageName);
-        UpdateSelectedCount();
+        AppList.Tick(app => wanted.Contains(app.PackageName));
 
-        var missing = wanted.Count - SelectedCount;
+        var ticked = AppList.TickedCount;
+        var missing = wanted.Count - ticked;
         StatusMessage = missing == 0
-            ? $"Ticked {SelectedCount} apps from the file. Review, then pick an action."
-            : $"Ticked {SelectedCount} apps from the file; {missing} are not on this phone.";
+            ? $"Ticked {ticked} apps from the file. Review, then pick an action."
+            : $"Ticked {ticked} apps from the file; {missing} are not on this phone.";
     }
 
     // Tick apps by risk tier so a whole profile can be actioned in one go.
@@ -922,25 +798,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
             _ => Array.Empty<RiskLevel>()
         };
 
-        foreach (var app in _allApps)
-            app.IsSelected = tiers.Contains(app.Risk);
-
-        UpdateSelectedCount();
-        StatusMessage = SelectedCount == 0
+        AppList.Tick(app => tiers.Contains(app.Risk));
+        StatusMessage = AppList.TickedCount == 0
             ? "Selection cleared."
-            : $"Selected {SelectedCount} apps ({profile}). Review, then pick an action.";
+            : $"Selected {AppList.TickedCount} apps ({profile}). Review, then pick an action.";
     }
-
-    private void UpdateSelectedCount() => SelectedCount = _allApps.Count(a => a.IsSelected);
 
     private Task LoadSelectedDeviceAsync() => RunAsync(async () =>
     {
         // An iPhone is read by Iphone; what adb showed for the previous phone is cleared.
         if (SelectedDevice is not { IsIphone: false } device)
         {
-            _allApps.Clear();
-            Apps.Clear();
-            SelectedCount = 0;
+            AppList.Clear();
             PackageCount = 0;
             Privacy.Clear();
             Security.Clear();
@@ -1021,41 +890,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
             IsLoadingApps = false;
         }
         _appearance.Reset();
-        _allApps.Clear();
-        foreach (var app in apps)
-        {
-            var row = new AppRowViewModel(app);
-            row.PropertyChanged += OnAppRowChanged;
-            _allApps.Add(row);
-        }
-        UpdateSelectedCount();
-        PackageCount = _allApps.Count;
-        ApplyFilter();
-        StatusMessage = $"Loaded {_allApps.Count} packages.";
-        _ = _appearance.PrefetchAsync(serial, _allApps.ToList());
-        _ = Privacy.LoadAsync(serial, _allApps.ToList());
-        _ = Security.ScanAsync(serial, _allApps.ToList());
-        _ = BatteryUse.LoadAsync(serial, _allApps.ToList());
-        _ = DataUse.LoadAsync(serial, _allApps.ToList());
-        _ = UnusedApps.LoadAsync(serial, _allApps.ToList());
-    }
-
-    private void OnAppRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(AppRowViewModel.IsSelected))
-            UpdateSelectedCount();
-        // A name that arrives while a search is active may now match (or stop matching) it.
-        // Names stream in for every app in the background, so touch only this row instead of
-        // rebuilding the list each time.
-        else if (e.PropertyName == nameof(AppRowViewModel.Label) && sender is AppRowViewModel row &&
-                 !string.IsNullOrWhiteSpace(SearchText))
-        {
-            var shown = Apps.Contains(row);
-            if (MatchesFilter(row) && !shown)
-                ApplyFilter(); // a rebuild keeps the list in its loaded order
-            else if (!MatchesFilter(row) && shown)
-                Apps.Remove(row);
-        }
+        AppList.Load(apps);
+        PackageCount = AppList.All.Count;
+        StatusMessage = $"Loaded {PackageCount} packages.";
+        _ = _appearance.PrefetchAsync(serial, AppList.All.ToList());
+        _ = Privacy.LoadAsync(serial, AppList.All.ToList());
+        _ = Security.ScanAsync(serial, AppList.All.ToList());
+        _ = BatteryUse.LoadAsync(serial, AppList.All.ToList());
+        _ = DataUse.LoadAsync(serial, AppList.All.ToList());
+        _ = UnusedApps.LoadAsync(serial, AppList.All.ToList());
     }
 
     private async Task LoadDiagnosticsCoreAsync(string serial)
@@ -1101,64 +944,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RebuildSpecGroups();
     }
 
-    private bool MatchesFilter(AppRowViewModel app)
-    {
-        if (!ShowSystem && app.Type == AppType.System)
-            return false;
-        if (!ShowUser && app.Type == AppType.User)
-            return false;
-
-        var term = SearchText?.Trim();
-        if (!string.IsNullOrEmpty(term) &&
-            !app.PackageName.Contains(term, StringComparison.OrdinalIgnoreCase) &&
-            !(app.Label?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
-            return false;
-
-        if (BrandOnly && BrandPrefixes(SelectedDevice?.Manufacturer) is { Length: > 0 } prefixes &&
-            !prefixes.Any(p => app.PackageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
-            return false;
-
-        return true;
-    }
-
-    private void ApplyFilter()
-    {
-        // Rebuilding the collection clears the grid's selection; keep the highlighted app if it
-        // is still listed, so the details panel does not blink away.
-        var selected = SelectedApp;
-        Apps.Clear();
-        foreach (var app in _allApps.Where(MatchesFilter))
-            Apps.Add(app);
-        if (selected is not null && Apps.Contains(selected))
-            SelectedApp = selected;
-    }
-
     // Called by the view as each grid row is realized, so visible rows jump the background queue.
     public void RequestAppAppearance(AppRowViewModel row)
     {
         if (SelectedDevice is { } device)
             _appearance.Request(device.Serial, row);
     }
-
-    // Package-name prefixes used by each phone maker for its own preinstalled apps, so "Brand only"
-    // can isolate the manufacturer's bloat. Unknown makers fall back to "com.<maker>.".
-    private static string[] BrandPrefixes(string? manufacturer) => (manufacturer?.Trim().ToLowerInvariant()) switch
-    {
-        "lge" or "lg" => ["com.lge.", "com.lg."],
-        "samsung" => ["com.samsung.", "com.sec."],
-        "xiaomi" or "redmi" or "poco" => ["com.miui.", "com.xiaomi.", "com.mi."],
-        "huawei" or "honor" => ["com.huawei.", "com.hihonor.", "com.honor."],
-        "motorola" or "moto" => ["com.motorola.", "com.moto."],
-        "oneplus" => ["com.oneplus.", "net.oneplus."],
-        "oppo" => ["com.oppo.", "com.coloros."],
-        "vivo" => ["com.vivo.", "com.bbk."],
-        "realme" => ["com.realme.", "com.oppo."],
-        "sony" => ["com.sonymobile.", "com.sony."],
-        "asus" => ["com.asus."],
-        "google" => ["com.google.android.apps."],
-        null or "" => [],
-        var m => [$"com.{m}."]
-    };
 
     private async Task RunAsync(Func<Task> body)
     {
