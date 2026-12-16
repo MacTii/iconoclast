@@ -8,8 +8,24 @@
       <Button Content="{Binding RecordButtonText}" Command="{Binding ToggleRecordingCommand}" />
       <Button Content="Save screenshot to PC…" Click="ScreenSaveButton_Click"
               ToolTip.Tip="Copy the last screenshot to a folder on this PC." />
-      <Button Content="Live mirror (scrcpy)" Command="{Binding MirrorCommand}"
-              ToolTip.Tip="Open a live, interactive mirror of the phone in a separate window. Requires scrcpy." />
+      <Button Content="Live mirror (scrcpy)" Command="{Binding MirrorCommand}" IsVisible="{Binding !IsScrcpyMissing}"
+              ToolTip.Tip="Open a live, interactive mirror of the phone in a separate window." />
+      <!-- scrcpy is its own project with its own licence, so it is fetched on request instead of shipped. -->
+      <Button Content="Download scrcpy for live mirror" Command="{Binding DownloadScrcpyCommand}"
+              IsEnabled="{Binding !IsDownloadingScrcpy}">
+        <Button.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="IsScrcpyMissing" />
+            <Binding Path="CanDownloadScrcpy" />
+          </MultiBinding>
+        </Button.IsVisible>
+        <ToolTip.Tip>
+          <TextBlock TextWrapping="Wrap" MaxWidth="360"
+                     Text="scrcpy shows the phone's screen live and lets you use it with the mouse and keyboard. Iconoclast downloads version 5.1 (about 12 MB) from the project's GitHub releases (github.com/Genymobile/scrcpy, Apache License 2.0) into its own folder." />
+        </ToolTip.Tip>
+      </Button>
+      <TextBlock Text="{Binding ScrcpyDownloadText}" VerticalAlignment="Center" Foreground="#64B5F6"
+                 IsVisible="{Binding IsDownloadingScrcpy}" />
     </StackPanel>
 
     <Border Grid.Row="1" CornerRadius="10" Background="#1A1A20" Padding="8">

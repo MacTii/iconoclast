@@ -183,7 +183,7 @@ Each [release](https://github.com/MacTii/iconoclast/releases) has a ready-to-run
   2. the `ICONOCLAST_ADB` environment variable,
   3. the copy downloaded through the app (`%LOCALAPPDATA%\Iconoclast\platform-tools`),
   4. `adb` on your `PATH`.
-- **scrcpy** *(optional)* — only needed for the live screen mirror; found the same way in `tools/scrcpy/`, the `ICONOCLAST_SCRCPY` variable, or your `PATH`.
+- **scrcpy** *(optional)* — only needed for the live screen mirror. If it is missing, the Screen tab offers **Download scrcpy**: Iconoclast fetches the pinned Windows build from the project's GitHub releases, checks it against the published SHA-256 and keeps it in `%LOCALAPPDATA%\Iconoclast\scrcpy`. A copy in `tools/scrcpy/`, the `ICONOCLAST_SCRCPY` variable or your `PATH` is used as well.
 - On the phone: **Developer options → USB debugging** and an authorized computer.
   Xiaomi also requires: *USB debugging (Security settings)*.
 - **For iPhones** *(optional)*: nothing to install by hand. While no phone is connected, the Dashboard offers to set up iPhone support: Iconoclast downloads a Python of its own and pymobiledevice3 into `%LOCALAPPDATA%\Iconoclast\ios` (about 300 MB), and, unless Apple Devices or iTunes already provides it, Apple's iPhone USB driver. Apple publishes that driver only inside the iTunes installer, so Iconoclast downloads it from apple.com, checks Apple's signature, takes out *Apple Mobile Device Support* alone and installs it after one Windows permission prompt; iTunes itself is not installed. Unlock the iPhone and tap *Trust* on first connection.

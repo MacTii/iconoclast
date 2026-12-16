@@ -702,8 +702,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     {
         var scrcpy = ScrcpyLocator.Locate()
             ?? throw new AdbException(
-                "scrcpy was not found. Put scrcpy.exe in a 'tools/scrcpy' folder next to the app "
-                + "(or on PATH), then try again. Download it from https://github.com/Genymobile/scrcpy.");
+                "scrcpy was not found. Click “Download scrcpy” in the Screen tab, then try again.");
 
         var psi = new ProcessStartInfo
         {

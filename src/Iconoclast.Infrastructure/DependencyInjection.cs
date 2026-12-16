@@ -22,6 +22,7 @@ public static class DependencyInjection
         {
             services.AddSingleton<IDeviceService, DemoDeviceService>();
             services.AddSingleton<IAdbSetup, DemoAdbSetup>();
+            services.AddSingleton<IScrcpySetup, DemoScrcpySetup>();
             services.AddSingleton<IIosDeviceService, DemoIosDeviceService>();
         }
         else
@@ -29,6 +30,7 @@ public static class DependencyInjection
             services.AddSingleton<IAdb, AdvancedSharpAdb>();
             services.AddSingleton<IDeviceService, AndroidDeviceService>();
             services.AddSingleton<IAdbSetup, PlatformToolsInstaller>();
+            services.AddSingleton<IScrcpySetup, ScrcpyInstaller>();
             services.AddSingleton<IIosDeviceService, PyMobileDeviceService>();
         }
 

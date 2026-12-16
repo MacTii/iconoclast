@@ -1,6 +1,7 @@
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Iconoclast.Application.Abstractions;
 using Iconoclast.Application.Services;
 
 namespace Iconoclast.App.ViewModels;
@@ -8,9 +9,21 @@ namespace Iconoclast.App.ViewModels;
 public sealed partial class ScreenViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;
+    private readonly IScrcpySetup _scrcpy;
     private string? _serial;
 
-    public ScreenViewModel(DeviceManager manager) => _manager = manager;
+    public ScreenViewModel(DeviceManager manager, IScrcpySetup scrcpy)
+    {
+        _manager = manager;
+        _scrcpy = scrcpy;
+        _isScrcpyMissing = !scrcpy.IsAvailable;
+    }
+
+    [ObservableProperty] private bool _isScrcpyMissing;
+    [ObservableProperty] private bool _isDownloadingScrcpy;
+    [ObservableProperty] private string _scrcpyDownloadText = "";
+
+    public bool CanDownloadScrcpy => _scrcpy.CanDownload;
 
     [ObservableProperty] private Bitmap? _preview;
     [ObservableProperty] private bool _isBusy;
@@ -72,9 +85,34 @@ public sealed partial class ScreenViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task DownloadScrcpyAsync()
+    {
+        IsDownloadingScrcpy = true;
+        try
+        {
+            await _scrcpy.InstallAsync(new Progress<double>(f => ScrcpyDownloadText = $"Downloading scrcpy… {f:P0}"));
+            IsScrcpyMissing = !_scrcpy.IsAvailable;
+            Status = "scrcpy is ready.";
+            if (!IsScrcpyMissing)
+                await MirrorAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Status = ex.Message;
+        }
+        finally
+        {
+            IsDownloadingScrcpy = false;
+            ScrcpyDownloadText = "";
+        }
+    }
+
+    [RelayCommand]
     private async Task MirrorAsync()
     {
-        if (_serial is not { } serial)
+        // It may have been put in place by hand since the tab was opened.
+        IsScrcpyMissing = !_scrcpy.IsAvailable;
+        if (_serial is not { } serial || IsScrcpyMissing)
             return;
 
         try

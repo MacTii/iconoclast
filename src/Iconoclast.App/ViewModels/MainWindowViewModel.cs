@@ -58,7 +58,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup, IIosDeviceService ios)
+    public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup, IScrcpySetup scrcpySetup, IIosDeviceService ios)
     {
         Iphone = new IphoneViewModel(ios) { AfterSetUp = () => RefreshDevicesCommand.ExecuteAsync(null) };
         Wifi = new WifiViewModel(manager)
@@ -103,7 +103,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             AfterChange = () => { History.SetDevice(SelectedDevice?.Serial); return Task.CompletedTask; }
         };
-        Screen = new ScreenViewModel(manager);
+        Screen = new ScreenViewModel(manager, scrcpySetup);
         Console = new ConsoleViewModel(manager);
         Logcat = new LogcatViewModel(manager);
         History = new HistoryViewModel(manager)
