@@ -1,6 +1,5 @@
 using Iconoclast.Application.Battery;
 using Iconoclast.Domain.Applications;
-using Iconoclast.Domain.Diagnostics;
 using Iconoclast.Infrastructure.Android;
 using Xunit;
 
@@ -75,6 +74,19 @@ public class BatteryUseTests
         Assert.Equal([10.0, 125.0, 690.0], usage.Consumers.Select(c => c.MilliampHours));
         Assert.Equal(new Dictionary<string, double> { ["screen"] = 300, ["cpu"] = 390, ["wakelock"] = 12.5 },
             usage.Consumers[2].Breakdown);
+    }
+
+    [Fact]
+    public void Analyze_GivesAndroid16HardwareReadableNames()
+    {
+        var usage = AndroidOutputParser.ParseBatteryStats(BatteryStatsAndroid16);
+
+        var report = BatteryAnalyzer.Analyze(usage, []);
+
+        var names = report.Rows.Select(r => r.Name).ToList();
+        Assert.Contains("Phone calls", names);
+        Assert.Contains("Processor", names);
+        Assert.DoesNotContain("cpu", names);
     }
 
     [Theory]

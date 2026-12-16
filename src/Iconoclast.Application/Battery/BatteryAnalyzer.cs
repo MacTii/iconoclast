@@ -39,7 +39,8 @@ public static class BatteryAnalyzer
                 var parts = g.SelectMany(c => c.Breakdown)
                     .GroupBy(p => p.Key)
                     .ToDictionary(p => p.Key, p => p.Sum(x => x.Value));
-                return new BatteryUseRow(g.Key.Item1, g.Key.Item2, mah, ShareOf(mah),
+                var name = g.Key.Item2 is null ? HardwareName(g.Key.Item1) : g.Key.Item1;
+                return new BatteryUseRow(name, g.Key.Item2, mah, ShareOf(mah),
                     Notes(g.Key.Item2, mah, parts, usage, installed));
             })
             .OrderByDescending(r => r.MilliampHours)
@@ -52,6 +53,29 @@ public static class BatteryAnalyzer
 
         return new BatteryUseReport(usage.OnBattery, usage.ScreenOffOnBattery, usage.CapacityMah, usage.ComputedDrainMah, rows);
     }
+
+    // Android 12+ names hardware by its internal power component ("mobile_radio", "gnss").
+    private static readonly Dictionary<string, string> HardwareNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["screen"] = "Screen",
+        ["cpu"] = "Processor",
+        ["phone"] = "Phone calls",
+        ["mobile_radio"] = "Mobile network",
+        ["wifi"] = "Wi-Fi",
+        ["bluetooth"] = "Bluetooth",
+        ["gnss"] = "GPS",
+        ["camera"] = "Camera",
+        ["audio"] = "Audio",
+        ["video"] = "Video",
+        ["sensors"] = "Sensors",
+        ["wakelock"] = "Wake locks",
+        ["flashlight"] = "Flashlight",
+        ["ambient_display"] = "Always-on display",
+        ["idle"] = "Idle",
+        ["memory"] = "Memory"
+    };
+
+    private static string HardwareName(string name) => HardwareNames.GetValueOrDefault(name, name);
 
     private const string ExemptionNote = "Exempt from battery optimization: it may run freely in the background";
 
