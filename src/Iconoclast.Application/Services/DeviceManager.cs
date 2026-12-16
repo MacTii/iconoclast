@@ -326,6 +326,9 @@ public sealed class DeviceManager
                 if (copied.Count == 0)
                     throw new InvalidOperationException("Could not keep a copy of the app to undo with, so it was not removed.");
 
+                if (await _device.GetInstallerAsync(serial, app.PackageName, ct) is { } installer)
+                    await File.WriteAllTextAsync(Path.Combine(folder, app.PackageName, InstallerFile), installer, ct);
+
                 await _device.UninstallForUserAsync(serial, app.PackageName, ct);
             }, ct);
     }
@@ -340,6 +343,16 @@ public sealed class DeviceManager
             .OrderBy(d => d, StringComparer.Ordinal)
             .Select(d => Path.Combine(d, packageName))
             .LastOrDefault(HasApks);
+    }
+
+    // Reinstalling from the PC would otherwise make adb the app's installer, and Google Play
+    // only keeps updating the apps it installed itself.
+    private const string InstallerFile = "installer.txt";
+
+    private static string? KeptInstaller(string folder)
+    {
+        var path = Path.Combine(folder, InstallerFile);
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
     }
 
     private static bool HasApks(string folder) =>
@@ -366,7 +379,7 @@ public sealed class DeviceManager
         var action = existing is null ? ChangeAction.Install : ChangeAction.Update;
         var target = apk.VersionName is { } version ? $"version {version}" : null;
         return ApplyAndLogAsync(serial, apk.PackageName, action, target, existing?.State ?? AppState.Unknown,
-            () => _device.InstallAsync(serial, localApks, ct), ct);
+            () => _device.InstallAsync(serial, localApks, ct: ct), ct);
     }
 
     private async Task<ChangeRecord> ApplyAndLogAsync(
@@ -419,7 +432,7 @@ public sealed class DeviceManager
         ChangeAction.UninstallForUser => _device.UninstallForUserAsync(serial, packageName, ct),
         // The target, when set, is the copy of a removed user app's APKs kept on the PC.
         ChangeAction.Reinstall when target is not null && HasApks(target) =>
-            _device.InstallAsync(serial, Directory.GetFiles(target, "*.apk"), ct),
+            _device.InstallAsync(serial, Directory.GetFiles(target, "*.apk"), KeptInstaller(target), ct),
         ChangeAction.Reinstall => _device.ReinstallAsync(serial, packageName, ct),
         ChangeAction.Disable => _device.DisableAsync(serial, packageName, ct),
         ChangeAction.Enable => _device.EnableAsync(serial, packageName, ct),

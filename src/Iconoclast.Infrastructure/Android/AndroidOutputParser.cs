@@ -694,6 +694,16 @@ internal static partial class AndroidOutputParser
             .Select(line => line["package:".Length..])
             .ToList();
 
+    // From "pm list packages -i <filter>": "package:<name>  installer=<store or null>" per match.
+    // The filter is a substring, so the exact package has to be picked out of the lines.
+    public static string? ParseInstaller(string output, string package) =>
+        Lines(output)
+            .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length == 2 && parts[0] == $"package:{package}" && parts[1].StartsWith("installer=", StringComparison.Ordinal))
+            .Select(parts => parts[1]["installer=".Length..])
+            .Select(installer => installer is "" or "null" ? null : installer)
+            .FirstOrDefault();
+
     // From "pm list packages -f": package:<apk path>=<package>. A package known to the system
     // but with no APK on the device (e.g. a preload stub that was removed) is listed with the
     // literal path "null" and left out.

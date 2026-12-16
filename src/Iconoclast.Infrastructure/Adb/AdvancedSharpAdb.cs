@@ -171,9 +171,10 @@ internal sealed class AdvancedSharpAdb : IAdb
 
     // install prints its progress to stdout and the reason for a failure ("Failure [INSTALL_…]")
     // to stderr, so both are returned for the caller to judge.
-    public async Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
+    public async Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default)
     {
-        string[] args = ["-s", serial, localApks.Count > 1 ? "install-multiple" : "install", "-r", .. localApks];
+        string[] installerArgs = installer is null ? [] : ["-i", installer];
+        string[] args = ["-s", serial, localApks.Count > 1 ? "install-multiple" : "install", "-r", .. installerArgs, .. localApks];
         var (stdout, stderr, _) = await RunAdbProcessAsync(ct, args);
         return $"{stdout}\n{stderr}".Trim();
     }

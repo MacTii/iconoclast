@@ -27,8 +27,12 @@ public interface IDeviceService
     Task SetPermissionAsync(string serial, string packageName, string permission, bool granted, CancellationToken ct = default);
 
     // Installs APKs from the PC: one file, or a base APK with its splits (they go in together).
-    // Replaces an installed app of the same package, keeping its data.
-    Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default);
+    // Replaces an installed app of the same package, keeping its data. `installer` records which
+    // store the phone should treat as the app's source (e.g. Google Play, which then keeps updating it).
+    Task InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default);
+
+    // The package of the store that installed the app, or null when it was sideloaded.
+    Task<string?> GetInstallerAsync(string serial, string packageName, CancellationToken ct = default);
 
     // Removes the app together with its data, for every user.
     Task UninstallAsync(string serial, string packageName, CancellationToken ct = default);

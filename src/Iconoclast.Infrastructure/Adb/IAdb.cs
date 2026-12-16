@@ -25,7 +25,7 @@ internal interface IAdb
 
     // adb install (one APK) or install-multiple (base + splits), replacing an installed version.
     // Returns adb's combined output: success is reported in text ("Success"), not the exit code.
-    Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default);
+    Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default);
 
     // screenrecord runs until interrupted; Start spawns it, Stop signals it and waits for the
     // file to finalize. One recording per IAdb instance.

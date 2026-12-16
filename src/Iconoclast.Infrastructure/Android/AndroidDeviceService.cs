@@ -160,12 +160,12 @@ internal sealed class AndroidDeviceService : IDeviceService
             throw new AdbException($"Could not {verb} {permission}: {FirstLine(output)}");
     }
 
-    public async Task InstallAsync(string serial, IReadOnlyList<string> localApks, CancellationToken ct = default)
+    public async Task InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default)
     {
         if (localApks.Count == 0)
             throw new ArgumentException("No APK to install.", nameof(localApks));
 
-        var output = await _adb.InstallAsync(serial, localApks, ct);
+        var output = await _adb.InstallAsync(serial, localApks, installer is null ? null : Shell.Package(installer), ct);
         if (AndroidOutputParser.ParseInstallFailure(output) is { } failure)
             throw new AdbException($"Install failed: {failure}");
     }
@@ -702,6 +702,13 @@ internal sealed class AndroidDeviceService : IDeviceService
     {
         var all = PackageDumpParser.ParseAll(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
         return all.ToDictionary(p => p.Key, p => p.Value.Permissions, StringComparer.Ordinal);
+    }
+
+    public async Task<string?> GetInstallerAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        var package = Shell.Package(packageName);
+        var output = await _adb.ShellAsync(serial, $"pm list packages -i {package}", ct);
+        return AndroidOutputParser.ParseInstaller(output, package);
     }
 
     public async Task<IReadOnlyList<string>> BackupApkAsync(string serial, string package, string localDirectory, CancellationToken ct = default)

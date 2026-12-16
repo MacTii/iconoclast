@@ -170,4 +170,16 @@ public class PackageDumpParserTests
 
         Assert.Equal(["/data/app/x/base.apk", "/data/app/x/split_config.xxhdpi.apk"], paths);
     }
+
+    [Theory]
+    [InlineData("com.example.app", "com.android.vending")]
+    [InlineData("com.example.app.beta", null)]
+    [InlineData("com.example", null)]
+    public void ParseInstaller_PicksTheExactPackage(string package, string? expected)
+    {
+        const string output = "package:com.example.app  installer=com.android.vending\n" +
+                              "package:com.example.app.beta  installer=null\n";
+
+        Assert.Equal(expected, AndroidOutputParser.ParseInstaller(output, package));
+    }
 }
