@@ -10,7 +10,8 @@ namespace Iconoclast.Infrastructure.Adb;
 // with the release, so a changed download is never run.
 internal sealed class ScrcpyInstaller : IScrcpySetup
 {
-    private const string Version = "5.1";
+    private const string PinnedVersion = "5.1";
+    private const string VersionFile = "version.txt";
 
     private static readonly Dictionary<Architecture, (string Build, string Sha256)> Builds = new()
     {
@@ -21,6 +22,20 @@ internal sealed class ScrcpyInstaller : IScrcpySetup
 
     public bool IsAvailable => ScrcpyLocator.Locate() is not null;
 
+    public string Version => PinnedVersion;
+
+    public bool NeedsUpdate =>
+        ScrcpyLocator.Locate() is { } path
+        && Path.GetDirectoryName(path) == ScrcpyLocator.DownloadedDirectory
+        && !IsCurrent(ScrcpyLocator.DownloadedDirectory);
+
+    // A copy downloaded before versions were recorded has no file, and counts as outdated.
+    internal static bool IsCurrent(string folder)
+    {
+        var file = Path.Combine(folder, VersionFile);
+        return File.Exists(file) && File.ReadAllText(file).Trim() == PinnedVersion;
+    }
+
     public bool CanDownload => OperatingSystem.IsWindows() && Builds.ContainsKey(RuntimeInformation.OSArchitecture);
 
     public async Task InstallAsync(IProgress<double>? progress = null, CancellationToken ct = default)
@@ -29,14 +44,14 @@ internal sealed class ScrcpyInstaller : IScrcpySetup
             throw new AdbException("Install scrcpy with your system's package manager, then try again.");
 
         var (build, sha256) = Builds[RuntimeInformation.OSArchitecture];
-        var name = $"scrcpy-{build}-v{Version}";
+        var name = $"scrcpy-{build}-v{PinnedVersion}";
         var target = ScrcpyLocator.DownloadedDirectory;
         var staging = target + ".download";
         var zipPath = Path.Combine(Path.GetTempPath(), $"iconoclast-{name}-{Guid.NewGuid():N}.zip");
         try
         {
             // The last few percent are left for unpacking.
-            await Download.ToFileAsync($"https://github.com/Genymobile/scrcpy/releases/download/v{Version}/{name}.zip", zipPath,
+            await Download.ToFileAsync($"https://github.com/Genymobile/scrcpy/releases/download/v{PinnedVersion}/{name}.zip", zipPath,
                 progress is null ? null : new Progress<double>(f => progress.Report(0.95 * f)), ct);
 
             await using (var stream = File.OpenRead(zipPath))
@@ -57,6 +72,7 @@ internal sealed class ScrcpyInstaller : IScrcpySetup
             }
             if (!File.Exists(Path.Combine(staging, "scrcpy.exe")))
                 throw new AdbException("The scrcpy download did not contain scrcpy.exe.");
+            await File.WriteAllTextAsync(Path.Combine(staging, VersionFile), PinnedVersion, ct);
 
             Download.TryDelete(target);
             Directory.Move(staging, target);

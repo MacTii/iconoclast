@@ -43,6 +43,12 @@ public sealed partial class IphoneViewModel : ObservableObject
     [ObservableProperty] private string _reportsSummary = "";
 
     public bool ShowSetupOffer => MissingParts != IosSetupParts.None;
+
+    // Only an older pymobiledevice3: the phone is still read with it, and the update is offered
+    // beside it rather than in place of it.
+    public bool NeedsUpdateOnly => MissingParts == IosSetupParts.LibraryUpdate;
+    public string SetupTitle => NeedsUpdateOnly ? "Update iPhone support" : "Have an iPhone?";
+    public string SetupButtonText => NeedsUpdateOnly ? "Update iPhone support" : "Set up iPhone support";
     public bool HasOverview => Overview is not null;
 
     // Says what the setup button will download, so nothing is fetched the user was not told about.
@@ -54,6 +60,9 @@ public sealed partial class IphoneViewModel : ObservableObject
             if (MissingParts.HasFlag(IosSetupParts.Library))
                 steps.Add("pymobiledevice3, an open-source tool from the Python Package Index, with a Python of its own "
                           + "(about 300 MB in Iconoclast's folder; a Python you may have is left as it is)");
+            if (MissingParts.HasFlag(IosSetupParts.LibraryUpdate))
+                steps.Add("the newer pymobiledevice3 this version of Iconoclast is made for, into the folder it already has "
+                          + "(a few MB; the current one keeps working until then)");
             if (MissingParts.HasFlag(IosSetupParts.AppleDriver))
                 steps.Add("Apple's iPhone USB driver, taken out of Apple's iTunes installer from apple.com without installing "
                           + "iTunes (a 200 MB download; Windows asks once for permission)");
@@ -66,6 +75,9 @@ public sealed partial class IphoneViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ShowSetupOffer));
         OnPropertyChanged(nameof(SetupDescription));
+        OnPropertyChanged(nameof(NeedsUpdateOnly));
+        OnPropertyChanged(nameof(SetupTitle));
+        OnPropertyChanged(nameof(SetupButtonText));
     }
 
     partial void OnOverviewChanged(IosOverview? value) => OnPropertyChanged(nameof(HasOverview));
@@ -78,7 +90,7 @@ public sealed partial class IphoneViewModel : ObservableObject
     {
         // The check probes a local port and the registry; the UI thread must not wait on them.
         MissingParts = await Task.Run(() => _ios.MissingParts);
-        if (MissingParts != IosSetupParts.None)
+        if ((MissingParts & (IosSetupParts.Library | IosSetupParts.AppleDriver)) != 0)
             return [];
         try
         {

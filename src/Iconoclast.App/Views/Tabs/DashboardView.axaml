@@ -15,10 +15,10 @@
           </MultiBinding>
         </Border.IsVisible>
         <StackPanel Spacing="8">
-          <TextBlock Text="Have an iPhone?" FontWeight="SemiBold" FontSize="15" />
+          <TextBlock Text="{Binding Iphone.SetupTitle}" FontWeight="SemiBold" FontSize="15" />
           <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="{Binding Iphone.SetupDescription}" />
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Classes="accent" Content="Set up iPhone support" Command="{Binding Iphone.SetUpCommand}"
+            <Button Classes="accent" Content="{Binding Iphone.SetupButtonText}" Command="{Binding Iphone.SetUpCommand}"
                     IsEnabled="{Binding !Iphone.IsSettingUp}" />
             <TextBlock Text="{Binding Iphone.SetupStatus}" VerticalAlignment="Center" Foreground="#64B5F6" TextWrapping="Wrap" />
           </StackPanel>
@@ -495,8 +495,15 @@
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="12" DataContext="{Binding Iphone}"
         IsVisible="{Binding $parent[TabControl].DataContext.IsIphone}">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="#64B5F6" VerticalAlignment="Center"
-                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Spacing="8" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="#64B5F6"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding NeedsUpdateOnly}">
+          <TextBlock Text="A newer pymobiledevice3 is available for this version of Iconoclast." VerticalAlignment="Center" />
+          <Button Classes="accent" Content="Update iPhone support" Command="{Binding SetUpCommand}" IsEnabled="{Binding !IsSettingUp}" />
+          <TextBlock Text="{Binding SetupStatus}" VerticalAlignment="Center" Foreground="#64B5F6" />
+        </StackPanel>
+      </StackPanel>
       <Button Grid.Column="1" Content="Read again" Command="{Binding ReloadCommand}"
               ToolTip.Tip="Read the iPhone's storage, battery, apps and reports again." />
     </Grid>

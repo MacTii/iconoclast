@@ -17,13 +17,16 @@ public sealed partial class ScreenViewModel : ObservableObject
         _manager = manager;
         _scrcpy = scrcpy;
         _isScrcpyMissing = !scrcpy.IsAvailable;
+        _isScrcpyOutdated = scrcpy.NeedsUpdate;
     }
 
     [ObservableProperty] private bool _isScrcpyMissing;
+    [ObservableProperty] private bool _isScrcpyOutdated;
     [ObservableProperty] private bool _isDownloadingScrcpy;
     [ObservableProperty] private string _scrcpyDownloadText = "";
 
     public bool CanDownloadScrcpy => _scrcpy.CanDownload;
+    public string ScrcpyUpdateText => $"Update scrcpy to {_scrcpy.Version}";
 
     [ObservableProperty] private Bitmap? _preview;
     [ObservableProperty] private bool _isBusy;
@@ -92,7 +95,8 @@ public sealed partial class ScreenViewModel : ObservableObject
         {
             await _scrcpy.InstallAsync(new Progress<double>(f => ScrcpyDownloadText = $"Downloading scrcpy… {f:P0}"));
             IsScrcpyMissing = !_scrcpy.IsAvailable;
-            Status = "scrcpy is ready.";
+            IsScrcpyOutdated = _scrcpy.NeedsUpdate;
+            Status = $"scrcpy {_scrcpy.Version} is ready.";
             if (!IsScrcpyMissing)
                 await MirrorAsync();
         }

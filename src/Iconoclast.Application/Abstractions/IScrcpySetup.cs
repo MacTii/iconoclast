@@ -6,6 +6,13 @@ public interface IScrcpySetup
 {
     bool IsAvailable { get; }
 
+    // The version Iconoclast downloads.
+    string Version { get; }
+
+    // The copy in use is one Iconoclast downloaded earlier, of another version. A copy the user
+    // put in place is theirs to update.
+    bool NeedsUpdate { get; }
+
     // Iconoclast downloads the Windows build only; elsewhere the system's package manager has it.
     bool CanDownload { get; }
 

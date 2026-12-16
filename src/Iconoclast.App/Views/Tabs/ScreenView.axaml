@@ -24,6 +24,9 @@
                      Text="scrcpy shows the phone's screen live and lets you use it with the mouse and keyboard. Iconoclast downloads version 5.1 (about 12 MB) from the project's GitHub releases (github.com/Genymobile/scrcpy, Apache License 2.0) into its own folder." />
         </ToolTip.Tip>
       </Button>
+      <Button Content="{Binding ScrcpyUpdateText}" Command="{Binding DownloadScrcpyCommand}"
+              IsEnabled="{Binding !IsDownloadingScrcpy}" IsVisible="{Binding IsScrcpyOutdated}"
+              ToolTip.Tip="This version of Iconoclast is made for a newer scrcpy; the current one keeps working until then." />
       <TextBlock Text="{Binding ScrcpyDownloadText}" VerticalAlignment="Center" Foreground="#64B5F6"
                  IsVisible="{Binding IsDownloadingScrcpy}" />
     </StackPanel>

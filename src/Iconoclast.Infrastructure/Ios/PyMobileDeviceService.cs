@@ -41,14 +41,18 @@ internal sealed class PyMobileDeviceService : IIosDeviceService
 
     private bool HasLibrary => File.Exists(VenvPython) && Directory.Exists(LibraryFolder);
 
+    // pip leaves a "pymobiledevice3-<version>.dist-info" folder beside the package.
+    private bool HasPinnedLibrary =>
+        Directory.Exists(Path.Combine(Path.GetDirectoryName(LibraryFolder)!, $"pymobiledevice3-{LibraryVersion}.dist-info"));
+
     public IosSetupParts MissingParts =>
-        (HasLibrary ? IosSetupParts.None : IosSetupParts.Library)
+        (!HasLibrary ? IosSetupParts.Library : HasPinnedLibrary ? IosSetupParts.None : IosSetupParts.LibraryUpdate)
         | (AppleDriver.IsInstalled() ? IosSetupParts.None : IosSetupParts.AppleDriver);
 
     public async Task SetUpAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(_root);
-        if (!HasLibrary)
+        if (!HasPinnedLibrary)
             await InstallLibraryAsync(progress, ct);
         if (!AppleDriver.IsInstalled())
         {
@@ -77,7 +81,9 @@ internal sealed class PyMobileDeviceService : IIosDeviceService
             await RunCheckedAsync(PrivatePython, ["-I", "-m", "venv", Path.Combine(_root, "venv")], TimeSpan.FromMinutes(3), ct);
         }
 
-        progress?.Report($"Downloading pymobiledevice3 {LibraryVersion} and its parts, about 300 MB…");
+        progress?.Report(HasLibrary
+            ? $"Updating pymobiledevice3 to {LibraryVersion}…"
+            : $"Downloading pymobiledevice3 {LibraryVersion} and its parts, about 300 MB…");
         await RunCheckedAsync(VenvPython,
             ["-m", "pip", "install", "--disable-pip-version-check", "--no-input", $"pymobiledevice3=={LibraryVersion}"],
             TimeSpan.FromMinutes(15), ct);

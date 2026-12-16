@@ -11,7 +11,10 @@ public enum IosSetupParts
     Library = 1,
     // Apple's USB driver and the service that lets programs talk to the phone over it. Windows
     // has neither on its own; Apple ships them in iTunes, Apple Devices and on their own.
-    AppleDriver = 2
+    AppleDriver = 2,
+    // pymobiledevice3 is installed, but not the version this Iconoclast was built against. The
+    // old one is still used meanwhile; most updates read the phone the same way.
+    LibraryUpdate = 4
 }
 
 // Why the phone could not be read; each needs a different step from the user.
