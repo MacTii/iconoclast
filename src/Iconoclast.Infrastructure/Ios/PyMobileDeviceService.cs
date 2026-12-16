@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,12 +10,20 @@ using Iconoclast.Domain.Ios;
 namespace Iconoclast.Infrastructure.Ios;
 
 // Talks to iPhones by running ios_bridge.py with a Python that has pymobiledevice3. Iconoclast
-// keeps that Python in a virtual environment of its own, so nothing is installed into the
-// user's Python and removing the folder removes it all.
+// downloads a Python of its own and keeps pymobiledevice3 in a virtual environment beside it, so
+// nothing is installed into a Python the user may have and removing the folder removes it all.
 internal sealed class PyMobileDeviceService : IIosDeviceService
 {
     // Pinned: the bridge relies on its API, which changes between major versions.
     internal const string LibraryVersion = "11.77.5";
+
+    // python.org's own build for NuGet: a complete Python in a zip, with no installer to run.
+    // 3.13 because pymobiledevice3's compiled parts are published for it. The hash is pinned so
+    // a changed file is never run.
+    private const string PythonVersion = "3.13.17";
+    private const string PythonUrl = $"https://api.nuget.org/v3-flatcontainer/python/{PythonVersion}/python.{PythonVersion}.nupkg";
+    private const string PythonSha512 =
+        "0e667928bb4f19573c6cd88f65133b2e07b243a5c716f335b56aa66bb9ec6f82328256d22c3a29e23a0276ac5c6a6d786211feab524890ad1e56629196c6b29c";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -23,32 +33,97 @@ internal sealed class PyMobileDeviceService : IIosDeviceService
         _root = root ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Iconoclast", "ios");
 
+    private string PythonFolder => Path.Combine(_root, "python");
+    private string PrivatePython => Path.Combine(PythonFolder, "python.exe");
     private string VenvPython => Path.Combine(_root, "venv", "Scripts", "python.exe");
     private string LibraryFolder => Path.Combine(_root, "venv", "Lib", "site-packages", "pymobiledevice3");
     private string BridgePath => Path.Combine(_root, "ios_bridge.py");
 
-    public IosSupportState SupportState =>
-        File.Exists(VenvPython) && Directory.Exists(LibraryFolder) ? IosSupportState.Ready
-        : FindSystemPython() is not null ? IosSupportState.NeedsSetup
-        : IosSupportState.NoPython;
+    private bool HasLibrary => File.Exists(VenvPython) && Directory.Exists(LibraryFolder);
+
+    public IosSetupParts MissingParts =>
+        (HasLibrary ? IosSetupParts.None : IosSetupParts.Library)
+        | (AppleDriver.IsInstalled() ? IosSetupParts.None : IosSetupParts.AppleDriver);
 
     public async Task SetUpAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
-        var python = FindSystemPython()
-            ?? throw new IosException(IosErrorKind.Failed, "Python 3.9 or newer is needed. Install it from python.org, then try again.");
-
         Directory.CreateDirectory(_root);
+        if (!HasLibrary)
+            await InstallLibraryAsync(progress, ct);
+        if (!AppleDriver.IsInstalled())
+        {
+            try
+            {
+                await AppleDriver.InstallAsync(_root, progress, ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new IosException(IosErrorKind.Failed, $"Could not download Apple's iPhone driver: {ex.Message}");
+            }
+        }
+        progress?.Report("iPhone support is ready. Plug in the iPhone and unlock it.");
+    }
+
+    private async Task InstallLibraryAsync(IProgress<string>? progress, CancellationToken ct)
+    {
         if (!File.Exists(VenvPython))
         {
+            if (!File.Exists(PrivatePython))
+            {
+                progress?.Report($"Downloading Python {PythonVersion} for Iconoclast (15 MB)…");
+                await DownloadPythonAsync(ct);
+            }
             progress?.Report("Creating a Python environment for Iconoclast…");
-            await RunCheckedAsync(python, ["-m", "venv", Path.Combine(_root, "venv")], TimeSpan.FromMinutes(3), ct);
+            await RunCheckedAsync(PrivatePython, ["-I", "-m", "venv", Path.Combine(_root, "venv")], TimeSpan.FromMinutes(3), ct);
         }
 
         progress?.Report($"Downloading pymobiledevice3 {LibraryVersion} and its parts, about 300 MB…");
         await RunCheckedAsync(VenvPython,
             ["-m", "pip", "install", "--disable-pip-version-check", "--no-input", $"pymobiledevice3=={LibraryVersion}"],
             TimeSpan.FromMinutes(15), ct);
-        progress?.Report("iPhone support is ready.");
+    }
+
+    private async Task DownloadPythonAsync(CancellationToken ct)
+    {
+        var package = Path.Combine(_root, "python.nupkg");
+        var staging = PythonFolder + ".download";
+        try
+        {
+            await Download.ToFileAsync(PythonUrl, package, null, ct);
+            await using (var stream = File.OpenRead(package))
+            {
+                var hash = Convert.ToHexStringLower(await SHA512.HashDataAsync(stream, ct));
+                if (hash != PythonSha512)
+                    throw new IosException(IosErrorKind.Failed, "The Python download did not match the expected file, so it was not used.");
+            }
+
+            Download.TryDelete(staging);
+            Directory.CreateDirectory(staging);
+            var stagingRoot = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+            using (var zip = ZipFile.OpenRead(package))
+            {
+                // The Python itself is under tools/; the rest is NuGet's packaging.
+                foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith("tools/", StringComparison.Ordinal) && e.Name.Length > 0))
+                {
+                    var target = Path.GetFullPath(Path.Combine(staging, entry.FullName["tools/".Length..]));
+                    if (!target.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    entry.ExtractToFile(target, overwrite: true);
+                }
+            }
+            Download.TryDelete(PythonFolder);
+            Directory.Move(staging, PythonFolder);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new IosException(IosErrorKind.Failed, $"Could not download Python: {ex.Message}");
+        }
+        finally
+        {
+            Download.TryDelete(package);
+            Download.TryDelete(staging);
+        }
     }
 
     public async Task<IReadOnlyList<IosDevice>> GetDevicesAsync(CancellationToken ct = default)
@@ -81,7 +156,7 @@ internal sealed class PyMobileDeviceService : IIosDeviceService
 
     private async Task<JsonNode> RunBridgeAsync(string[] args, TimeSpan timeout, CancellationToken ct)
     {
-        if (SupportState != IosSupportState.Ready)
+        if (!HasLibrary)
             throw new IosException(IosErrorKind.Failed, "iPhone support is not set up yet.");
         WriteBridge();
 
@@ -121,38 +196,6 @@ internal sealed class PyMobileDeviceService : IIosDeviceService
         var script = reader.ReadToEnd();
         if (!File.Exists(BridgePath) || File.ReadAllText(BridgePath, Encoding.UTF8) != script)
             File.WriteAllText(BridgePath, script, new UTF8Encoding(false));
-    }
-
-    // The Windows launcher first, asking for versions pymobiledevice3 is known to install on: the
-    // newest Python can lack ready-built packages for some of its parts for months. Then any
-    // Python on PATH. The "python.exe" Windows keeps in WindowsApps only opens the Microsoft
-    // Store, so it does not count.
-    private static readonly (string File, string[] Args)[] PythonCandidates =
-    [
-        ("py", ["-3.13"]), ("py", ["-3.12"]), ("py", ["-3.11"]), ("py", ["-3.10"]),
-        ("py", ["-3"]), ("python", []), ("python3", [])
-    ];
-
-    private static string? FindSystemPython()
-    {
-        foreach (var (file, args) in PythonCandidates)
-        {
-            try
-            {
-                var (stdout, _, exit) = RunAsync(file,
-                        [.. args, "-c", "import sys; print(sys.executable if sys.version_info >= (3, 9) else '')"],
-                        TimeSpan.FromSeconds(10), CancellationToken.None)
-                    .GetAwaiter().GetResult();
-                var path = stdout.Trim();
-                if (exit == 0 && path.Length > 0 && !path.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
-                    return path;
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IosException)
-            {
-                // Not installed under this name.
-            }
-        }
-        return null;
     }
 
     private static async Task RunCheckedAsync(string file, string[] args, TimeSpan timeout, CancellationToken ct)

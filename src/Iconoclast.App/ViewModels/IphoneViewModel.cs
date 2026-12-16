@@ -25,7 +25,7 @@ public sealed partial class IphoneViewModel : ObservableObject
     // Run after iPhone support is set up, so the device list picks the iPhone up.
     public Func<Task>? AfterSetUp { get; set; }
 
-    [ObservableProperty] private IosSupportState _supportState = IosSupportState.Ready;
+    [ObservableProperty] private IosSetupParts _missingParts;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isSettingUp;
     [ObservableProperty] private string? _message;
@@ -42,16 +42,30 @@ public sealed partial class IphoneViewModel : ObservableObject
     [ObservableProperty] private string _appsSummary = "";
     [ObservableProperty] private string _reportsSummary = "";
 
-    public bool NeedsSetup => SupportState == IosSupportState.NeedsSetup;
-    public bool HasNoPython => SupportState == IosSupportState.NoPython;
-    public bool ShowSetupOffer => SupportState != IosSupportState.Ready;
+    public bool ShowSetupOffer => MissingParts != IosSetupParts.None;
     public bool HasOverview => Overview is not null;
 
-    partial void OnSupportStateChanged(IosSupportState value)
+    // Says what the setup button will download, so nothing is fetched the user was not told about.
+    public string SetupDescription
     {
-        OnPropertyChanged(nameof(NeedsSetup));
-        OnPropertyChanged(nameof(HasNoPython));
+        get
+        {
+            var steps = new List<string>();
+            if (MissingParts.HasFlag(IosSetupParts.Library))
+                steps.Add("pymobiledevice3, an open-source tool from the Python Package Index, with a Python of its own "
+                          + "(about 300 MB in Iconoclast's folder; a Python you may have is left as it is)");
+            if (MissingParts.HasFlag(IosSetupParts.AppleDriver))
+                steps.Add("Apple's iPhone USB driver, taken out of Apple's iTunes installer from apple.com without installing "
+                          + "iTunes (a 200 MB download; Windows asks once for permission)");
+            return "Iconoclast can read an iPhone's battery health, storage, apps, crashes and restarts, without changing "
+                   + "anything. Setting it up downloads " + string.Join(", and ", steps) + ".";
+        }
+    }
+
+    partial void OnMissingPartsChanged(IosSetupParts value)
+    {
         OnPropertyChanged(nameof(ShowSetupOffer));
+        OnPropertyChanged(nameof(SetupDescription));
     }
 
     partial void OnOverviewChanged(IosOverview? value) => OnPropertyChanged(nameof(HasOverview));
@@ -62,9 +76,9 @@ public sealed partial class IphoneViewModel : ObservableObject
     // service is missing: most users only have Android phones, and that is no error for them.
     public async Task<IReadOnlyList<Device>> GetDevicesAsync()
     {
-        // Looking for Python starts processes; the UI thread must not wait on them.
-        SupportState = await Task.Run(() => _ios.SupportState);
-        if (SupportState != IosSupportState.Ready)
+        // The check probes a local port and the registry; the UI thread must not wait on them.
+        MissingParts = await Task.Run(() => _ios.MissingParts);
+        if (MissingParts != IosSetupParts.None)
             return [];
         try
         {
@@ -92,7 +106,7 @@ public sealed partial class IphoneViewModel : ObservableObject
         try
         {
             await _ios.SetUpAsync(new Progress<string>(step => SetupStatus = step));
-            SupportState = await Task.Run(() => _ios.SupportState);
+            MissingParts = await Task.Run(() => _ios.MissingParts);
             if (AfterSetUp is not null)
                 await AfterSetUp();
         }
@@ -236,8 +250,8 @@ public sealed partial class IphoneViewModel : ObservableObject
     private static string Explain(IosException ex) => ex.Kind switch
     {
         IosErrorKind.NoDriver =>
-            "Apple's USB service is not running. Install “Apple Devices” from the Microsoft Store (or iTunes); "
-            + "if it is installed, open it once, then click Refresh.",
+            "Apple's USB service is not running. If you use Apple Devices or iTunes, open it once; "
+            + "otherwise restart Windows. Then click Refresh.",
         IosErrorKind.NoDevice => "The iPhone is no longer connected. Plug it in and unlock it, then click Refresh.",
         IosErrorKind.Locked => "Unlock the iPhone, then click Refresh.",
         IosErrorKind.TrustPending or IosErrorKind.NotPaired =>

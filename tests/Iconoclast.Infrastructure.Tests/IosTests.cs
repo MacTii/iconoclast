@@ -103,4 +103,26 @@ public class IosTests
     [InlineData("something-new", IosErrorKind.Failed)]
     public void BridgeErrors_MapToWhatTheUserMustDo(string error, IosErrorKind expected) =>
         Assert.Equal(expected, PyMobileDeviceService.KindOf(error));
+
+    // Apple's installer is run as administrator only after this check, so it must reject an
+    // unsigned file and a file signed by anyone else.
+    [Fact]
+    public void Authenticode_AcceptsOnlyAValidSignatureFromTheNamedPublisher()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        // The test host is Microsoft's own signed executable.
+        var unsigned = Path.Combine(Path.GetTempPath(), $"iconoclast-unsigned-{Guid.NewGuid():N}.exe");
+        File.Copy(typeof(IosTests).Assembly.Location, unsigned);
+        try
+        {
+            Assert.True(Authenticode.IsSignedBy(Environment.ProcessPath!, "Microsoft Corporation"));
+            Assert.False(Authenticode.IsSignedBy(Environment.ProcessPath!, "Apple Inc."));
+            Assert.False(Authenticode.IsSignedBy(unsigned, "Microsoft Corporation"));
+        }
+        finally
+        {
+            File.Delete(unsigned);
+        }
+    }
 }

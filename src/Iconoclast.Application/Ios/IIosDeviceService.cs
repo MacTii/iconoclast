@@ -2,12 +2,16 @@ using Iconoclast.Domain.Ios;
 
 namespace Iconoclast.Application.Ios;
 
-public enum IosSupportState
+// What reading iPhones still lacks on this computer; SetUpAsync downloads all of it.
+[Flags]
+public enum IosSetupParts
 {
-    Ready,
-    // pymobiledevice3 is not set up yet, but a Python to set it up with was found.
-    NeedsSetup,
-    NoPython
+    None = 0,
+    // pymobiledevice3 and the private Python it runs on.
+    Library = 1,
+    // Apple's USB driver and the service that lets programs talk to the phone over it. Windows
+    // has neither on its own; Apple ships them in iTunes, Apple Devices and on their own.
+    AppleDriver = 2
 }
 
 // Why the phone could not be read; each needs a different step from the user.
@@ -30,10 +34,9 @@ public sealed class IosException(IosErrorKind kind, string message) : Exception(
 // Read-only access to iPhones over Apple's USB service, through pymobiledevice3.
 public interface IIosDeviceService
 {
-    IosSupportState SupportState { get; }
+    IosSetupParts MissingParts { get; }
 
-    // Creates Iconoclast's own Python environment and installs pymobiledevice3 into it.
-    // Reports each step as text.
+    // Installs whatever MissingParts names. Reports each step as text.
     Task SetUpAsync(IProgress<string>? progress = null, CancellationToken ct = default);
 
     Task<IReadOnlyList<IosDevice>> GetDevicesAsync(CancellationToken ct = default);

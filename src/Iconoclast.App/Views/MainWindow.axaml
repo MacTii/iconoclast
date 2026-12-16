@@ -139,13 +139,10 @@
               </Border.IsVisible>
               <StackPanel Spacing="8">
                 <TextBlock Text="Have an iPhone?" FontWeight="SemiBold" FontSize="15" />
-                <TextBlock TextWrapping="Wrap" Opacity="0.8"
-                           Text="Iconoclast can read an iPhone's battery health, storage, apps, crashes and restarts, without changing anything. It does so with pymobiledevice3, an open-source tool downloaded from the Python Package Index into Iconoclast's own folder (about 300 MB, a minute or two); your Python installation is left as it is. The iPhone also needs Apple's USB driver: install “Apple Devices” from the Microsoft Store." />
-                <TextBlock TextWrapping="Wrap" Foreground="#FFB74D" IsVisible="{Binding Iphone.HasNoPython}"
-                           Text="This needs Python 3.9 or newer, which is not on this PC. Install it from python.org (tick “Add python.exe to PATH”), then click Refresh." />
+                <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="{Binding Iphone.SetupDescription}" />
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Button Classes="accent" Content="Set up iPhone support" Command="{Binding Iphone.SetUpCommand}"
-                          IsVisible="{Binding Iphone.NeedsSetup}" IsEnabled="{Binding !Iphone.IsSettingUp}" />
+                          IsEnabled="{Binding !Iphone.IsSettingUp}" />
                   <TextBlock Text="{Binding Iphone.SetupStatus}" VerticalAlignment="Center" Foreground="#64B5F6" TextWrapping="Wrap" />
                 </StackPanel>
                 <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" IsVisible="{Binding Iphone.IsSettingUp}" />

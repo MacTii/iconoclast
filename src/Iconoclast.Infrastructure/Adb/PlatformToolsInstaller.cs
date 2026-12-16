@@ -7,8 +7,6 @@ namespace Iconoclast.Infrastructure.Adb;
 // checks. The app's own folder may be read-only (Program Files), the user's local data never is.
 internal sealed class PlatformToolsInstaller : IAdbSetup
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
-
     public bool IsAdbAvailable => AdbLocator.Locate() is not null;
 
     public string TermsUrl => "https://developer.android.com/tools/releases/platform-tools";
@@ -28,7 +26,9 @@ internal sealed class PlatformToolsInstaller : IAdbSetup
         var zipPath = Path.Combine(Path.GetTempPath(), $"iconoclast-platform-tools-{Guid.NewGuid():N}.zip");
         try
         {
-            await DownloadAsync(zipPath, progress, ct);
+            // The last few percent are left for unpacking.
+            await Download.ToFileAsync(DownloadUrl, zipPath,
+                progress is null ? null : new Progress<double>(f => progress.Report(0.95 * f)), ct);
 
             if (Directory.Exists(staging))
                 Directory.Delete(staging, recursive: true);
@@ -62,36 +62,8 @@ internal sealed class PlatformToolsInstaller : IAdbSetup
         }
         finally
         {
-            TryDelete(() => File.Delete(zipPath));
-            TryDelete(() => { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); });
+            Download.TryDelete(zipPath);
+            Download.TryDelete(staging);
         }
-    }
-
-    private static async Task DownloadAsync(string path, IProgress<double>? progress, CancellationToken ct)
-    {
-        using var response = await Http.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-        response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength;
-
-        await using var source = await response.Content.ReadAsStreamAsync(ct);
-        await using var file = File.Create(path);
-        var buffer = new byte[81920];
-        long done = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, ct)) > 0)
-        {
-            await file.WriteAsync(buffer.AsMemory(0, read), ct);
-            done += read;
-            // The last few percent are left for unpacking.
-            if (total is > 0)
-                progress?.Report(0.95 * done / total.Value);
-        }
-    }
-
-    private static void TryDelete(Action delete)
-    {
-        try { delete(); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
     }
 }

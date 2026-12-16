@@ -8,7 +8,7 @@ internal sealed class DemoIosDeviceService : IIosDeviceService
 {
     private const string Udid = "demo-iphone-15";
 
-    public IosSupportState SupportState => IosSupportState.Ready;
+    public IosSetupParts MissingParts => IosSetupParts.None;
 
     public Task SetUpAsync(IProgress<string>? progress = null, CancellationToken ct = default) => Task.CompletedTask;
 
