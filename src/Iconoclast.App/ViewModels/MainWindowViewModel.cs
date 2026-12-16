@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Iconoclast.App.Converters;
 using Iconoclast.App.Settings;
 using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Ios;
 using Iconoclast.Application.Messaging;
 using Iconoclast.Application.Services;
 using Iconoclast.Domain.Applications;
@@ -58,8 +59,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup)
+    public MainWindowViewModel(DeviceManager manager, IAdbSetup adbSetup, IIosDeviceService ios)
     {
+        Iphone = new IphoneViewModel(ios);
         _manager = manager;
         _adbSetup = adbSetup;
         _isAdbMissing = !adbSetup.IsAdbAvailable;
@@ -194,6 +196,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // Bound to the tab strip, so other tabs can send the user to an app in the Apps tab.
     [ObservableProperty] private int _selectedTabIndex;
     private const int AppsTabIndex = 1;
+    private const int IphoneTabIndex = 11;
+
+    public IphoneViewModel Iphone { get; }
+
+    // The iPhone tab starts Python processes, so it waits until someone opens it.
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        if (value == IphoneTabIndex && !Iphone.HasLoaded)
+            _ = Iphone.RefreshCommand.ExecuteAsync(null);
+    }
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -518,10 +530,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 results.Where(r => !r.ok).Select(r => r.endpoint).ToList());
     }
 
+    // Saved straight away rather than on closing: a crash or a killed process must not lose the
+    // phone the user just paired.
+    public Action? SettingsChanged { get; set; }
+
     private void RememberWifi(string endpoint)
     {
-        if (!_wifiEndpoints.Contains(endpoint))
-            _wifiEndpoints.Add(endpoint);
+        if (_wifiEndpoints.Contains(endpoint))
+            return;
+        _wifiEndpoints.Add(endpoint);
+        SettingsChanged?.Invoke();
     }
 
     [ObservableProperty] private string _wifiAddress = "";
@@ -570,7 +588,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             await _manager.DisconnectWifiAsync(device.Serial);
             // Disconnecting by hand means "stop", so Refresh must not bring it back.
-            _wifiEndpoints.Remove(device.Serial);
+            if (_wifiEndpoints.Remove(device.Serial))
+                SettingsChanged?.Invoke();
             await ReloadDevicesCoreAsync();
             SelectedDevice = Devices.FirstOrDefault(d => d.State == DeviceConnectionState.Online)
                              ?? Devices.FirstOrDefault();

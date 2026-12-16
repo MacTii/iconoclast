@@ -10,6 +10,7 @@
   <!-- UAD-ng package database (slimmed to package → removal/description). -->
   <ItemGroup>
     <EmbeddedResource Include="Catalog\uad_lists.json" />
+    <EmbeddedResource Include="Ios\ios_bridge.py" LogicalName="Iconoclast.Ios.ios_bridge.py" />
   </ItemGroup>
 
   <ItemGroup>

@@ -28,8 +28,9 @@ public partial class App : Avalonia.Application
                 var settings = SettingsStore.Load(SettingsStore.DefaultPath);
                 viewModel.ApplySettings(settings);
                 window.ApplyPlacement(settings);
-                window.Closing += (_, _) =>
-                    SettingsStore.Save(SettingsStore.DefaultPath, viewModel.CaptureSettings(window.CapturePlacement()));
+                void Save() => SettingsStore.Save(SettingsStore.DefaultPath, viewModel.CaptureSettings(window.CapturePlacement()));
+                window.Closing += (_, _) => Save();
+                viewModel.SettingsChanged = Save;
             }
 
             desktop.MainWindow = window;

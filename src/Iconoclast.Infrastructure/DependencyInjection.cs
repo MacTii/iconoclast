@@ -1,9 +1,11 @@
 using Iconoclast.Application.Abstractions;
+using Iconoclast.Application.Ios;
 using Iconoclast.Application.Services;
 using Iconoclast.Infrastructure.Adb;
 using Iconoclast.Infrastructure.Android;
 using Iconoclast.Infrastructure.Catalog;
 using Iconoclast.Infrastructure.Demo;
+using Iconoclast.Infrastructure.Ios;
 using Iconoclast.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,12 +22,14 @@ public static class DependencyInjection
         {
             services.AddSingleton<IDeviceService, DemoDeviceService>();
             services.AddSingleton<IAdbSetup, DemoAdbSetup>();
+            services.AddSingleton<IIosDeviceService, DemoIosDeviceService>();
         }
         else
         {
             services.AddSingleton<IAdb, AdvancedSharpAdb>();
             services.AddSingleton<IDeviceService, AndroidDeviceService>();
             services.AddSingleton<IAdbSetup, PlatformToolsInstaller>();
+            services.AddSingleton<IIosDeviceService, PyMobileDeviceService>();
         }
 
         services.AddSingleton<IChangeLog>(_ => new SqliteChangeLog(databasePath));

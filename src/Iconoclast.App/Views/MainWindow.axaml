@@ -21,6 +21,7 @@
     <conv:SpecValueBrushConverter x:Key="SpecValueBrush" />
     <conv:ChangeActionToTextConverter x:Key="ActionText" />
     <conv:ChangeDetailsConverter x:Key="ChangeDetails" />
+    <conv:WarningBrushConverter x:Key="WarningBrush" />
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -1796,6 +1797,202 @@
 
           <TextBlock Grid.Row="2" Text="{Binding Status}" Opacity="0.7" Margin="2,8,0,0" FontSize="12" />
           <views:LoadingOverlay Grid.Row="1" IsVisible="{Binding IsBusy}" Text="{Binding BusyText}" />
+        </Grid>
+      </TabItem>
+
+      <!-- iPhone: read-only, over Apple's USB service. Loaded the first time the tab is opened. -->
+      <TabItem Header="iPhone">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="8" DataContext="{Binding Iphone}">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+            <ComboBox Grid.Column="0" MinWidth="320" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}"
+                      PlaceholderText="No iPhone connected" IsVisible="{Binding !NeedsSetup}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding DisplayName}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" Foreground="#64B5F6"
+                       VerticalAlignment="Center" Margin="12,0"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshCommand}"
+                    ToolTip.Tip="Look for connected iPhones again and read the selected one." />
+          </Grid>
+
+          <!-- First use: iPhone support needs pymobiledevice3, set up in Iconoclast's own folder. -->
+          <Border Grid.Row="1" Padding="14,12" CornerRadius="8" Background="#1E1E24" Margin="0,0,0,8"
+                  IsVisible="{Binding NeedsSetup}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Set up iPhone support" FontWeight="SemiBold" FontSize="15" />
+              <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                         Text="Iconoclast reads iPhones with pymobiledevice3, an open-source tool. Setting it up downloads it from the Python Package Index into Iconoclast's own folder (about 300 MB, a minute or two); your Python installation is left as it is. The iPhone also needs Apple's USB driver: install “Apple Devices” from the Microsoft Store if you have not." />
+              <Button Classes="accent" Content="Set up iPhone support" Command="{Binding SetUpCommand}"
+                      IsEnabled="{Binding !IsSettingUp}" />
+              <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" IsVisible="{Binding IsSettingUp}" />
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="1" Padding="14,12" CornerRadius="8" Background="#1E1E24" Margin="0,0,0,8"
+                  IsVisible="{Binding HasNoPython}">
+            <TextBlock TextWrapping="Wrap"
+                       Text="iPhone support runs on Python, which is not on this PC. Install Python 3.9 or newer from python.org (tick “Add python.exe to PATH”), then click Refresh." />
+          </Border>
+
+          <!-- Phone, storage and battery health -->
+          <Grid Grid.Row="2" ColumnDefinitions="*,10,*,10,1.4*" Margin="0,0,0,10" IsVisible="{Binding HasOverview}">
+            <Border Grid.Column="0" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Overview.ModelName}" FontWeight="SemiBold" FontSize="18" />
+                <TextBlock Opacity="0.75">
+                  <Run Text="iOS" />
+                  <Run Text="{Binding Overview.Version}" />
+                  <Run Text=" · build" />
+                  <Run Text="{Binding Overview.Build}" />
+                </TextBlock>
+                <TextBlock Text="{Binding Overview.Name}" Opacity="0.55" FontSize="12" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Storage" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding StorageText}" FontSize="15" />
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding StorageFraction}" Height="8" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Battery health" FontWeight="SemiBold" />
+                <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{Binding CapacityText}" FontSize="30" FontWeight="Bold"
+                           Margin="0,2,14,0" VerticalAlignment="Top"
+                           ToolTip.Tip="How much charge the battery holds compared with when it was new (Settings › Battery › Battery Health)." />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BatteryDetails}" FontSize="12" Opacity="0.75"
+                           TextWrapping="Wrap" Margin="0,6,0,2" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BatteryVerdict}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{Binding BatteryNeedsService, Converter={StaticResource WarningBrush}}" />
+              </Grid>
+            </Border>
+          </Grid>
+
+          <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8" IsVisible="{Binding HasOverview}">
+            <RadioButton Grid.Column="0" Content="Apps" IsChecked="{Binding IsAppsMode}" GroupName="IphoneMode" />
+            <RadioButton Grid.Column="1" Content="Crashes and restarts" Margin="12,0,0,0" GroupName="IphoneMode"
+                         IsChecked="{Binding !IsAppsMode}" />
+            <TextBox Grid.Column="2" Margin="16,0,0,0" Text="{Binding SearchText}" Watermark="Search apps…"
+                     IsVisible="{Binding IsAppsMode}" />
+          </Grid>
+
+          <!-- Apps -->
+          <Grid Grid.Row="4" RowDefinitions="Auto,*">
+            <Grid.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="HasOverview" />
+                <Binding Path="IsAppsMode" />
+              </MultiBinding>
+            </Grid.IsVisible>
+            <TextBlock Grid.Row="0" Text="{Binding AppsSummary}" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
+            <ScrollViewer Grid.Row="1">
+              <ItemsControl ItemsSource="{Binding Apps}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Margin="0,0,12,6" Padding="12,8" CornerRadius="8" Background="#1E1E24">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" Margin="0,0,10,0"
+                                VerticalAlignment="Top" Background="{Binding AvatarBrush}">
+                          <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
+                          <TextBlock>
+                            <Run Text="{Binding Name}" FontWeight="SemiBold" />
+                            <Run Text="  " />
+                            <Run Text="{Binding Id}" FontSize="11" Foreground="#80FFFFFF" />
+                            <Run Text=" " />
+                            <Run Text="{Binding Version}" FontSize="11" Foreground="#80FFFFFF" />
+                          </TextBlock>
+                          <TextBlock Text="{Binding SignerNote}" FontSize="12" Foreground="#FFB74D" TextWrapping="Wrap"
+                                     IsVisible="{Binding IsOutsideAppStore}" />
+                          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !!CanAskFor.Count}">
+                            <TextBlock Text="Can ask for:" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                            <ItemsControl ItemsSource="{Binding CanAskFor}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Margin="0,1,4,1" Padding="7,1" CornerRadius="9" BorderThickness="1" BorderBrush="#FFA726">
+                                    <TextBlock Text="{Binding}" FontSize="11" Foreground="#FFCC80" />
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !!InBackground.Count}">
+                            <TextBlock Text="In background:" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                            <ItemsControl ItemsSource="{Binding InBackground}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Margin="0,1,4,1" Padding="7,1" CornerRadius="9" BorderThickness="1" BorderBrush="#64B5F6">
+                                    <TextBlock Text="{Binding}" FontSize="11" Foreground="#BBDEFB" />
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="12,0,0,0" HorizontalAlignment="Right">
+                          <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold">
+                            <Run Text="{Binding AppSizeText}" />
+                          </TextBlock>
+                          <TextBlock HorizontalAlignment="Right" FontSize="11" Opacity="0.6">
+                            <Run Text="+ data" />
+                            <Run Text="{Binding DataSizeText}" />
+                          </TextBlock>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+
+          <!-- Crashes and restarts -->
+          <Grid Grid.Row="4" RowDefinitions="Auto,*">
+            <Grid.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="HasOverview" />
+                <Binding Path="!IsAppsMode" />
+              </MultiBinding>
+            </Grid.IsVisible>
+            <TextBlock Grid.Row="0" Text="{Binding ReportsSummary}" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
+            <TextBlock Grid.Row="1" Text="Nothing worth a look in the last 30 days." Opacity="0.6"
+                       IsVisible="{Binding !Reports.Count}" />
+            <ScrollViewer Grid.Row="1">
+              <ItemsControl ItemsSource="{Binding Reports}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Margin="0,0,12,6" Padding="12,8" CornerRadius="8" Background="#1E1E24">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                     Foreground="{Binding IsSerious, Converter={StaticResource WarningBrush}}" />
+                          <TextBlock Text="{Binding Explanation}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                          <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                          <TextBlock Text="{Binding LatestText}" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+
+          <views:LoadingOverlay Grid.Row="2" Grid.RowSpan="3" IsVisible="{Binding IsBusy}" Text="Reading the iPhone…" />
         </Grid>
       </TabItem>
 

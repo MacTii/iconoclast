@@ -62,7 +62,9 @@ public sealed partial class AppRowViewModel : ObservableObject
         }
     }
 
-    public IBrush AvatarBrush => new SolidColorBrush(AvatarPalette[StableIndex(PackageName, AvatarPalette.Length)]);
+    public IBrush AvatarBrush => AvatarBrushFor(PackageName);
+
+    public static IBrush AvatarBrushFor(string key) => new SolidColorBrush(AvatarPalette[StableIndex(key, AvatarPalette.Length)]);
 
     private static readonly Color[] AvatarPalette =
     [
