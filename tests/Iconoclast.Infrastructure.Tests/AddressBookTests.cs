@@ -13,16 +13,16 @@ public class AddressBookTests
     {
         PhoneContact[] rows =
         [
-            new("Tom", "+48 602 345 678", "7"),
-            new("Tom", "602345678", "7"),
-            new("Tom", "+48 22 555 01 02", "7"),
-            new("anna", "+48 601 234 567", "3"),
+            new("Tom", "+44 7700 900678", "7"),
+            new("Tom", "07700900678", "7"),
+            new("Tom", "+44 20 7946 0102", "7"),
+            new("anna", "+44 7700 900567", "3"),
         ];
 
         var contacts = AddressBook.Contacts(rows);
 
         Assert.Equal(["anna", "Tom"], contacts.Select(c => c.Name));
-        Assert.Equal(["+48 602 345 678", "+48 22 555 01 02"], contacts[1].Numbers);
+        Assert.Equal(["+44 7700 900678", "+44 20 7946 0102"], contacts[1].Numbers);
     }
 
     [Fact]
@@ -30,12 +30,12 @@ public class AddressBookTests
     {
         SmsMessage[] texts =
         [
-            new("602 345 678", Day, true, "Match tomorrow?"),
-            new("+48602345678", Day.AddHours(1), false, "Sure"),
+            new("07700 900678", Day, true, "Match tomorrow?"),
+            new("+447700900678", Day.AddHours(1), false, "Sure"),
             new("MyBank", Day.AddDays(1), true, "Code 1234"),
         ];
 
-        var threads = AddressBook.Conversations(texts, [new PhoneContact("Tom", "+48 602 345 678")]);
+        var threads = AddressBook.Conversations(texts, [new PhoneContact("Tom", "+44 7700 900678")]);
 
         Assert.Equal(2, threads.Count);
         Assert.Equal("MyBank", threads[0].Address);

@@ -4,12 +4,13 @@
 
 # Iconoclast
 
-**A free, open-source Android manager and debloater driven by ADB.**
+**A free, open-source Android manager and debloater driven by ADB, with a read-only check-up for iPhones.**
 Take back control of a device the manufacturer treats as its own.
 
+[![CI](https://github.com/MacTii/iconoclast/actions/workflows/ci.yml/badge.svg)](https://github.com/MacTii/iconoclast/actions/workflows/ci.yml)
 [![.NET](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Avalonia](https://img.shields.io/badge/UI-Avalonia%2011-884DFF)](https://avaloniaui.net/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-informational)](#)
+[![Platform](https://img.shields.io/badge/platform-Windows-informational)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#-contributing)
 
@@ -110,6 +111,7 @@ Take back control of a device the manufacturer treats as its own.
 - [Architecture](#architecture)
 - [Roadmap](#roadmap)
 - [Safety](#safety)
+- [Privacy](#privacy)
 - [Contributing](#-contributing)
 - [Credits](#credits)
 - [License](#license)
@@ -124,7 +126,7 @@ Existing tools are either closed and Windows-only (ADB AppControl — the better
 | Debloat with risk rating       |     ✅      |       ✅        |   ✅    |
 | Full change log + undo         |     ✅      |       ⚠️        |   ⚠️    |
 | Battery/storage diagnostics    |     ✅      |       ✅        |   ❌    |
-| Cross-platform (Win/Lin/Mac)   | ✅ (planned)|       ❌        |   ✅    |
+| Linux / macOS                  |  planned   |       ❌        |   ✅    |
 | iPhone diagnostics (read-only) |     ✅      |       ❌        |   ❌    |
 
 ## Features
@@ -216,7 +218,8 @@ src/
                              APK reader (manifest + resources.arsc, SkiaSharp icon renderer)
   Iconoclast.App              UI: Avalonia + MVVM (CommunityToolkit.Mvvm)
 tests/
-  Iconoclast.Infrastructure.Tests   tests for the device output parsers and shell quoting
+  Iconoclast.Infrastructure.Tests   parsers for adb and iPhone output, the change log and undo,
+                                    scam-text and contact checks, safe downloads
 ```
 
 Invariants:
@@ -260,6 +263,10 @@ Invariants:
 - [x] One change history per phone over USB and Wi-Fi
 - [x] Wi-Fi without the first USB connection (Android 11+ pairing code) and automatic reconnect
 - [x] iPhone diagnostics via `pymobiledevice3`: battery health, storage, apps, crashes and restarts
+- [x] iPhone support set up in one click, without iTunes or Apple Devices
+- [x] scrcpy downloaded on demand, with updates offered for the tools Iconoclast installed
+- [ ] Linux and macOS builds
+- [ ] iPhones over Wi-Fi
 
 ## Safety
 
@@ -269,7 +276,13 @@ Debloating can break phone features if you remove the wrong package (e.g. SMS, b
 - packages carry a **risk rating**, and critical system ones are marked `Do not remove`,
 - uninstalling affects **user 0 only** (`-k`), so it can be undone without a reset.
 
+iPhones are only read, never changed.
+
 Use at your own risk. Back up before larger changes.
+
+## Privacy
+
+Iconoclast has no account, telemetry or analytics. Everything it reads from a phone stays on your PC, and the scam-text and contact checks run locally. It goes online only when you click a download: adb from Google, scrcpy from its GitHub releases, and for iPhones a Python package from NuGet, pymobiledevice3 from PyPI and Apple's driver from apple.com. Each is pinned to a version and checked against a hash or Apple's signature where the publisher provides one.
 
 ## 🤝 Contributing
 
@@ -281,6 +294,11 @@ The bundled package risk database (`src/Iconoclast.Infrastructure/Catalog/uad_li
 [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)
 (UAD-ng) project — slimmed to package → removal/description. Huge thanks to the UAD-ng community for maintaining it.
 
+Iconoclast also stands on:
+
+- [AdvancedSharpAdbClient](https://github.com/SharpAdb/AdvancedSharpAdbClient) and [Avalonia](https://avaloniaui.net/), bundled,
+- [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0) and [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) (GPL-3.0), downloaded on request and run as separate programs, not bundled.
+
 ## License
 
 Iconoclast's own code is [MIT](LICENSE). The bundled UAD-ng package list is distributed under **GPL-3.0** by its
@@ -289,4 +307,4 @@ review GPL-3.0 compatibility for your use.
 
 ---
 
-<sub>The name `Iconoclast` is free on GitHub/NuGet/Flathub/winget, but a live EU trademark "ICONOCLAST" (EUIPO 010052306) exists — before commercializing, verify the classes in EUIPO eSearch / USPTO TSDR. "Android" is a trademark of Google; this project is not affiliated with Google or the Android Open Source Project.</sub>
+<sub>Android is a trademark of Google LLC; iPhone and iOS are trademarks of Apple Inc. Iconoclast is not affiliated with or endorsed by Google, Apple, or any phone manufacturer.</sub>

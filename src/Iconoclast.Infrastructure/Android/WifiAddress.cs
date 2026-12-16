@@ -30,7 +30,8 @@ internal static partial class WifiAddress
     public static string? FindConnectService(string mdnsOutput, string host) =>
         mdnsOutput.Split('\n')
             .Where(line => line.Contains("_adb-tls-connect", StringComparison.Ordinal))
-            .Select(line => line.Split((char[])['\t', ' '], StringSplitOptions.RemoveEmptyEntries).LastOrDefault())
+            // adb on Windows ends lines with \r\n; splitting on \r too keeps it off the port.
+            .Select(line => line.Split((char[])['\t', ' ', '\r'], StringSplitOptions.RemoveEmptyEntries).LastOrDefault())
             .FirstOrDefault(endpoint => endpoint is not null && endpoint.StartsWith(host + ":", StringComparison.Ordinal));
 
     [GeneratedRegex(@"^(?<host>[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:(?<port>\d{1,5}))?$")]

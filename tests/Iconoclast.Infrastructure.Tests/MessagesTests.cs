@@ -14,7 +14,7 @@ public class MessagesTests
     public void ParseContentRows_KeepsCommasAndLineBreaksInTheLastField()
     {
         var output = """
-            Row: 0 address=+48600100200, date=1764590400000, type=1, body=Hi, are you there?
+            Row: 0 address=+447700900200, date=1764590400000, type=1, body=Hi, are you there?
             Second line, still the body
             Row: 1 address=7255, date=1764590500000, type=2, body=NULL
             """;
@@ -47,17 +47,17 @@ public class MessagesTests
         SmsMessage[] texts =
         [
             new("+447700900123", When, true, "Your parcel is waiting, pay the fee: bit.ly/abc"),
-            new("+48512000111", When, true, "New number, photos at www.photo-share.site/k"),
-            new("+48 600 100 200", When, true, "Recipe: www.example.com/soup"),
+            new("+447700900512", When, true, "New number, photos at www.photo-share.site/k"),
+            new("+44 7700 900200", When, true, "Recipe: www.example.com/soup"),
             new("MyBank", When, true, "Your code is 482913.")
         ];
-        PhoneContact[] contacts = [new("Mum", "600100200")];
+        PhoneContact[] contacts = [new("Mum", "07700900200")];
 
         var findings = MessageAnalyzer.Analyze(texts, contacts);
 
         Assert.Equal(2, findings.Count);
         Assert.Equal(("+447700900123", FindingSeverity.High), (findings[0].Subject, findings[0].Severity));
-        Assert.Equal(("+48512000111", FindingSeverity.Medium), (findings[1].Subject, findings[1].Severity));
+        Assert.Equal(("+447700900512", FindingSeverity.Medium), (findings[1].Subject, findings[1].Severity));
     }
 
     [Fact]
@@ -76,13 +76,13 @@ public class MessagesTests
     {
         PhoneContact[] contacts =
         [
-            new("Anna", "+48 601 234 567", "1"),
-            new("Anna (work)", "601234567", "2"),
-            new("Tom", "+48 602 345 678", "3"),
-            new("Tom", "602-345-678", "3"),
+            new("Anna", "+44 7700 900567", "1"),
+            new("Anna (work)", "07700900567", "2"),
+            new("Tom", "+44 7700 900678", "3"),
+            new("Tom", "07700-900-678", "3"),
             new("Quiz line", "701 234 567"),
             new("Sat phone", "+882 1612 3456"),
-            new("Dentist", "+48 22 123 45 67")
+            new("Dentist", "+44 20 7946 0123")
         ];
 
         var findings = MessageAnalyzer.Analyze([], contacts);
@@ -99,9 +99,9 @@ public class MessagesTests
     {
         var vcard = MessageExport.ToVCard(
         [
-            new("Smith, John", "+48 600 100 200", "7"),
-            new("Smith, John", "600-100-200", "7"),
-            new("Smith, John", "+48 22 123 45 67", "7")
+            new("Smith, John", "+44 7700 900200", "7"),
+            new("Smith, John", "07700-900-200", "7"),
+            new("Smith, John", "+44 20 7946 0123", "7")
         ]);
 
         Assert.Equal(1, vcard.Split("BEGIN:VCARD").Length - 1);
@@ -112,9 +112,9 @@ public class MessagesTests
     [Fact]
     public void ToCsv_QuotesFieldsAndDefusesFormulas()
     {
-        var csv = MessageExport.ToCsv([new("+48600100200", When, true, "=HYPERLINK(\"x\")")]);
+        var csv = MessageExport.ToCsv([new("+447700900200", When, true, "=HYPERLINK(\"x\")")]);
 
-        Assert.Contains("\"+48600100200\"", csv, StringComparison.Ordinal);
+        Assert.Contains("\"+447700900200\"", csv, StringComparison.Ordinal);
         Assert.Contains("\"'=HYPERLINK(\"\"x\"\")\"", csv, StringComparison.Ordinal);
     }
 }

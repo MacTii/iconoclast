@@ -17,7 +17,7 @@ public static class ContactImport
             .ToList();
     }
 
-    // The name a number is saved under, matched however it was written (+48 600…, 600-…).
+    // The name a number is saved under, matched however it was written (+44 7700…, 07700-…).
     public static string? OwnerOf(IEnumerable<PhoneContact> contacts, string number)
     {
         var key = PhoneNumbers.Key(number);

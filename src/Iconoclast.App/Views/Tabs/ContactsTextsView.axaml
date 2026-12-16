@@ -153,7 +153,7 @@
       <Border IsVisible="{Binding IsAddFormOpen}" Background="#26272F" CornerRadius="6" Padding="12">
         <Grid ColumnDefinitions="*,*,Auto,Auto">
           <TextBox Text="{Binding NewName}" Watermark="Name" Margin="0,0,8,0" />
-          <TextBox Grid.Column="1" Text="{Binding NewNumber}" Watermark="Phone number, e.g. +48 600 100 200" Margin="0,0,8,0" />
+          <TextBox Grid.Column="1" Text="{Binding NewNumber}" Watermark="Phone number, e.g. +44 7700 900200" Margin="0,0,8,0" />
           <Button Grid.Column="2" Content="Save to phone" Classes="accent" Margin="0,0,8,0"
                   Command="{Binding $parent[TabItem].DataContext.SaveNewContactCommand}" />
           <Button Grid.Column="3" Content="Cancel" Command="{Binding ToggleAddFormCommand}" />

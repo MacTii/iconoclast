@@ -17,10 +17,10 @@ public class WifiAddressTests
         Assert.Equal(expected, WifiAddress.Normalize(text, defaultPort));
 
     [Theory]
-    [InlineData("connected to 192.168.0.102:5555", true)]
-    [InlineData("already connected to 192.168.0.102:5555", true)]
-    [InlineData("failed to connect to '192.168.0.102:5555': Connection refused", false)]
-    [InlineData("cannot connect to 192.168.0.102:5555: Próba połączenia nie powiodła się (10060)", false)]
+    [InlineData("connected to 192.168.1.50:5555", true)]
+    [InlineData("already connected to 192.168.1.50:5555", true)]
+    [InlineData("failed to connect to '192.168.1.50:5555': Connection refused", false)]
+    [InlineData("cannot connect to 192.168.1.50:5555: Próba połączenia nie powiodła się (10060)", false)]
     public void IsConnected_ReadsAdbsStatusLine(string output, bool expected) =>
         Assert.Equal(expected, WifiAddress.IsConnected(output));
 
@@ -29,12 +29,13 @@ public class WifiAddressTests
     {
         const string output = """
             List of discovered mdns services
-            adb-R5CW50TFKGM-abc123	_adb-tls-pairing._tcp	192.168.0.102:37099
-            adb-R5CW50TFKGM-abc123	_adb-tls-connect._tcp	192.168.0.102:41523
+            adb-RZ8T0000DEMO-abc123	_adb-tls-pairing._tcp	192.168.1.50:37099
+            adb-RZ8T0000DEMO-abc123	_adb-tls-connect._tcp	192.168.1.50:41523
             adb-OTHER-def456	_adb-tls-connect._tcp	192.168.0.110:39001
             """;
 
-        Assert.Equal("192.168.0.102:41523", WifiAddress.FindConnectService(output, "192.168.0.102"));
+        Assert.Equal("192.168.1.50:41523", WifiAddress.FindConnectService(output, "192.168.1.50"));
         Assert.Null(WifiAddress.FindConnectService(output, "192.168.0.7"));
+        Assert.Equal("192.168.1.50:41523", WifiAddress.FindConnectService(output.ReplaceLineEndings("\r\n"), "192.168.1.50"));
     }
 }

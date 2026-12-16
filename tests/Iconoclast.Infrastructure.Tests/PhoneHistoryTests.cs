@@ -14,7 +14,7 @@ namespace Iconoclast.Infrastructure.Tests;
 // One phone reached over USB and then over Wi-Fi has two adb serials but must keep one history.
 public class PhoneHistoryTests
 {
-    private const string Usb = "R5CW50TFKGM";
+    private const string Usb = "RZ8T0000DEMO";
     private const string Wifi = "192.168.0.5:5555";
 
     // The demo phone, but reporting the same hardware serial on both connections.

@@ -388,19 +388,19 @@ internal sealed class DemoDeviceService : IDeviceService
         [
             new("+447700900123", now.AddHours(-3), true,
                 "Your parcel could not be delivered. Pay the 1.99 redelivery fee within 24h: bit.ly/3pkgFee"),
-            new("+48511222333", now.AddDays(-1), true,
+            new("+447700900511", now.AddDays(-1), true,
                 "Your bank account will be suspended today. Confirm your details at secure-bank-login.top"),
-            new("+48512000111", now.AddDays(-2), true,
+            new("+447700900512", now.AddDays(-2), true,
                 "Hi, it's Kate, this is my new number. Photos from the weekend: www.photo-share.site/k7"),
-            new("+48600100200", now.AddDays(-2).AddHours(4), true, "Dinner at 6? Recipe: www.example.com/soup"),
+            new("+447700900200", now.AddDays(-2).AddHours(4), true, "Dinner at 6? Recipe: www.example.com/soup"),
             new("MyBank", now.AddDays(-4), true, "Your one-time code is 482913. Never share it with anyone."),
             new("7255", now.AddDays(-9), false, "YES"),
             new("7255", now.AddDays(-16), false, "YES"),
-            new("+48600100200", now.AddDays(-3), false, "See you on Sunday!"),
-            new("+48600100200", now.AddDays(-2).AddHours(5), false, "Yes, we'll be there. Should I bring anything?"),
-            new("+48600100200", now.AddDays(-2).AddHours(6), true, "Just yourselves :)"),
-            new("602 345 678", now.AddHours(-26), true, "Are we still on for the match tomorrow?"),
-            new("+48602345678", now.AddHours(-25), false, "Sure, 7pm at the usual place.")
+            new("+447700900200", now.AddDays(-3), false, "See you on Sunday!"),
+            new("+447700900200", now.AddDays(-2).AddHours(5), false, "Yes, we'll be there. Should I bring anything?"),
+            new("+447700900200", now.AddDays(-2).AddHours(6), true, "Just yourselves :)"),
+            new("07700 900678", now.AddHours(-26), true, "Are we still on for the match tomorrow?"),
+            new("+447700900678", now.AddHours(-25), false, "Sure, 7pm at the usual place.")
         ];
         return Task.FromResult<IReadOnlyList<SmsMessage>?>(texts);
     }
@@ -426,12 +426,12 @@ internal sealed class DemoDeviceService : IDeviceService
     {
         List<PhoneContact> contacts =
         [
-            new("Mum", "+48 600 100 200"),
-            new("Anna Nowak", "+48 601 234 567"),
-            new("Anna (work)", "601 234 567"),
-            new("Tom", "+48 602 345 678"),
-            new("Tom", "602345678"),
-            new("Dentist", "+48 22 123 45 67"),
+            new("Mum", "+44 7700 900200"),
+            new("Anna Nowak", "+44 7700 900567"),
+            new("Anna (work)", "07700 900567"),
+            new("Tom", "+44 7700 900678"),
+            new("Tom", "07700900678"),
+            new("Dentist", "+44 20 7946 0123"),
             new("Sailing club sat phone", "+882 1612 3456")
         ];
         foreach (var (id, added) in _addedContacts)

@@ -178,7 +178,7 @@ public sealed partial class MessageBrowserViewModel : ObservableObject
     {
         var query = SearchText.Trim();
         var digits = new string(query.Where(char.IsAsciiDigit).ToArray());
-        // A few digits are enough to find a number however it was saved ("600 100" finds "+48600100200").
+        // A few digits are enough to find a number however it was saved ("900 200" finds "+447700900200").
         bool Matches(string text) =>
             query.Length == 0
             || text.Contains(query, StringComparison.CurrentCultureIgnoreCase)

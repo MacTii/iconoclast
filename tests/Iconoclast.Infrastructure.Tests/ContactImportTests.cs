@@ -16,15 +16,15 @@ public class ContactImportTests
     {
         var exported = MessageExport.ToVCard(
         [
-            new PhoneContact("Anna; Nowak, Jr", "+48 600 100 200", "1"),
-            new PhoneContact("Anna; Nowak, Jr", "601 300 400", "1")
+            new PhoneContact("Anna; Nowak, Jr", "+44 7700 900200", "1"),
+            new PhoneContact("Anna; Nowak, Jr", "07700 900400", "1")
         ]);
 
         var read = ContactImport.ReadVCard(exported);
 
         Assert.Equal(2, read.Count);
         Assert.All(read, c => Assert.Equal("Anna; Nowak, Jr", c.Name));
-        Assert.Equal(["+48 600 100 200", "601 300 400"], read.Select(c => c.Number));
+        Assert.Equal(["+44 7700 900200", "07700 900400"], read.Select(c => c.Number));
     }
 
     [Fact]
@@ -33,16 +33,16 @@ public class ContactImportTests
         const string card = "BEGIN:VCARD\r\nVERSION:2.1\r\n"
             + "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C5=81ukasz;Zi=C4=99ba=\r\n;;;\r\n"
             + "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C5=81ukasz Zi=C4=99ba\r\n"
-            + "TEL;CELL;PREF:+48 500\r\n 600 700\r\n"
+            + "TEL;CELL;PREF:+44 7700\r\n 900 701\r\n"
             + "END:VCARD\r\n"
-            + "BEGIN:VCARD\r\nVERSION:4.0\r\nN:Kowal;Ewa;;;\r\nTEL;VALUE=uri:tel:+48-501-000-000\r\nEND:VCARD\r\n"
+            + "BEGIN:VCARD\r\nVERSION:4.0\r\nN:Kowal;Ewa;;;\r\nTEL;VALUE=uri:tel:+44-7700-900-702\r\nEND:VCARD\r\n"
             + "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:No number\r\nEND:VCARD\r\n";
 
         var read = ContactImport.ReadVCard(card);
 
         Assert.Equal(2, read.Count);
-        Assert.Equal(("Łukasz Zięba", "+48 500600 700"), (read[0].Name, read[0].Number));
-        Assert.Equal(("Ewa Kowal", "+48-501-000-000"), (read[1].Name, read[1].Number));
+        Assert.Equal(("Łukasz Zięba", "+44 7700900 701"), (read[0].Name, read[0].Number));
+        Assert.Equal(("Ewa Kowal", "+44-7700-900-702"), (read[1].Name, read[1].Number));
     }
 
     [Fact]
@@ -50,18 +50,18 @@ public class ContactImportTests
     {
         IReadOnlyList<PhoneContact> source =
         [
-            new("Anna", "+48 600 100 200", "1"),
-            new("Bartek", "700 800 900", "2"),
-            new("Bartek", "+48 701 000 000", "2")
+            new("Anna", "+44 7700 900200", "1"),
+            new("Bartek", "07700 900800", "2"),
+            new("Bartek", "+44 7700 900801", "2")
         ];
-        IReadOnlyList<PhoneContact> target = [new("Ania (work)", "600100200", "9")];
+        IReadOnlyList<PhoneContact> target = [new("Ania (work)", "07700900200", "9")];
 
         var missing = ContactImport.MissingOn(source, target);
 
         var bartek = Assert.Single(missing);
         Assert.Equal("Bartek", bartek.Name);
         Assert.Equal(2, bartek.Numbers.Count);
-        Assert.Equal("Ania (work)", ContactImport.OwnerOf(target, "+48 600-100-200"));
+        Assert.Equal("Ania (work)", ContactImport.OwnerOf(target, "+44 7700-900-200"));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class ContactImportTests
             var before = (await manager.GetContactsAsync("demo-1"))!.Count;
 
             var record = await manager.AddContactsAsync("demo-1",
-                [new NewContact("Test One", ["+48 600 000 001"]), new NewContact("Test Two", ["+48 600 000 002", "601 000 002"])]);
+                [new NewContact("Test One", ["+44 7700 900001"]), new NewContact("Test Two", ["+44 7700 900002", "07700 900003"])]);
 
             Assert.True(record.Succeeded);
             Assert.Equal("2 contacts", record.PackageName);
