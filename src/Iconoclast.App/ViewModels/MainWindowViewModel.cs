@@ -202,6 +202,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // An iPhone fills the Dashboard and Apps views; the other tabs need adb and are hidden for it.
     public bool IsIphone => SelectedDevice?.IsIphone == true;
     public bool IsAndroidView => !IsIphone;
+    public bool HasAndroidPhone => SelectedDevice is { IsIphone: false };
 
     // Details are read-only and per row, so they load outside the device-operation queue:
     // moving the highlight should never wait behind a long batch action.
@@ -449,6 +450,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         NotifyDeviceListChanged();
         OnPropertyChanged(nameof(IsIphone));
         OnPropertyChanged(nameof(IsAndroidView));
+        OnPropertyChanged(nameof(HasAndroidPhone));
         if (value is { IsIphone: true } iphone)
         {
             // The tab in view may be one an iPhone does not have.

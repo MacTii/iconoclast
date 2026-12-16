@@ -31,13 +31,13 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <StackPanel Grid.Column="0">
           <TextBlock Text="Iconoclast" FontSize="22" FontWeight="Bold" />
-          <TextBlock Text="Android debloater · every change is reversible"
+          <TextBlock Text="Android debloater and iPhone check-up · every change is reversible"
                      Opacity="0.65" FontSize="12" />
         </StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
           <TextBlock Text="{Binding DeviceSpec}" FontWeight="SemiBold" FontSize="13"
                      HorizontalAlignment="Right" />
-          <TextBlock Opacity="0.6" FontSize="12" HorizontalAlignment="Right" IsVisible="{Binding IsAndroidView}">
+          <TextBlock Opacity="0.6" FontSize="12" HorizontalAlignment="Right" IsVisible="{Binding HasAndroidPhone}">
             <Run Text="Packages:" />
             <Run Text="{Binding PackageCount}" FontWeight="SemiBold" />
           </TextBlock>
@@ -66,8 +66,7 @@
       <!-- Stands in for the drop-down while there is nothing to pick from. -->
       <Border Grid.Column="1" IsVisible="{Binding ShowNoPhone}" BorderThickness="1" BorderBrush="#3A3B46"
               CornerRadius="4" Padding="10,0" MinHeight="32">
-        <TextBlock Text="No phone connected. Plug in an Android phone with USB debugging on, or an unlocked iPhone, then click Refresh."
-                   VerticalAlignment="Center" Opacity="0.6" />
+        <TextBlock Text="No phone connected" VerticalAlignment="Center" Opacity="0.6" />
       </Border>
       <!-- adb is Google's, with its own terms, so it is fetched on request instead of shipped. -->
       <Border Grid.Column="1" IsVisible="{Binding IsAdbMissing}" BorderThickness="1" BorderBrush="#C88A2E"
@@ -89,7 +88,7 @@
       </Border>
       <Button Grid.Column="2" Content="Refresh" Margin="8,0,0,0" Command="{Binding RefreshDevicesCommand}"
               ToolTip.Tip="Scan for connected phones again and reload the app list." />
-      <Button Grid.Column="3" Content="{Binding WifiButtonText}" Margin="8,0,0,0" Command="{Binding ToggleWifiCommand}" IsEnabled="{Binding IsAndroidView}"
+      <Button Grid.Column="3" Content="{Binding WifiButtonText}" Margin="8,0,0,0" Command="{Binding ToggleWifiCommand}" IsEnabled="{Binding HasAndroidPhone}"
               ToolTip.Tip="Switch the selected phone to wireless debugging so the USB cable can be unplugged. Connect over USB once first." />
       <Button Grid.Column="4" Content="Connect by IP…" Margin="8,0,0,0"
               ToolTip.Tip="Reach a phone over Wi-Fi by its address, or pair one without a cable (Android 11 and newer).">
@@ -116,7 +115,7 @@
           </Flyout>
         </Button.Flyout>
       </Button>
-      <Button Grid.Column="5" Content="Undo last change" Margin="8,0,0,0" Command="{Binding UndoLastCommand}" IsEnabled="{Binding IsAndroidView}"
+      <Button Grid.Column="5" Content="Undo last change" Margin="8,0,0,0" Command="{Binding UndoLastCommand}" IsEnabled="{Binding HasAndroidPhone}"
               ToolTip.Tip="Restores the state from before the last operation on this device." />
     </Grid>
 
@@ -253,7 +252,7 @@
                           BorderBrush="#30303A" BorderThickness="2" Opacity="0.6" />
                   <StackPanel VerticalAlignment="Center" Spacing="6">
                     <TextBlock Text="No phone connected" FontSize="20" FontWeight="Bold" Opacity="0.85" />
-                    <TextBlock Text="Enable USB debugging and click Refresh to scan."
+                    <TextBlock Text="Plug in an Android phone with USB debugging on, or an unlocked iPhone, then click Refresh."
                                Opacity="0.55" FontSize="13" />
                   </StackPanel>
                 </StackPanel>
@@ -281,7 +280,7 @@
 
             <!-- Live gauges. Same 3-column geometry as the spec cards below so the columns line up:
                  the panel's -12 right margin cancels the last card's 12 right gutter, flush to the edge. -->
-            <UniformGrid Columns="3" Margin="0,0,-12,0">
+            <UniformGrid Columns="3" Margin="0,0,-12,0" IsVisible="{Binding HasDevice}">
               <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
                 <StackPanel Spacing="8">
                   <Grid>
