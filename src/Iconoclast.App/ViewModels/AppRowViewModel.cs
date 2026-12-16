@@ -100,6 +100,7 @@ public sealed partial class AppRowViewModel : ObservableObject
         AppState.Disabled => "Disabled",
         AppState.UninstalledForUser => "Uninstalled (restorable)",
         AppState.ApkMissing => "APK missing",
+        AppState.Sleeping => "Sleeping",
         _ => "—"
     };
 

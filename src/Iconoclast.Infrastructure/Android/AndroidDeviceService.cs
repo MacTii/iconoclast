@@ -61,6 +61,12 @@ internal sealed class AndroidDeviceService : IDeviceService
         var system = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -s", ct));
         var disabled = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -d", ct));
         var known = AndroidOutputParser.ParsePackageNames(await _adb.ShellAsync(serial, "pm list packages -u", ct));
+        // pm has no filter for "disabled until used", so it is read from the package dump, which
+        // takes a second or more; skipped when nothing is disabled anyway.
+        HashSet<string> sleeping = disabled.Count == 0
+            ? []
+            : AndroidOutputParser.ParseDisabledUntilUsed(await _adb.ShellAsync(serial,
+                "dumpsys package packages | grep -E '^  Package \\[|^    User 0: .* enabled=4'", ct));
 
         var apps = new List<InstalledApp>();
         foreach (var pkg in known)
@@ -69,7 +75,9 @@ internal sealed class AndroidDeviceService : IDeviceService
             // `pm list packages` also leaves out packages whose APK is unreadable, so "not listed"
             // only means "uninstalled for the user" when the APK is still there to restore from.
             var state = installed.Contains(pkg)
-                ? disabled.Contains(pkg) ? AppState.Disabled : AppState.Enabled
+                ? sleeping.Contains(pkg) ? AppState.Sleeping
+                : disabled.Contains(pkg) ? AppState.Disabled
+                : AppState.Enabled
                 : apkPath is null ? AppState.ApkMissing : AppState.UninstalledForUser;
 
             apps.Add(new InstalledApp

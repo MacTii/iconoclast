@@ -694,6 +694,22 @@ internal static partial class AndroidOutputParser
             .Select(line => line["package:".Length..])
             .ToList();
 
+    // From the package dump filtered to "  Package [name] (hash):" headers and the user-0 lines
+    // that say "enabled=4" (disabled until used): each such line belongs to the header above it.
+    public static HashSet<string> ParseDisabledUntilUsed(string output)
+    {
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        string? current = null;
+        foreach (var line in Lines(output))
+        {
+            if (line.StartsWith("Package [", StringComparison.Ordinal) && line.IndexOf(']') is > 9 and var end)
+                current = line[9..end];
+            else if (current is not null && line.StartsWith("User 0:", StringComparison.Ordinal) && line.Contains(" enabled=4 "))
+                result.Add(current);
+        }
+        return result;
+    }
+
     // From "pm list packages -i <filter>": "package:<name>  installer=<store or null>" per match.
     // The filter is a substring, so the exact package has to be picked out of the lines.
     public static string? ParseInstaller(string output, string package) =>

@@ -21,7 +21,7 @@ public static class SecurityAnalyzer
         AddDeviceFindings(snapshot, today, findings);
 
         var userApps = apps
-            .Where(a => a.Type == AppType.User && a.State is AppState.Enabled or AppState.Disabled)
+            .Where(a => a.Type == AppType.User && a.State is AppState.Enabled or AppState.Disabled or AppState.Sleeping)
             .Select(a => a.PackageName);
         foreach (var package in userApps)
             AddAppFindings(snapshot, package, findings);

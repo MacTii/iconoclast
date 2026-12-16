@@ -171,6 +171,21 @@ public class PackageDumpParserTests
         Assert.Equal(["/data/app/x/base.apk", "/data/app/x/split_config.xxhdpi.apk"], paths);
     }
 
+    [Fact]
+    public void ParseDisabledUntilUsed_TiesEachStateLineToThePackageAboveIt()
+    {
+        const string output = """
+              Package [com.example.sleeping] (16a5e21):
+                User 0: ceDataInode=1 installed=true hidden=false stopped=true enabled=4 instant=false
+              Package [com.example.awake] (55bca21):
+              Package [com.example.also.sleeping] (fede1a3):
+                User 0: ceDataInode=2 installed=true hidden=false stopped=true enabled=4 instant=false
+            """;
+
+        Assert.Equal(["com.example.also.sleeping", "com.example.sleeping"],
+            AndroidOutputParser.ParseDisabledUntilUsed(output).Order());
+    }
+
     [Theory]
     [InlineData("com.example.app", "com.android.vending")]
     [InlineData("com.example.app.beta", null)]
