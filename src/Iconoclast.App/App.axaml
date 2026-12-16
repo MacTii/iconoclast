@@ -8,7 +8,13 @@
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <!-- Fluent takes the accent from Windows by default; a red system accent turned every
+         progress bar into a warning. The app's own blue keeps the meaning of colours fixed. -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FF0078D7" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
 
     <!-- The white frame on a clicked grid row is the focused cell's FocusVisual (white and dark
