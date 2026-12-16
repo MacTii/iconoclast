@@ -45,6 +45,38 @@ public class BatteryUseTests
         Assert.Equal(1_010_005, usage.Consumers[2].Uid);
     }
 
+    // Shape of a Samsung A54 on Android 16, numbers made up.
+    private const string BatteryStatsAndroid16 = """
+          Estimated power use (mAh):
+            Capacity: 5000, Rated: 4905, Typical: 5000, Computed drain: 900, actual drain: 900
+            Global
+            screen: 300 apps: 300
+            cpu: 400 apps: 390 duration: 6h 4m 23s 5ms
+            phone: 125 apps: 0
+              (on battery, screen on)
+              screen: 300 apps: 300
+              cpu: 250 apps: 245 duration: 3h 0m 0s 0ms
+            (not on battery, screen off/doze)
+            cpu: 50 apps: 50 duration: 1h 0m 0s 0ms
+        UID u0a513: 690 fg: 483 (3h 39m 14s 165ms) bg: 207 (6m 52s 228ms)
+            screen=300 cpu=390 cpu:fg=169 wakelock=12.5 (2h 3m 1s 506ms)
+            (on battery, screen on) screen=300 cpu=200
+
+        Proc touch_boost:
+        """;
+
+    [Fact]
+    public void ParseBatteryStats_Android16_CountsOnlyTotalsAndTheHardwareShareNotInApps()
+    {
+        var usage = AndroidOutputParser.ParseBatteryStats(BatteryStatsAndroid16);
+
+        Assert.Equal((5000, 900.0), (usage.CapacityMah!.Value, usage.ComputedDrainMah!.Value));
+        Assert.Equal(["cpu", "phone", "UID u0a513"], usage.Consumers.Select(c => c.Name));
+        Assert.Equal([10.0, 125.0, 690.0], usage.Consumers.Select(c => c.MilliampHours));
+        Assert.Equal(new Dictionary<string, double> { ["screen"] = 300, ["cpu"] = 390, ["wakelock"] = 12.5 },
+            usage.Consumers[2].Breakdown);
+    }
+
     [Theory]
     [InlineData("1000", 1000)]
     [InlineData("u0a173", 10173)]

@@ -64,9 +64,10 @@ public static class BatteryAnalyzer
 
         // Wake locks keep the CPU running with the screen off; a large share of an app's use
         // spent on them is the classic sign of background drain.
-        if (parts.GetValueOrDefault("wake") is var wake && wake >= 1 && wake / mah >= 0.3)
+        // Android 12+ names the parts "wakelock" and "gnss" instead of "wake" and "gps".
+        if (parts.GetValueOrDefault("wake") + parts.GetValueOrDefault("wakelock") is var wake && wake >= 1 && wake / mah >= 0.3)
             notes.Add("Keeps the phone awake in the background");
-        if (parts.GetValueOrDefault("gps") is var gps && gps >= 1 && gps / mah >= 0.3)
+        if (parts.GetValueOrDefault("gps") + parts.GetValueOrDefault("gnss") is var gps && gps >= 1 && gps / mah >= 0.3)
             notes.Add("Much of it is GPS use");
         if (parts.GetValueOrDefault("radio") + parts.GetValueOrDefault("mobile_radio") is var radio && radio >= 1 && radio / mah >= 0.3)
             notes.Add("Much of it is mobile data");

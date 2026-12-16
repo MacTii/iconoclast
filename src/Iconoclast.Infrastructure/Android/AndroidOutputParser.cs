@@ -102,9 +102,23 @@ internal static partial class AndroidOutputParser
         var consumers = new List<PowerConsumer>();
 
         var inPowerBlock = false;
+        var inStateBreakdown = false;
+        Dictionary<string, double>? lastAppParts = null;
         foreach (var raw in lines)
         {
             var line = raw.Trim();
+            // Android 12+ repeats the global figures per state ("(on battery, screen on)" …) under the
+            // totals, and again inside each app; only the totals are read, or everything counts twice.
+            if (inPowerBlock && line.StartsWith('('))
+            {
+                inStateBreakdown = true;
+                continue;
+            }
+            if (line.Length == 0 || line.StartsWith("UID ", StringComparison.OrdinalIgnoreCase))
+                inStateBreakdown = false;
+            else if (inStateBreakdown)
+                continue;
+
             if (line.StartsWith("Time on battery screen off:", StringComparison.Ordinal))
                 screenOff = ParseDuration(line["Time on battery screen off:".Length..]);
             else if (line.StartsWith("Time on battery:", StringComparison.Ordinal))
@@ -126,11 +140,26 @@ internal static partial class AndroidOutputParser
                 if (name.StartsWith("uid ", StringComparison.OrdinalIgnoreCase) && uid is null)
                     continue;
 
+                // Android 12+ "screen: 739 apps: 739": the apps' share is already in their own lines,
+                // so only the rest belongs to the hardware itself.
+                if (uid is null && AppsSharePattern().Match(line) is { Success: true } share &&
+                    ParseInvariant(share.Groups["apps"].Value) is { } apps)
+                {
+                    mah -= apps;
+                    if (mah <= 0)
+                        continue;
+                }
+
                 var parts = new Dictionary<string, double>(StringComparer.Ordinal);
-                foreach (Match part in PowerPartPattern().Matches(m.Groups["parts"].Value))
-                    if (ParseInvariant(part.Groups["value"].Value) is { } value)
-                        parts[part.Groups["key"].Value] = value;
+                AddParts(parts, m.Groups["parts"].Value);
                 consumers.Add(new PowerConsumer(name, uid, mah, parts));
+                lastAppParts = uid is null ? null : parts;
+            }
+            // Android 12+ gives an app's breakdown on the line below it: "screen=423 cpu=222 cpu:fg=169 …".
+            else if (inPowerBlock && lastAppParts is not null && BreakdownLinePattern().IsMatch(line))
+            {
+                AddParts(lastAppParts, line);
+                lastAppParts = null;
             }
         }
 
@@ -142,6 +171,13 @@ internal static partial class AndroidOutputParser
             ComputedDrainMah = drain,
             Consumers = consumers
         };
+    }
+
+    private static void AddParts(Dictionary<string, double> parts, string text)
+    {
+        foreach (Match part in PowerPartPattern().Matches(text))
+            if (ParseInvariant(part.Groups["value"].Value) is { } value)
+                parts[part.Groups["key"].Value] = value;
     }
 
     // "u0a173" is app 173 of user 0 (uid 10173), "u10a5" the same for user 10 and "u0i5" an
@@ -202,13 +238,21 @@ internal static partial class AndroidOutputParser
     private static double? ParseInvariant(string text) =>
         double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
 
-    [GeneratedRegex(@"Capacity:\s*(?<cap>\d+),\s*Computed drain:\s*(?<drain>[0-9.]+)")]
+    // Android 16 puts "Rated: …, Typical: …" between the capacity and the computed drain.
+    [GeneratedRegex(@"Capacity:\s*(?<cap>\d+),.*?Computed drain:\s*(?<drain>[0-9.]+)")]
     private static partial Regex CapacityPattern();
 
     [GeneratedRegex(@"^(?<name>[A-Za-z][A-Za-z0-9 ]*?):\s+(?<mah>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)(?:[^(]*\((?<parts>[^)]*)\))?")]
     private static partial Regex PowerLinePattern();
 
-    [GeneratedRegex(@"(?<key>[a-z_]+)=(?<value>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)")]
+    [GeneratedRegex(@"\sapps:\s*(?<apps>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)")]
+    private static partial Regex AppsSharePattern();
+
+    [GeneratedRegex(@"^[a-z_]+=")]
+    private static partial Regex BreakdownLinePattern();
+
+    // The lookbehind skips per-state figures such as "cpu:fg=169", which are part of "cpu=222".
+    [GeneratedRegex(@"(?<![\w:])(?<key>[a-z_]+)=(?<value>[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?)")]
     private static partial Regex PowerPartPattern();
 
     [GeneratedRegex(@"^u(?<user>\d+)(?<kind>[ai])(?<id>\d+)$")]
