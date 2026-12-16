@@ -1,6 +1,5 @@
 namespace Iconoclast.Infrastructure.Android.Icons;
 
-// Lookups on a parsed AndroidManifest.xml.
 internal static class Manifest
 {
     private const string LauncherCategory = "android.intent.category.LAUNCHER";

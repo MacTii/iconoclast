@@ -104,6 +104,7 @@ public sealed class DataUseRowViewModel(DataUseRow row, AppRowViewModel? app, lo
 
     public bool HasNotes => Notes.Length > 0;
     public bool CanToggle => HasApp && Row.CanRestrict;
+    public bool CanRestrict => !Row.BackgroundRestricted;
     public string ToggleText => Row.BackgroundRestricted ? "Allow background" : "Restrict background";
     public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
 }

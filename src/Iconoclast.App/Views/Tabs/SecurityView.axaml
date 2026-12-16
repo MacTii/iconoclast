@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Iconoclast.App.Views"
+             x:Class="Iconoclast.App.Views.Tabs.SecurityView">
+  <Grid RowDefinitions="Auto,*">
+    <StackPanel Orientation="Horizontal" Spacing="16" Margin="8,4,8,6">
+      <RadioButton GroupName="SecurityMode" Content="Findings" IsChecked="{Binding Security.IsFindingsMode}" />
+      <RadioButton GroupName="SecurityMode" IsChecked="{Binding Security.IsSpecialAccessMode}"
+                   Content="{Binding Security.SpecialAccessCount, StringFormat='Special access ({0})'}"
+                   ToolTip.Tip="Powers granted on their own Settings pages, outside the usual permission prompts, held by apps you installed." />
+      <RadioButton GroupName="SecurityMode" IsChecked="{Binding Security.IsBootMode}"
+                   Content="{Binding Security.BootStartCount, StringFormat='Starts with phone ({0})'}"
+                   ToolTip.Tip="Apps you installed that run as soon as the phone has started." />
+    </StackPanel>
+
+    <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" Margin="8" IsVisible="{Binding Security.IsFindingsMode}">
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+        <TextBlock Grid.Column="0" Text="{Binding Security.Status}" TextWrapping="Wrap" Opacity="0.75"
+                   VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Scan again" Command="{Binding ScanSecurityCommand}" Margin="8,0,0,0"
+                IsEnabled="{Binding !Security.IsScanning}" />
+      </Grid>
+
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+        <StackPanel.Styles>
+          <Style Selector="Border.tile">
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="#26262C" />
+            <Setter Property="MinWidth" Value="104" />
+          </Style>
+        </StackPanel.Styles>
+        <Border Classes="tile">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding Security.HighCount}" FontSize="20" FontWeight="Bold" Foreground="#EF5350" />
+            <TextBlock Text="High" FontSize="12" Opacity="0.8" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding Security.MediumCount}" FontSize="20" FontWeight="Bold" Foreground="#FFB74D" />
+            <TextBlock Text="Medium" FontSize="12" Opacity="0.8" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{Binding Security.LowCount}" FontSize="20" FontWeight="Bold" Foreground="#64B5F6" />
+            <TextBlock Text="Low" FontSize="12" Opacity="0.8" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <ScrollViewer Grid.Row="2">
+        <ItemsControl ItemsSource="{Binding Security.Findings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,12,8" Padding="12,10" CornerRadius="8" Background="#1E1E24">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <Border Grid.Column="0" Padding="8,2" CornerRadius="10" BorderThickness="1" MinWidth="64"
+                          VerticalAlignment="Top" Margin="0,2,12,0" BorderBrush="{Binding SeverityColor}">
+                    <TextBlock Text="{Binding SeverityText}" FontSize="11" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Foreground="{Binding SeverityColor}" />
+                  </Border>
+                  <Panel Grid.Column="1" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Top"
+                         IsVisible="{Binding HasApp}">
+                    <Border CornerRadius="16" Background="{Binding App.AvatarBrush}"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding App.Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="8" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="32" Height="32" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="2" Spacing="3">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding App.PackageName}" Opacity="0.5" FontSize="11" IsVisible="{Binding HasApp}" />
+                    <TextBlock Text="{Binding Finding.Explanation}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Classes="subtle" Grid.Column="3" Content="Show app" VerticalAlignment="Top" Margin="12,0,0,0"
+                          IsVisible="{Binding HasApp}"
+                          Command="{Binding $parent[ItemsControl].DataContext.Security.OpenAppCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Open this app in the Apps tab to see its details, disable or remove it." />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="8" IsVisible="{Binding Security.IsSpecialAccessMode}">
+      <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,10">
+        <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                   Text="What each app you installed can do beyond ordinary permissions, as the phone grants it now. Switching one off is logged and can be undone; the app asks again when it needs it." />
+        <TextBlock Text="{Binding Security.ActionStatus}" TextWrapping="Wrap" Foreground="#64B5F6"
+                   IsVisible="{Binding Security.ActionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <TextBlock Grid.Row="1" Text="No app you installed holds any special access." Opacity="0.6"
+                 IsVisible="{Binding !Security.SpecialAccess.Count}" />
+      <ScrollViewer Grid.Row="1">
+        <ItemsControl ItemsSource="{Binding Security.SpecialAccess}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,12,10" Padding="12,10" CornerRadius="8" Background="#1E1E24">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" />
+                  <TextBlock Text="{Binding Explanation}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="0,0,0,4" />
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
+                          <Panel Grid.Column="0" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <Border CornerRadius="16" Background="{Binding App.AvatarBrush}"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding App.Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="8" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="32" Height="32" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" />
+                            <TextBlock FontSize="11" Opacity="0.55">
+                              <Run Text="{Binding App.PackageName}" />
+                              <Run Text=" · " />
+                              <Run Text="{Binding Note}" />
+                            </TextBlock>
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Classes="danger" Content="Turn off" IsVisible="{Binding CanTurnOff}"
+                                    Command="{Binding $parent[TabItem].DataContext.Security.TurnOffCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Switch this access off for the app. Logged in History, where it can be undone." />
+                            <Button Content="Open settings on phone" IsVisible="{Binding CanOpenSettings}"
+                                    Command="{Binding $parent[TabItem].DataContext.Security.OpenSettingsCommand}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Android lets only the phone's owner switch this off: this opens the page on the phone's screen." />
+                            <Button Classes="accent" Content="Turn on again" IsVisible="{Binding IsTurnedOff}"
+                                    Command="{Binding $parent[TabItem].DataContext.Security.UndoCommand}"
+                                    CommandParameter="{Binding}" />
+                          </StackPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="8" IsVisible="{Binding Security.IsBootMode}">
+      <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,10">
+        <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                   Text="Apps you installed that Android wakes as soon as the phone has started, before you open them. Stopping that only switches off their start-up receivers: the app still works when opened, but reminders or alarms it set may not come back after a restart until you open it." />
+        <TextBlock Text="{Binding Security.ActionStatus}" TextWrapping="Wrap" Foreground="#64B5F6"
+                   IsVisible="{Binding Security.ActionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <TextBlock Grid.Row="1" Text="No app you installed starts with the phone." Opacity="0.6"
+                 IsVisible="{Binding !Security.BootStarters.Count}" />
+      <ScrollViewer Grid.Row="1">
+        <ItemsControl ItemsSource="{Binding Security.BootStarters}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,12,6" Padding="12,8" CornerRadius="8" Background="#1E1E24">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Panel Grid.Column="0" Width="32" Height="32" Margin="0,0,10,0" VerticalAlignment="Center">
+                  <Border CornerRadius="16" Background="{Binding App.AvatarBrush}"
+                          IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                    <TextBlock Text="{Binding App.Initial}" Foreground="White" FontWeight="Bold" FontSize="15"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <Border CornerRadius="8" ClipToBounds="True"
+                          IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                    <Image Source="{Binding App.Icon}" Width="32" Height="32" Stretch="UniformToFill" />
+                  </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" />
+                    <TextBlock FontSize="11" Opacity="0.55">
+                      <Run Text="{Binding App.PackageName}" />
+                      <Run Text=" · " />
+                      <Run Text="{Binding Note}" />
+                    </TextBlock>
+                    <TextBlock FontSize="12" Foreground="#FFB74D" TextWrapping="Wrap" IsVisible="{Binding ShowAlarmWarning}"
+                               Text="Sets alarms or reminders: kept from starting with the phone, they may not go off after a restart until you open it." />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="danger" Content="Don't start with phone"
+                            Command="{Binding $parent[TabItem].DataContext.Security.BlockBootCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="Switch off the app's start-up receivers. Logged in History, where it can be undone.">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="CanBlock" />
+                          <Binding Path="$parent[TabItem].DataContext.Security.CanBlockBoot" />
+                        </MultiBinding>
+                      </Button.IsVisible>
+                    </Button>
+                    <Button Content="Open settings on phone"
+                            Command="{Binding $parent[TabItem].DataContext.Security.OpenAppSettingsCommand}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="This phone lets only its owner stop an app's start-up: Battery › Restricted on the app's page keeps it from running in the background.">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="CanBlock" />
+                          <Binding Path="$parent[TabItem].DataContext.Security.CannotBlockBoot" />
+                        </MultiBinding>
+                      </Button.IsVisible>
+                    </Button>
+                    <Button Classes="accent" Content="Start with phone again" IsVisible="{Binding IsBlocked}"
+                            Command="{Binding $parent[TabItem].DataContext.Security.UndoCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+    <views:LoadingOverlay Grid.Row="1" Text="Checking the phone's security…">
+      <views:LoadingOverlay.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+          <Binding Path="Security.IsScanning" />
+          <Binding Path="IsLoadingApps" />
+        </MultiBinding>
+      </views:LoadingOverlay.IsVisible>
+    </views:LoadingOverlay>
+  </Grid>
+</UserControl>

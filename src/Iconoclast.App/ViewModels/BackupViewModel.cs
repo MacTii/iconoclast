@@ -6,7 +6,6 @@ using Iconoclast.Application.Services;
 
 namespace Iconoclast.App.ViewModels;
 
-// "Back up to PC" on the Dashboard: what to copy, progress, and the outcome.
 public sealed partial class BackupViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;

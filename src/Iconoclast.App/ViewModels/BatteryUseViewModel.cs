@@ -7,7 +7,6 @@ using Iconoclast.Application.Services;
 
 namespace Iconoclast.App.ViewModels;
 
-// "Battery use since last full charge" on the Dashboard.
 public sealed partial class BatteryUseViewModel : ObservableObject
 {
     private readonly DeviceManager _manager;

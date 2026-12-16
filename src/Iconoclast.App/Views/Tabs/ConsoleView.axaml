@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Iconoclast.App.Views.Tabs.ConsoleView">
+  <Grid RowDefinitions="*,Auto" Margin="8" DataContext="{Binding Console}">
+    <TextBox Grid.Row="0" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True"
+             TextWrapping="NoWrap" FontFamily="Cascadia Code,Consolas,Menlo,monospace"
+             VerticalContentAlignment="Top"
+             ScrollViewer.VerticalScrollBarVisibility="Auto"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+      <TextBox Grid.Column="0" x:Name="ConsoleInput" Watermark="e.g. getprop ro.product.model"
+               Text="{Binding Command}" FontFamily="Cascadia Code,Consolas,Menlo,monospace"
+               KeyDown="ConsoleInput_KeyDown" />
+      <Button Grid.Column="1" Content="Run" Margin="8,0,0,0" Command="{Binding RunCommand}" />
+    </Grid>
+  </Grid>
+</UserControl>

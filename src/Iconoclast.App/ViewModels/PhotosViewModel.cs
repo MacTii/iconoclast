@@ -78,7 +78,6 @@ public sealed partial class PhotosViewModel : ObservableObject
     [RelayCommand]
     private Task GoAsync() => LoadAsync();
 
-    // Jump to a well-known gallery folder from a quick-pick button.
     [RelayCommand]
     private Task OpenFolderAsync(string path)
     {

@@ -1,10 +1,24 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Iconoclast.App.Converters"
              x:Class="Iconoclast.App.App"
              RequestedThemeVariant="Dark">
   <Application.Resources>
     <!-- Fluent's 24px headers stop fitting one row at eleven tabs; wrapping pushes content down. -->
     <x:Double x:Key="TabItemHeaderFontSize">20</x:Double>
+
+    <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
+    <conv:ConnectionStateToTextConverter x:Key="StateText" />
+    <conv:FileGlyphConverter x:Key="FileGlyph" />
+    <conv:FileSizeConverter x:Key="FileSize" />
+    <conv:IsNullConverter x:Key="IsNull" />
+    <conv:IsNotNullConverter x:Key="IsNotNull" />
+    <conv:LogLevelToBrushConverter x:Key="LogLevelBrush" />
+    <conv:MeterBrushConverter x:Key="MeterBrush" />
+    <conv:SpecValueBrushConverter x:Key="SpecValueBrush" />
+    <conv:ChangeActionToTextConverter x:Key="ActionText" />
+    <conv:ChangeDetailsConverter x:Key="ChangeDetails" />
+    <conv:WarningBrushConverter x:Key="WarningBrush" />
   </Application.Resources>
 
   <Application.Styles>
@@ -28,9 +42,9 @@
       <Setter Property="Opacity" Value="0" />
     </Style>
 
-    <!-- Two kinds of emphasis, each with one meaning: "accent" (Fluent's own blue) is the main
-         step of a view, "danger" is anything that takes something away on the phone. The rest
-         stay grey, so colour alone says which buttons deserve a second look. -->
+    <!-- Each emphasis has one meaning: "accent" (Fluent's own blue) is the main step of a view,
+         "danger" is anything that takes something away on the phone, "subtle" only moves to
+         another view. The rest stay grey, so colour alone says which buttons deserve a second look. -->
     <Style Selector="Button.danger">
       <Setter Property="Background" Value="#4A2326" />
       <Setter Property="Foreground" Value="#FFCDD2" />
@@ -41,6 +55,12 @@
     </Style>
     <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#3A1B1E" />
+    </Style>
+    <Style Selector="Button.subtle">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="#4A4B58" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#C8C8D0" />
     </Style>
   </Application.Styles>
 </Application>

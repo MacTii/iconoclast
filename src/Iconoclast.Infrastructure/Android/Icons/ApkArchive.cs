@@ -5,7 +5,6 @@ using Iconoclast.Infrastructure.Adb;
 
 namespace Iconoclast.Infrastructure.Android.Icons;
 
-// Read access to the files inside an APK (a ZIP archive).
 internal interface IApkArchive
 {
     Task<byte[]?> ReadAsync(string name, CancellationToken ct = default);

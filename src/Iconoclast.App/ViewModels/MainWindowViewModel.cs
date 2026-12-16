@@ -838,6 +838,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // installed only once the user confirms in the bar above the list.
     public void PrepareInstall(IEnumerable<string> paths)
     {
+        SelectedTabIndex = AppsTabIndex;
         if (SelectedDevice is null)
         {
             StatusMessage = "Connect a phone to install an APK.";

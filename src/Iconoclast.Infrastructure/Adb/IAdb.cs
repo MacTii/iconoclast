@@ -7,7 +7,6 @@ internal interface IAdb
 {
     Task<IReadOnlyList<AdbDevice>> ListDevicesAsync(CancellationToken ct = default);
 
-    // Returns the full stdout text of the shell command (joined lines).
     Task<string> ShellAsync(string serial, string command, CancellationToken ct = default);
 
     // Runs a shell command via `adb exec-out` and returns its raw stdout bytes untouched

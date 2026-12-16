@@ -7,8 +7,6 @@ using Iconoclast.Domain.Security;
 
 namespace Iconoclast.Application.Abstractions;
 
-// One abstraction per device platform. Android gets a full implementation;
-// iOS will be added later as a separate implementation of the same interface.
 // Low-level operations throw on failure; the decision about logging
 // and undo is made by DeviceManager.
 public interface IDeviceService
@@ -68,10 +66,8 @@ public interface IDeviceService
     // Copies files into one local folder with a single transfer.
     Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default);
 
-    // Copy a file from the device to localPath on this PC.
     Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default);
 
-    // Upload a local file into the given directory on the device.
     Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default);
 
     // Delete a file or directory on the device. Irreversible — callers confirm first.
@@ -122,14 +118,12 @@ public interface IDeviceService
 
     Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default);
 
-    // Capture a screenshot to localPath on this PC.
     Task CaptureScreenshotAsync(string serial, string localPath, CancellationToken ct = default);
 
     // Start/stop a screen recording; stop saves the resulting video to localPath on this PC.
     Task StartScreenRecordingAsync(string serial, CancellationToken ct = default);
     Task StopScreenRecordingAsync(string serial, string localPath, CancellationToken ct = default);
 
-    // Live logcat stream; cancel the token to stop.
     IAsyncEnumerable<string> StreamLogcatAsync(string serial, CancellationToken ct = default);
 
     // Switch the USB-connected device's adbd to TCP and connect to it over Wi-Fi, so the cable

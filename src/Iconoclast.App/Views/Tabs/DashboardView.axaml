@@ -1,0 +1,566 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Iconoclast.App.Views"
+             x:Class="Iconoclast.App.Views.Tabs.DashboardView">
+  <Panel>
+  <ScrollViewer IsVisible="{Binding IsAndroidView}">
+    <StackPanel Margin="12" Spacing="16">
+
+      <!-- Offered only while no phone is connected, so Android-only users are not nagged. -->
+      <Border Padding="14,12" CornerRadius="8" Background="#1E1E24">
+        <Border.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ShowNoPhone" />
+            <Binding Path="Iphone.ShowSetupOffer" />
+          </MultiBinding>
+        </Border.IsVisible>
+        <StackPanel Spacing="8">
+          <TextBlock Text="Have an iPhone?" FontWeight="SemiBold" FontSize="15" />
+          <TextBlock TextWrapping="Wrap" Opacity="0.8" Text="{Binding Iphone.SetupDescription}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="accent" Content="Set up iPhone support" Command="{Binding Iphone.SetUpCommand}"
+                    IsEnabled="{Binding !Iphone.IsSettingUp}" />
+            <TextBlock Text="{Binding Iphone.SetupStatus}" VerticalAlignment="Center" Foreground="#64B5F6" TextWrapping="Wrap" />
+          </StackPanel>
+          <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" IsVisible="{Binding Iphone.IsSettingUp}" />
+        </StackPanel>
+      </Border>
+
+      <Border CornerRadius="14" Padding="20" BorderThickness="1" BorderBrush="#33343F">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#2A2838" Offset="0" />
+            <GradientStop Color="#222230" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+
+        <Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasDevice}">
+            <Border Grid.Column="0" Width="122" Height="232" CornerRadius="24" Background="#14141A"
+                    BorderBrush="#3C3C48" BorderThickness="2" Padding="7">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Border Grid.Row="0" Height="4" Width="32" CornerRadius="2" Background="#3C3C48"
+                        HorizontalAlignment="Center" Margin="0,2,0,6" />
+                <Border Grid.Row="1" CornerRadius="13">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                      <GradientStop Color="#352E63" Offset="0" />
+                      <GradientStop Color="#1D2A4D" Offset="1" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="1">
+                    <TextBlock Text="ANDROID" FontSize="10" Opacity="0.55" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding SelectedDevice.AndroidVersion}" FontSize="30"
+                               FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock HorizontalAlignment="Center" Opacity="0.7" FontSize="11">
+                      <Run Text="SDK " /><Run Text="{Binding SelectedDevice.SdkLevel}" />
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="2" Height="4" Width="40" CornerRadius="2" Background="#3C3C48"
+                        HorizontalAlignment="Center" Margin="0,6,0,2" />
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" Spacing="8">
+              <TextBlock Text="{Binding SelectedDevice.Manufacturer}" FontSize="12"
+                         FontWeight="SemiBold" Foreground="#9B8CFF" />
+              <TextBlock Text="{Binding SelectedDevice.Model}" FontSize="27" FontWeight="Bold" />
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                <Border Background="#1C2E22" CornerRadius="11" Padding="9,4">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Width="8" Height="8" Fill="#34D399" VerticalAlignment="Center" />
+                    <TextBlock Text="Connected" FontSize="12" Foreground="#34D399" />
+                  </StackPanel>
+                </Border>
+                <Border Background="#2C2C38" CornerRadius="11" Padding="9,4">
+                  <TextBlock FontSize="12">
+                    <Run Text="Android " /><Run Text="{Binding SelectedDevice.AndroidVersion}" />
+                  </TextBlock>
+                </Border>
+                <Border Background="#2C2C38" CornerRadius="11" Padding="9,4">
+                  <TextBlock FontSize="12" Text="{Binding PackageCount, StringFormat='{}{0} packages'}" />
+                </Border>
+              </StackPanel>
+              <TextBlock Text="{Binding SelectedDevice.Serial}" FontFamily="Consolas,Menlo,monospace"
+                         FontSize="11" Opacity="0.5" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <!-- Device-level actions, in the hero's spare space rather than orphaned below. -->
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+              <Button Classes="accent" x:Name="BackupButton" HorizontalAlignment="Stretch" IsEnabled="{Binding !Backup.IsRunning}"
+                      ToolTip.Tip="Copy photos, contacts, texts and the app list to a folder on this PC.">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="&#x1F4BE;" />
+                  <TextBlock Text="Back up to PC…" />
+                </StackPanel>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Spacing="6" Width="300">
+                      <TextBlock Text="Copy to a folder on this PC" FontWeight="SemiBold" />
+                      <TextBlock Text="Each phone gets its own folder. Running it again only copies new photos."
+                                 FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                      <CheckBox Content="Photos and screenshots (DCIM, Pictures)" IsChecked="{Binding Backup.Photos}" />
+                      <CheckBox Content="Contacts (vCard)" IsChecked="{Binding Backup.Contacts}" />
+                      <CheckBox Content="Texts (CSV, if the phone allows it)" IsChecked="{Binding Backup.Texts}" />
+                      <CheckBox Content="List of installed apps" IsChecked="{Binding Backup.AppList}" />
+                      <Button Classes="accent" Content="Choose folder and start" HorizontalAlignment="Right" Margin="0,6,0,0"
+                              Click="StartBackup_Click" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Button HorizontalAlignment="Stretch" Command="{Binding TrimCachesCommand}"
+                      ToolTip.Tip="Deletes temporary cache files of all apps to free up space.">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="&#x1F9F9;" />
+                  <TextBlock Text="Clear app cache" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding !HasDevice}">
+            <Border Width="90" Height="170" CornerRadius="18" Background="#1A1A20"
+                    BorderBrush="#30303A" BorderThickness="2" Opacity="0.6" />
+            <StackPanel VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="No phone connected" FontSize="20" FontWeight="Bold" Opacity="0.85" />
+              <TextBlock Text="Plug in an Android phone with USB debugging on, or an unlocked iPhone, then click Refresh."
+                         Opacity="0.55" FontSize="13" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border CornerRadius="10" Padding="14,10" Background="#1E1E24" IsVisible="{Binding Backup.HasStatus}">
+        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Grid.Column="0" Text="{Binding Backup.Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Open folder" Margin="12,0,0,0" Click="OpenBackupFolder_Click"
+                  IsVisible="{Binding Backup.LastFolder, Converter={StaticResource IsNotNull}}" />
+          <Button Grid.Column="2" Content="Stop" Margin="8,0,0,0" Command="{Binding Backup.CancelCommand}"
+                  IsVisible="{Binding Backup.IsRunning}" />
+          <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0" Height="6" MinHeight="6"
+                       Value="{Binding Backup.Percent}" IsIndeterminate="{Binding Backup.IsIndeterminate}"
+                       IsVisible="{Binding Backup.IsRunning}" />
+        </Grid>
+      </Border>
+
+      <StackPanel Spacing="6" IsVisible="{Binding IsLoadingDiagnostics}">
+        <TextBlock Text="Reading the phone: apps, memory, storage, battery and specifications…" FontSize="12" Opacity="0.7" />
+        <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+      </StackPanel>
+
+      <!-- Live gauges. Same 3-column geometry as the spec cards below so the columns line up:
+           the panel's -12 right margin cancels the last card's 12 right gutter, flush to the edge. -->
+      <UniformGrid Columns="3" Margin="0,0,-12,0" IsVisible="{Binding HasDevice}">
+        <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
+          <StackPanel Spacing="8">
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                <TextBlock Text="&#x1F9E0;" FontSize="16" />
+                <TextBlock Text="RAM" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding MemoryPercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                         VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+            </Grid>
+            <TextBlock Text="{Binding MemorySummary}" FontSize="18" FontWeight="Bold" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding MemoryPercent}" Height="8" />
+          </StackPanel>
+        </Border>
+        <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
+          <StackPanel Spacing="8">
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                <TextBlock Text="&#x1F4BE;" FontSize="16" />
+                <TextBlock Text="Storage" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding StoragePercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                         VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+            </Grid>
+            <TextBlock Text="{Binding StorageSummary}" FontSize="18" FontWeight="Bold" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding StoragePercent}" Height="8"
+                         Foreground="{Binding StoragePercent, Converter={StaticResource MeterBrush}, ConverterParameter=good-low}" />
+          </StackPanel>
+        </Border>
+        <Border Margin="0,0,12,0" Padding="16" CornerRadius="10" Background="#24242C">
+          <StackPanel Spacing="8">
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                <TextBlock Text="&#x1F50B;" FontSize="16" />
+                <TextBlock Text="Battery" Opacity="0.7" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding BatteryPercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                         VerticalAlignment="Center" FontWeight="SemiBold" Opacity="0.8" />
+            </Grid>
+            <TextBlock Text="{Binding BatterySummary}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding BatteryPercent}" Height="8"
+                         Foreground="{Binding BatteryPercent, Converter={StaticResource MeterBrush}, ConverterParameter=good-high}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <Border CornerRadius="12" Padding="18,14" Background="#1E1E24" BorderThickness="1" BorderBrush="#33343F"
+              IsVisible="{Binding SelectedDevice, Converter={StaticResource IsNotNull}}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="🔋 Battery use since last full charge" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding BatteryUse.Summary}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshBatteryUseCommand}"
+                    IsEnabled="{Binding !BatteryUse.IsBusy}" />
+          </Grid>
+          <StackPanel Spacing="6">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="BatteryUse.IsBusy" />
+                <Binding Path="IsLoadingApps" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <TextBlock Text="Reading battery statistics…" FontSize="12" Opacity="0.7" />
+            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+          </StackPanel>
+          <Border Background="#33FFB74D" CornerRadius="6" Padding="10,6"
+                  IsVisible="{Binding BatteryUse.Warning, Converter={StaticResource IsNotNull}}">
+            <TextBlock Text="{Binding BatteryUse.Warning}" FontSize="12" TextWrapping="Wrap" />
+          </Border>
+          <ItemsControl ItemsSource="{Binding BatteryUse.Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto,96" Margin="0,4">
+                  <Panel Grid.Column="0" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Top">
+                    <Border CornerRadius="14" Background="#3A3B46"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="7" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="28" Height="28" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <!-- Bound to the app row itself: its label arrives after the card has loaded. -->
+                        <Panel>
+                          <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" IsVisible="{Binding HasApp}" />
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" IsVisible="{Binding !HasApp}" />
+                        </Panel>
+                        <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.45" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Grid>
+                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                    <TextBlock Text="{Binding Notes}" FontSize="12" Foreground="#FFB74D" TextWrapping="Wrap"
+                               IsVisible="{Binding HasNotes}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="12" Opacity="0.8" MinWidth="110"
+                             TextAlignment="Right" VerticalAlignment="Top" Margin="12,2,0,0" />
+                  <Button Classes="subtle" Grid.Column="3" Content="Show app" FontSize="12" Padding="8,2"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding HasApp}"
+                          Command="{Binding $parent[ItemsControl].DataContext.BatteryUse.OpenAppCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border CornerRadius="12" Padding="18,14" Background="#1E1E24" BorderThickness="1" BorderBrush="#33343F"
+              IsVisible="{Binding SelectedDevice, Converter={StaticResource IsNotNull}}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="📶 Data use, last 30 days" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding DataUse.Summary}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshDataUseCommand}"
+                    IsEnabled="{Binding !DataUse.IsBusy}" />
+          </Grid>
+          <StackPanel Spacing="6">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="DataUse.IsBusy" />
+                <Binding Path="IsLoadingApps" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <TextBlock Text="Reading network statistics…" FontSize="12" Opacity="0.7" />
+            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding DataUse.Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,200,150" Margin="0,4">
+                  <Panel Grid.Column="0" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Top">
+                    <Border CornerRadius="14" Background="#3A3B46"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="7" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="28" Height="28" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <!-- Bound to the app row itself: its label arrives after the card has loaded. -->
+                      <Panel>
+                        <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" IsVisible="{Binding HasApp}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" IsVisible="{Binding !HasApp}" />
+                      </Panel>
+                      <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.45" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                    <TextBlock Text="{Binding Notes}" FontSize="12" Foreground="#FFB74D" TextWrapping="Wrap"
+                               IsVisible="{Binding HasNotes}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Amount}" FontSize="12" Opacity="0.8" TextAlignment="Right" />
+                    <TextBlock Text="{Binding Split}" FontSize="11" Opacity="0.5" TextAlignment="Right" />
+                  </StackPanel>
+                  <Button Grid.Column="3" Content="{Binding ToggleText}" Classes.danger="{Binding CanRestrict}" FontSize="12" Padding="8,2"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding CanToggle}"
+                          Command="{Binding $parent[ItemsControl].DataContext.DataUse.ToggleBackgroundCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <Border CornerRadius="12" Padding="18,14" Background="#1E1E24" BorderThickness="1" BorderBrush="#33343F"
+              IsVisible="{Binding SelectedDevice, Converter={StaticResource IsNotNull}}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="💤 Apps you don't use" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding UnusedApps.Summary}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="Refresh" VerticalAlignment="Top" Command="{Binding RefreshUnusedAppsCommand}"
+                    IsEnabled="{Binding !UnusedApps.IsBusy}" />
+          </Grid>
+          <StackPanel Spacing="6">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="UnusedApps.IsBusy" />
+                <Binding Path="IsLoadingApps" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <TextBlock Text="Reading when each app was last used…" FontSize="12" Opacity="0.7" />
+            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding UnusedApps.Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,4">
+                  <Panel Grid.Column="0" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <Border CornerRadius="14" Background="#3A3B46"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="7" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="28" Height="28" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.45" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding UnusedFor}" FontSize="12" Opacity="0.7" />
+                  </StackPanel>
+                  <Button Classes="subtle" Grid.Column="2" Content="Show app" FontSize="12" Padding="8,2" Margin="12,0,6,0"
+                          VerticalAlignment="Center"
+                          Command="{Binding $parent[ItemsControl].DataContext.UnusedApps.OpenAppCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Classes="danger" Grid.Column="3" Content="Disable" FontSize="12" Padding="8,2" VerticalAlignment="Center"
+                          Command="{Binding $parent[ItemsControl].DataContext.UnusedApps.DisableCommand}"
+                          CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- What holds RAM right now; measured on request because it is slow -->
+      <Border CornerRadius="12" Padding="18,14" Background="#1E1E24" BorderThickness="1" BorderBrush="#33343F"
+              IsVisible="{Binding SelectedDevice, Converter={StaticResource IsNotNull}}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="🧠 Memory in use" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding MemoryUse.Summary}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="{Binding MemoryUse.CheckText}" VerticalAlignment="Top" Margin="12,0,0,0"
+                    Command="{Binding CheckMemoryUseCommand}" IsEnabled="{Binding !MemoryUse.IsBusy}" />
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding MemoryUse.IsBusy}">
+            <TextBlock Text="Measuring the memory of every running app…" FontSize="12" Opacity="0.7" />
+            <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding MemoryUse.Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="Auto,*,110,150" Margin="0,4">
+                  <Panel Grid.Column="0" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Top">
+                    <Border CornerRadius="14" Background="#3A3B46"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNull}}">
+                      <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="Bold" FontSize="13"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border CornerRadius="7" ClipToBounds="True"
+                            IsVisible="{Binding App.Icon, Converter={StaticResource IsNotNull}}">
+                      <Image Source="{Binding App.Icon}" Width="28" Height="28" Stretch="UniformToFill" />
+                    </Border>
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <!-- Bound to the app row itself: its label arrives after the card has loaded. -->
+                      <Panel>
+                        <TextBlock Text="{Binding App.DisplayName}" FontWeight="SemiBold" IsVisible="{Binding HasApp}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" IsVisible="{Binding !HasApp}" />
+                      </Panel>
+                      <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.45" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6" />
+                    <TextBlock Text="{Binding StateText}" FontSize="12" Opacity="0.6" IsVisible="{Binding !IsBackground}" />
+                    <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="#FFB74D" IsVisible="{Binding IsBackground}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="12" Opacity="0.8"
+                             TextAlignment="Right" VerticalAlignment="Top" Margin="12,2,0,0" />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button Classes="subtle" Content="Show app" FontSize="12" Padding="8,2" IsVisible="{Binding HasApp}"
+                            Command="{Binding $parent[ItemsControl].DataContext.MemoryUse.OpenAppCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Classes="danger" Content="Stop" FontSize="12" Padding="8,2" IsVisible="{Binding CanStop}"
+                            Command="{Binding $parent[ItemsControl].DataContext.MemoryUse.StopCommand}"
+                            CommandParameter="{Binding}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding SpecGroups}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <!-- UniformGrid gives every card the same width and height, so the tiles line up
+                 in an even grid instead of a ragged wrap. The -12 right margin cancels the last
+                 column's gutter so the grid is flush to the edge, aligned with the gauges above. -->
+            <UniformGrid Columns="3" Margin="0,0,-12,0" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="0,0,12,12" Padding="16" CornerRadius="10" Background="#24242C">
+              <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Icon}" FontSize="15" />
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Rectangle Height="1" Fill="#33343F" />
+                <ItemsControl ItemsSource="{Binding Items}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Grid ColumnDefinitions="118,*" Margin="0,3">
+                        <TextBlock Grid.Column="0" Text="{Binding Label}" Opacity="0.55" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold"
+                                   TextWrapping="Wrap">
+                          <TextBlock.Foreground>
+                            <MultiBinding Converter="{StaticResource SpecValueBrush}">
+                              <Binding Path="Label" />
+                              <Binding Path="Value" />
+                            </MultiBinding>
+                          </TextBlock.Foreground>
+                        </TextBlock>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="12" DataContext="{Binding Iphone}"
+        IsVisible="{Binding $parent[TabControl].DataContext.IsIphone}">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="#64B5F6" VerticalAlignment="Center"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Button Grid.Column="1" Content="Read again" Command="{Binding ReloadCommand}"
+              ToolTip.Tip="Read the iPhone's storage, battery, apps and reports again." />
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="*,10,*,10,1.4*" Margin="0,0,0,12" IsVisible="{Binding HasOverview}">
+      <Border Grid.Column="0" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding Overview.ModelName}" FontWeight="SemiBold" FontSize="18" />
+          <TextBlock Opacity="0.75">
+            <Run Text="iOS" />
+            <Run Text="{Binding Overview.Version}" />
+            <Run Text=" · build" />
+            <Run Text="{Binding Overview.Build}" />
+          </TextBlock>
+          <TextBlock Text="{Binding Overview.Name}" Opacity="0.55" FontSize="12" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Storage" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding StorageText}" FontSize="15" />
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding StorageFraction}" Height="8" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="4" Padding="14,12" CornerRadius="8" Background="#1E1E24">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Battery health" FontWeight="SemiBold" />
+          <TextBlock Grid.Row="1" Grid.RowSpan="2" Text="{Binding CapacityText}" FontSize="30" FontWeight="Bold"
+                     Margin="0,2,14,0" VerticalAlignment="Top"
+                     ToolTip.Tip="How much charge the battery holds compared with when it was new (Settings › Battery › Battery Health)." />
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BatteryDetails}" FontSize="12" Opacity="0.75"
+                     TextWrapping="Wrap" Margin="0,6,0,2" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BatteryVerdict}" FontSize="12" TextWrapping="Wrap"
+                     Foreground="{Binding BatteryNeedsService, Converter={StaticResource WarningBrush}}" />
+        </Grid>
+      </Border>
+    </Grid>
+
+    <TextBlock Grid.Row="2" Text="Crashes and restarts" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,4"
+               IsVisible="{Binding HasOverview}" />
+    <TextBlock Grid.Row="3" Text="{Binding ReportsSummary}" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
+    <Grid Grid.Row="4" RowDefinitions="Auto,*">
+      <ScrollViewer Grid.Row="1">
+        <ItemsControl ItemsSource="{Binding Reports}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Margin="0,0,12,6" Padding="12,8" CornerRadius="8" Background="#1E1E24">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                               Foreground="{Binding IsSerious, Converter={StaticResource WarningBrush}}" />
+                    <TextBlock Text="{Binding Explanation}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="{Binding CountText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding LatestText}" FontSize="11" Opacity="0.6" HorizontalAlignment="Right" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+    <views:LoadingOverlay Grid.Row="1" Grid.RowSpan="4" IsVisible="{Binding IsBusy}" Text="Reading the iPhone…" />
+  </Grid>
+  </Panel>
+</UserControl>
