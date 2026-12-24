@@ -207,6 +207,33 @@ internal static partial class AndroidOutputParser
         return map.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value);
     }
 
+    // The same map from `dumpsys package packages`, for Android versions whose pm cannot list uids.
+    public static Dictionary<int, IReadOnlyList<string>> ParsePackageDumpUids(string output) =>
+        DumpedPackageUidPattern().Matches(output)
+            .GroupBy(m => int.Parse(m.Groups["uid"].Value, CultureInfo.InvariantCulture), m => m.Groups["pkg"].Value)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Distinct().ToList());
+
+    [GeneratedRegex(@"^  Package \[(?<pkg>[\w.]+)\][^\n]*\n\s+userId=(?<uid>\d+)", RegexOptions.Multiline)]
+    private static partial Regex DumpedPackageUidPattern();
+
+    // "Linux version 3.4.0-perf (builder@host) ...".
+    public static string? ParseKernel(string procVersion) =>
+        procVersion.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["Linux", "version", var release, ..] ? release : null;
+
+    // The kernel's list of processors, "0-7" or "0-3,4-7".
+    public static int? ParseCpuCount(string present)
+    {
+        var count = 0;
+        foreach (var range in present.Trim().Split(','))
+        {
+            var ends = range.Split('-');
+            if (!int.TryParse(ends[0], out var first) || !int.TryParse(ends[^1], out var last))
+                return null;
+            count += last - first + 1;
+        }
+        return count;
+    }
+
     // `dumpsys deviceidle whitelist`: "system,pkg,uid" for built-in exemptions, "user,pkg,uid"
     // for apps the user exempted in Settings; only the latter are a choice worth reviewing.
     public static HashSet<string> ParseUserDozeExemptions(string output) =>
@@ -295,7 +322,9 @@ internal static partial class AndroidOutputParser
                     ? (int.Parse(ident.Groups["uid"].Value, CultureInfo.InvariantCulture), NetworkOf(ident.Groups["type"].Value), fg)
                     : null;
             }
-            else if (current is { } key && NetstatsBucketPattern().Match(line) is { Success: true } bucket &&
+            else if (current is { } key &&
+                     (NetstatsBucketPattern().Match(line) is { Success: true } known ? known : OldNetstatsBucketPattern().Match(line))
+                     is { Success: true } bucket &&
                      long.Parse(bucket.Groups["st"].Value, CultureInfo.InvariantCulture) >= sinceSeconds)
             {
                 var bytes = long.Parse(bucket.Groups["rb"].Value, CultureInfo.InvariantCulture)
@@ -316,11 +345,15 @@ internal static partial class AndroidOutputParser
 
     // The identity can list several networks ("[{type=MOBILE, ...}, {...}]"); the first one's type
     // is the network kind, the same for all of them.
-    [GeneratedRegex(@"^ident=\[\{type=(?<type>[A-Z_0-9]+).*\buid=(?<uid>-?\d+) set=(?<set>[A-Z_]+) tag=(?<tag>0x[0-9a-f]+)")]
+    [GeneratedRegex(@"^ident=\[[{\[]type=(?<type>[A-Z_0-9]+).*\buid=(?<uid>-?\d+) set=(?<set>[A-Z_]+) tag=(?<tag>0x[0-9a-f]+)")]
     private static partial Regex NetstatsIdentPattern();
 
     [GeneratedRegex(@"^st=(?<st>\d+) rb=(?<rb>\d+) rp=\d+ tb=(?<tb>\d+)")]
     private static partial Regex NetstatsBucketPattern();
+
+    // Android 4 spells the fields out and gives the start in milliseconds, whose last three digits are dropped.
+    [GeneratedRegex(@"^bucketStart=(?<st>\d+)\d{3} activeTime=\d+ rxBytes=(?<rb>\d+) rxPackets=\d+ txBytes=(?<tb>\d+)")]
+    private static partial Regex OldNetstatsBucketPattern();
 
     // `cmd netpolicy list restrict-background-blacklist`: "Restrict background blacklisted UIDs: 10123 10124"
     // or "...: none". Newer Android says "denylisted"; only the numbers matter.
@@ -423,6 +456,56 @@ internal static partial class AndroidOutputParser
         return result;
     }
 
+    // Android 4's `ls -l` / `ls -lR` after a line with the phone's time zone. Sizes are whole bytes and
+    // times whole minutes; with -R each folder's files follow a "<folder>:" line.
+    public static List<(string Path, long Bytes, DateTimeOffset Modified)> ParseToolboxListing(string output, string directory)
+    {
+        var result = new List<(string, long, DateTimeOffset)>();
+        var lines = output.Replace("\r\n", "\n").Split('\n');
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(lines[0].Trim(), out var found) ? found : TimeZoneInfo.Local;
+        var folder = directory;
+        foreach (var line in lines.Skip(1))
+        {
+            if (ToolboxFilePattern().Match(line) is { Success: true } m)
+            {
+                var local = DateTime.ParseExact(m.Groups["time"].Value, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                result.Add(($"{folder}/{m.Groups["name"].Value}", long.Parse(m.Groups["size"].Value, CultureInfo.InvariantCulture),
+                    new DateTimeOffset(local, zone.GetUtcOffset(local))));
+            }
+            else if (line.StartsWith(directory, StringComparison.Ordinal) && line.EndsWith(':'))
+            {
+                folder = line[..^1].TrimEnd('/').Replace("//", "/");
+            }
+        }
+        return result;
+    }
+
+    public static IReadOnlyList<(string Name, bool IsDirectory)> ParseToolboxNames(string output) =>
+        output.Replace("\r\n", "\n").Split('\n')
+            .Select(line => ToolboxEntryPattern().Match(line))
+            .Where(m => m.Success && m.Groups["name"].Value is not ("." or ".."))
+            .Select(m => (m.Groups["name"].Value, m.Groups["type"].Value == "d"))
+            .ToList();
+
+    // Paths named on the command line are listed in order but by file name only, so the sizes can be
+    // matched to them only when none is missing.
+    public static IEnumerable<(string Path, long Size)> ParseToolboxSizes(string output, IReadOnlyList<string> paths)
+    {
+        var sizes = output.Replace("\r\n", "\n").Split('\n')
+            .Select(line => ToolboxFilePattern().Match(line))
+            .Where(m => m.Success)
+            .Select(m => long.Parse(m.Groups["size"].Value, CultureInfo.InvariantCulture))
+            .ToList();
+        return sizes.Count == paths.Count ? paths.Zip(sizes) : [];
+    }
+
+    // Only files have a size column, and a link's target is not part of its name.
+    [GeneratedRegex(@"^(?<type>[a-z-])[rwxsStT-]{9}\s+\S+\s+\S+\s+(?:[\d, ]+ )?\d{4}-\d\d-\d\d \d\d:\d\d (?<name>.+?)(?: -> .*)?$")]
+    private static partial Regex ToolboxEntryPattern();
+
+    [GeneratedRegex(@"^-[rwxsStT-]{9}\s+\S+\s+\S+\s+(?<size>\d+) (?<time>\d{4}-\d\d-\d\d \d\d:\d\d) (?<name>.+)$")]
+    private static partial Regex ToolboxFilePattern();
+
     // `content query --projection a:b:c`: "Row: N a=…, b=…, c=…" per row, "No result found." when
     // empty. Values are not escaped, so a field is read up to ", <next field>=" and the last one to
     // the end of the row, continuation lines included: put the free-text field (an SMS body, a
@@ -519,7 +602,7 @@ internal static partial class AndroidOutputParser
     public static MemoryUse? ParseMemoryUse(string output)
     {
         var processes = new List<ProcessMemory>();
-        long? total = null, free = null;
+        long? total = null, free = null, used = null;
         long cached = 0;
         var inSection = false;
         var state = ProcessState.Other;
@@ -537,6 +620,8 @@ internal static partial class AndroidOutputParser
 
             if (trimmed.StartsWith("Total RAM:", StringComparison.Ordinal))
                 total = KilobytesAfter(trimmed, "Total RAM:");
+            else if (trimmed.StartsWith("Used RAM:", StringComparison.Ordinal))
+                used = KilobytesAfter(trimmed, "Used RAM:");
             else if (trimmed.StartsWith("Free RAM:", StringComparison.Ordinal))
             {
                 free = KilobytesAfter(trimmed, "Free RAM:");
@@ -555,6 +640,10 @@ internal static partial class AndroidOutputParser
             else if (MemGroupPattern().Match(line) is { Success: true } group)
                 state = ToProcessState(group.Groups["name"].Value);
         }
+
+        // The Xperia E1's kernel reports more free memory than the phone has; what is used is still right.
+        if (free > total)
+            free = total - Math.Min(used ?? 0, total.Value);
 
         return total is { } t && free is { } f
             ? new MemoryUse(t, f, processes) { CachedBytes = cached }
@@ -583,16 +672,16 @@ internal static partial class AndroidOutputParser
     private static long ParseKilobytes(string text) =>
         long.Parse(new string(text.Where(char.IsDigit).ToArray()), CultureInfo.InvariantCulture) * 1024;
 
-    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*)K: (?<name>\S+) \(pid (?<pid>\d+)")]
+    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*?) ?[Kk]B?: (?<name>\S+) \(pid (?<pid>\d+)")]
     private static partial Regex MemProcessPattern();
 
-    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*)K: (?<name>[A-Za-z][A-Za-z ]*?)\s*(\(|$)")]
+    [GeneratedRegex(@"^\s+(?<kb>\d[\d,. ]*?) ?[Kk]B?: (?<name>[A-Za-z][A-Za-z ]*?)\s*(\(|$)")]
     private static partial Regex MemGroupPattern();
 
-    [GeneratedRegex(@"^\s*(?<kb>\d[\d,. ]*)K")]
+    [GeneratedRegex(@"^\s*(?<kb>\d[\d,. ]*)[Kk]")]
     private static partial Regex MemKilobytesPattern();
 
-    [GeneratedRegex(@"\(\s*(?<kb>\d[\d,. ]*)K cached pss")]
+    [GeneratedRegex(@"\(\s*(?<kb>\d[\d,. ]*?)K? cached pss")]
     private static partial Regex MemCachedPattern();
 
     // `dumpsys usagestats`, the app-standby section ("Package idle stats" up to Android 9, "User 0 App
@@ -839,7 +928,7 @@ internal static partial class AndroidOutputParser
     // /proc/meminfo lines look like "MemTotal:       11408716 kB" (values in kibibytes).
     public static MemoryReport ParseMemInfo(string output)
     {
-        long? total = null, available = null;
+        long? total = null, available = null, reclaimable = null;
         foreach (var line in Lines(output))
         {
             var colon = line.IndexOf(':');
@@ -847,7 +936,7 @@ internal static partial class AndroidOutputParser
                 continue;
 
             var key = line[..colon].Trim();
-            if (key != "MemTotal" && key != "MemAvailable")
+            if (key is not ("MemTotal" or "MemAvailable" or "MemFree" or "Buffers" or "Cached"))
                 continue;
 
             var digits = new string(line[(colon + 1)..].Where(char.IsDigit).ToArray());
@@ -856,8 +945,15 @@ internal static partial class AndroidOutputParser
                 continue;
 
             if (key == "MemTotal") total = kib * 1024;
-            else available = kib * 1024;
+            else if (key == "MemAvailable") available = kib * 1024;
+            else reclaimable = (reclaimable ?? 0) + kib * 1024;
         }
+
+        // Kernels before 3.14 have no MemAvailable; what is free or cached is the usual estimate.
+        available ??= reclaimable;
+        // The Xperia E1's kernel reports three times more free memory than the phone has.
+        if (available > total)
+            available = null;
 
         return new MemoryReport { TotalBytes = total, AvailableBytes = available };
     }
@@ -867,6 +963,11 @@ internal static partial class AndroidOutputParser
         foreach (var line in Lines(output))
         {
             var tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Android 4 has its own layout: mount  size  used  free  block size, as "603.7M".
+            if (tokens.Length == 5 && tokens[0].StartsWith("/data", StringComparison.Ordinal)
+                && ParseSize(tokens[1]) is { } size)
+                return new StorageReport { TotalBytes = size, UsedBytes = ParseSize(tokens[2]), FreeBytes = ParseSize(tokens[3]) };
+
             // Some devices mount the queried /data as /data/user/0, so match any /data* mount
             // (the header line ends in "on" and is skipped).
             if (tokens.Length < 6 || !tokens[^1].StartsWith("/data", StringComparison.Ordinal))
@@ -889,6 +990,14 @@ internal static partial class AndroidOutputParser
         }
 
         return new StorageReport();
+    }
+
+    private static long? ParseSize(string text)
+    {
+        var power = "KMGT".IndexOf(text[^1]) + 1;
+        return double.TryParse(power > 0 ? text[..^1] : text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? (long)(value * Math.Pow(1024, power))
+            : null;
     }
 
     // "wm size" / "wm density" print "Physical size: 1080x2400" — return the part after ':'.
@@ -993,6 +1102,25 @@ internal static partial class AndroidOutputParser
 
     // `cmd package query-receivers --brief -a <action>`: each receiver is a "package/.Class" line
     // under a "Receiver #n:" header; the lines with "=" are its filter's details.
+    // Android 4 cannot be asked who receives a broadcast, but its package dump lists every filter:
+    // "      <action>:" followed by "        <hash> <package>/<class> filter <hash>" lines.
+    public static string ReceiversInDump(string output, string action)
+    {
+        var components = new List<string>();
+        bool inReceivers = false, inAction = false;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r', ' ');
+            if (line.EndsWith("Resolver Table:", StringComparison.Ordinal))
+                inReceivers = line.StartsWith("Receiver", StringComparison.Ordinal);
+            else if (line.EndsWith(':'))
+                inAction = inReceivers && line.Trim() == action + ":";
+            else if (inAction && line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, var component, "filter", ..])
+                components.Add(component);
+        }
+        return string.Join('\n', components);
+    }
+
     public static Dictionary<string, List<string>> ParseReceivers(string output)
     {
         var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);

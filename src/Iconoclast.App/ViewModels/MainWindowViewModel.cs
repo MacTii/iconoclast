@@ -942,7 +942,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         MemorySummary = memory is { TotalBytes: { } mTotal, UsedBytes: { } mUsed }
             ? $"{Gib(mUsed)} / {Gib(mTotal)} used"
-            : "no data";
+            : memory.TotalBytes is { } size ? $"{Gib(size)} in total" : "no data";
         MemoryPercent = (memory.UsedFraction ?? 0) * 100;
 
         var specs = await _manager.GetSpecificationAsync(serial);

@@ -32,7 +32,10 @@ public sealed partial class PhotosViewModel : ObservableObject
     public Func<Task>? AfterChange { get; set; }
 
     [ObservableProperty] private PhotoItemViewModel? _selectedPhoto;
-    [ObservableProperty] private string _folder = "/sdcard/DCIM/Camera";
+    private const string CameraFolder = "/sdcard/DCIM/Camera";
+    private const string CameraRoot = "/sdcard/DCIM";
+
+    [ObservableProperty] private string _folder = CameraFolder;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _busyText = "Loading photos…";
     [ObservableProperty] private string _status = "No device.";
@@ -96,10 +99,13 @@ public sealed partial class PhotosViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            _all = (await _manager.ListFolderFilesAsync(serial, Folder))
-                .Where(f => IsMedia(f.Path))
-                .OrderByDescending(f => f.Modified)
-                .ToList();
+            _all = Media(await _manager.ListFolderFilesAsync(serial, Folder));
+            // DCIM and Pictures usually hold only folders, and some phones name the camera's own
+            // (Sony: DCIM/100ANDRO), so an empty folder shows the photos found below it instead.
+            if (_all.Count == 0 && Folder.TrimEnd('/') == CameraFolder)
+                Folder = CameraRoot;
+            if (_all.Count == 0 && Folder.StartsWith("/sdcard/", StringComparison.Ordinal))
+                _all = Media(await _manager.ListFilesAsync(serial, Folder));
             _thumbnails.Cancel();
             _thumbnails = new CancellationTokenSource();
             Photos.Clear();
@@ -114,6 +120,9 @@ public sealed partial class PhotosViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    private static List<RemoteFileStat> Media(IEnumerable<RemoteFileStat> files) =>
+        files.Where(f => IsMedia(f.Path)).OrderByDescending(f => f.Modified).ToList();
 
     [RelayCommand]
     private void ShowMore() => ShowNextPage();

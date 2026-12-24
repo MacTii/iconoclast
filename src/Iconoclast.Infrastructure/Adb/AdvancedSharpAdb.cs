@@ -16,6 +16,7 @@ internal sealed class AdvancedSharpAdb : IAdb
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private bool _serverReady;
     private Process? _recordProcess;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _withoutExecOut = new();
 
     public async Task<IReadOnlyList<AdbDevice>> ListDevicesAsync(CancellationToken ct = default)
     {
@@ -46,6 +47,44 @@ internal sealed class AdvancedSharpAdb : IAdb
     public async Task<byte[]> ExecOutAsync(string serial, string command, CancellationToken ct = default)
     {
         await EnsureServerAsync(ct);
+        if (!_withoutExecOut.ContainsKey(serial))
+        {
+            var (output, error) = await RunForBytesAsync(ct, "-s", serial, "exec-out", command);
+            if (output.Length > 0 || !error.Contains("closed", StringComparison.Ordinal))
+                return output;
+            _withoutExecOut.TryAdd(serial, true);
+        }
+
+        // Android 4 has no exec service, and its shell runs in a terminal that rewrites every \n (as
+        // does adb on Windows). The echo shows what one \n turns into, so it can be turned back.
+        var (mangled, _) = await RunForBytesAsync(ct, "-s", serial, "shell", $"echo; {command}");
+        return RestoreNewlines(mangled);
+    }
+
+    internal static byte[] RestoreNewlines(byte[] mangled)
+    {
+        var first = Array.IndexOf(mangled, (byte)'\n');
+        if (first < 0)
+            return [];
+        ReadOnlySpan<byte> newline = mangled.AsSpan(0, first + 1);
+        var rest = mangled.AsSpan(first + 1);
+        var result = new byte[rest.Length];
+        var length = 0;
+        foreach (var b in rest)
+        {
+            result[length++] = b;
+            // The bytes before a \n are the terminal's only as many as it adds; more are the file's own.
+            if (b == '\n' && result.AsSpan(0, length).EndsWith(newline))
+            {
+                length -= newline.Length;
+                result[length++] = b;
+            }
+        }
+        return result[..length];
+    }
+
+    private async Task<(byte[] Output, string Error)> RunForBytesAsync(CancellationToken ct, params string[] args)
+    {
         if (AdbPath is null)
             throw new AdbNotFoundException();
 
@@ -57,7 +96,7 @@ internal sealed class AdvancedSharpAdb : IAdb
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var arg in new[] { "-s", serial, "exec-out", command })
+        foreach (var arg in args)
             psi.ArgumentList.Add(arg);
 
         using var proc = Process.Start(psi) ?? throw new AdbException("Could not start adb exec-out.");
@@ -69,9 +108,7 @@ internal sealed class AdvancedSharpAdb : IAdb
         var drainErr = proc.StandardError.ReadToEndAsync(ct);
         await copy;
         await proc.WaitForExitAsync(ct);
-        await drainErr;
-
-        return buffer.ToArray();
+        return (buffer.ToArray(), await drainErr);
     }
 
     public Task PullAsync(string serial, string remotePath, string localPath, CancellationToken ct = default)

@@ -35,13 +35,43 @@ internal static partial class PackageDumpParser
     };
 
     // `dumpsys package <name>`: the "Packages:" section holds just that app.
-    public static AppDetails Parse(string output) => ParseBlock(PackagesSection(output));
+    public static AppDetails Parse(string output) => ParseBlock(PackagesSection(output), SharedUserPermissions(output));
+
+    // Before Android 6 apps that share a user id hold their permissions together, listed once under
+    // "Shared users:" (its own dump section) instead of under each app.
+    private static Dictionary<string, List<string>> SharedUserPermissions(string output)
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        string? current = null;
+        var inGranted = false;
+        foreach (var line in Section(output, "Shared users:"))
+        {
+            if (SharedUserHeaderPattern().Match(line) is { Success: true } header)
+            {
+                current = header.Groups["name"].Value;
+                inGranted = false;
+            }
+            else if (line.TrimEnd().EndsWith(':'))
+                inGranted = line.Trim() == LegacyGrants;
+            else if (inGranted && current is not null && RequestedPattern().Match(line.Trim()) is { Success: true } permission)
+            {
+                // Added only here: newer Android prints this section too, without these lists.
+                if (!result.TryGetValue(current, out var held))
+                    result[current] = held = [];
+                held.Add(permission.Groups["name"].Value);
+            }
+        }
+        return result;
+    }
+
+    public const string LegacyGrants = "grantedPermissions:";
 
     // `dumpsys package packages`: every installed app, one "  Package [name] (hash):" block each.
     // One call for the whole phone takes under a second, where one per app would take a minute.
     public static Dictionary<string, AppDetails> ParseAll(string output)
     {
         var result = new Dictionary<string, AppDetails>(StringComparer.Ordinal);
+        var shared = SharedUserPermissions(output);
         string? current = null;
         var block = new List<string>();
 
@@ -50,7 +80,7 @@ internal static partial class PackageDumpParser
             if (PackageHeaderPattern().Match(line) is { Success: true } header)
             {
                 if (current is not null)
-                    result[current] = ParseBlock(block);
+                    result[current] = ParseBlock(block, shared);
                 current = header.Groups["name"].Value;
                 block = [];
                 continue;
@@ -58,12 +88,14 @@ internal static partial class PackageDumpParser
             block.Add(line);
         }
         if (current is not null)
-            result[current] = ParseBlock(block);
+            result[current] = ParseBlock(block, shared);
         return result;
     }
 
-    private static AppDetails ParseBlock(IEnumerable<string> lines)
+    private static AppDetails ParseBlock(IEnumerable<string> lines, Dictionary<string, List<string>> sharedUsers)
     {
+        // Before Android 6 permissions came with the install and could not be revoked one by one.
+        var isLegacy = sharedUsers.Count > 0;
         var requested = new List<string>();
         var granted = new Dictionary<string, bool>(StringComparer.Ordinal);
         // Listed under "runtime permissions:" — which holds only those already asked about.
@@ -104,6 +136,18 @@ internal static partial class PackageDumpParser
                 continue;
             }
 
+            if (listSection == LegacyGrants && RequestedPattern().Match(line) is { Success: true } legacy)
+            {
+                isLegacy = true;
+                granted[legacy.Groups["name"].Value] = true;
+                continue;
+            }
+
+            if (SharedUserPattern().Match(line) is { Success: true } user &&
+                sharedUsers.TryGetValue(user.Groups["name"].Value, out var held))
+                foreach (var name in held)
+                    granted[name] = true;
+
             foreach (Match pair in KeyValuePattern().Matches(line))
             {
                 var value = pair.Groups["value"].Value;
@@ -129,7 +173,7 @@ internal static partial class PackageDumpParser
                 IsSensitive: InSet(Dangerous, name) || InSet(SpecialAccess, name),
                 // A dangerous permission the user was never asked about is missing from the
                 // runtime list, yet it can still be granted.
-                IsRuntime: runtime.Contains(name) || InSet(Dangerous, name)))
+                IsRuntime: !isLegacy && (runtime.Contains(name) || InSet(Dangerous, name))))
             .OrderByDescending(p => p.IsSensitive)
             .ThenByDescending(p => p.Granted)
             .ThenBy(p => p.ShortName, StringComparer.Ordinal)
@@ -148,7 +192,9 @@ internal static partial class PackageDumpParser
         };
     }
 
-    private static IEnumerable<string> PackagesSection(string output)
+    private static IEnumerable<string> PackagesSection(string output) => Section(output, "Packages:");
+
+    private static IEnumerable<string> Section(string output, string title)
     {
         var inside = false;
         foreach (var line in output.Replace("\r", "").Split('\n'))
@@ -158,7 +204,7 @@ internal static partial class PackageDumpParser
             {
                 if (inside)
                     yield break;
-                inside = line.TrimEnd() == "Packages:";
+                inside = line.TrimEnd() == title;
                 continue;
             }
             if (inside)
@@ -182,6 +228,13 @@ internal static partial class PackageDumpParser
 
     [GeneratedRegex(@"^  Package \[(?<name>[\w.]+)\]")]
     private static partial Regex PackageHeaderPattern();
+
+    [GeneratedRegex(@"^  SharedUser \[(?<name>[\w.]+)\]")]
+    private static partial Regex SharedUserHeaderPattern();
+
+    // "sharedUser=SharedUserSetting{41b93180 android.uid.phone/1001}"
+    [GeneratedRegex(@"^sharedUser=SharedUserSetting\{\w+ (?<name>[\w.]+)/\d+\}")]
+    private static partial Regex SharedUserPattern();
 
     [GeneratedRegex(@"^(?<name>[\w.]+): granted=(?<granted>true|false)")]
     private static partial Regex GrantPattern();

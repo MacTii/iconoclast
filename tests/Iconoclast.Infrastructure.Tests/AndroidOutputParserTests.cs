@@ -6,6 +6,48 @@ namespace Iconoclast.Infrastructure.Tests;
 public class AndroidOutputParserTests
 {
     [Fact]
+    public void ParseDf_ReadsAndroid4Layout()
+    {
+        var report = AndroidOutputParser.ParseDf(
+            "Filesystem               Size     Used     Free   Blksize\r\n/data                    2.0G     1.5G   512.0M   4096\r\n");
+
+        Assert.Equal(2L << 30, report.TotalBytes);
+        Assert.Equal(512L << 20, report.FreeBytes);
+    }
+
+    [Theory]
+    [InlineData("MemTotal: 1000 kB\nMemFree: 100 kB\nBuffers: 50 kB\nCached: 150 kB\nSwapCached: 900 kB", 300L * 1024)]
+    [InlineData("MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 400 kB\nCached: 150 kB", 400L * 1024)]
+    [InlineData("MemTotal: 433608 kB\nMemFree: 1293888 kB\nCached: 49712 kB", null)]
+    public void ParseMemInfo_EstimatesAvailableMemoryOnlyWhenPlausible(string output, long? available) =>
+        Assert.Equal(available, AndroidOutputParser.ParseMemInfo(output).AvailableBytes);
+
+    [Fact]
+    public void ParseToolbox_ReadsNamesAndSizes()
+    {
+        const string output = "drwxrwx--- root     sdcard_r          2026-12-24 15:41 My Photos\r\n"
+            + "-rw-rw---- root     sdcard_r     1234 2015-07-01 14:05 a -b.txt\r\n"
+            + "lrwxrwxrwx root     root              1970-04-29 09:09 etc -> /system/etc\r\n";
+
+        Assert.Equal([("My Photos", true), ("a -b.txt", false), ("etc", false)], AndroidOutputParser.ParseToolboxNames(output));
+        Assert.Equal([("/x/a -b.txt", 1234L)], AndroidOutputParser.ParseToolboxSizes(output, ["/x/a -b.txt"]));
+        Assert.Empty(AndroidOutputParser.ParseToolboxSizes(output, ["/x/a -b.txt", "/x/gone.txt"]));
+    }
+
+    [Fact]
+    public void ParseToolboxListing_ReadsFilesPerFolderInThePhonesTimeZone()
+    {
+        const string output = "Europe/Warsaw\r\n\r\n/sdcard/DCIM/:\r\ndrwxrwx--- root     sdcard_r          2026-12-24 15:41 100ANDRO\r\n"
+            + "\r\n/sdcard/DCIM//100ANDRO:\r\n-rw-rw---- root     sdcard_r   123456 2015-07-01 14:05 DSC 0001.JPG\r\n";
+
+        var file = Assert.Single(AndroidOutputParser.ParseToolboxListing(output, "/sdcard/DCIM"));
+
+        Assert.Equal("/sdcard/DCIM/100ANDRO/DSC 0001.JPG", file.Path);
+        Assert.Equal(123456, file.Bytes);
+        Assert.Equal(new DateTimeOffset(2015, 7, 1, 12, 5, 0, TimeSpan.Zero), file.Modified);
+    }
+
+    [Fact]
     public void ParsePackageNames_ReadsPlainAndPathForms()
     {
         var output = """

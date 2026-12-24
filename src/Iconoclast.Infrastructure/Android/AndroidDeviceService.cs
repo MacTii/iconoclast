@@ -105,14 +105,16 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     private async Task<Dictionary<string, long>> FetchApkSizesAsync(string serial, IReadOnlyList<string> paths, CancellationToken ct)
     {
         var result = new Dictionary<string, long>(StringComparer.Ordinal);
-        const int chunk = 40;
-        for (var i = 0; i < paths.Count; i += chunk)
+        foreach (var batch in Shell.Batches(paths, Shell.Quote))
         {
-            var quoted = string.Join(' ', paths.Skip(i).Take(chunk).Select(Shell.Quote));
+            var quoted = string.Join(' ', batch.Select(Shell.Quote));
             try
             {
                 var output = await _adb.ShellAsync(serial, $"stat -c '%s|%n' {quoted}", ct);
-                foreach (var (path, size) in AndroidOutputParser.ParseStatSizes(output))
+                var sizes = output.Contains("stat: not found", StringComparison.Ordinal)
+                    ? AndroidOutputParser.ParseToolboxSizes(await _adb.ShellAsync(serial, $"ls -l {quoted}", ct), batch)
+                    : AndroidOutputParser.ParseStatSizes(output);
+                foreach (var (path, size) in sizes)
                     result[path] = size;
             }
             catch
@@ -138,8 +140,33 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         }
     }
 
-    public Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
-        => RunExpectAsync(serial, $"pm uninstall -k --user 0 {Shell.Package(packageName)}", "Success", "Uninstall", ct);
+    public async Task UninstallForUserAsync(string serial, string packageName, CancellationToken ct = default)
+    {
+        // Removing is only offered because it can be undone, and old Android cannot bring an app back.
+        var canRestore = await _adb.ShellAsync(serial,
+            "[ \"$(getprop ro.build.version.sdk)\" -ge 26 ] && echo install-existing || cmd package help 2>&1", ct);
+        if (!canRestore.Contains("install-existing", StringComparison.Ordinal))
+            throw new AdbException("This Android version cannot bring a removed app back, so nothing was removed. Use Disable instead: it can be undone.");
+
+        await RunExpectAsync(serial, $"pm uninstall -k --user 0 {Shell.Package(packageName)}", "Success", "Uninstall", ct);
+    }
+
+    private async Task<string> DumpPackagesAsync(string serial, CancellationToken ct)
+    {
+        var output = await _adb.ShellAsync(serial, "dumpsys package packages", ct);
+        return output.Contains(PackageDumpParser.LegacyGrants, StringComparison.Ordinal)
+            ? output + "\n" + await _adb.ShellAsync(serial, "dumpsys package shared-users", ct)
+            : output;
+    }
+
+    private async Task<Dictionary<int, IReadOnlyList<string>>> GetPackageUidsAsync(string serial, CancellationToken ct)
+    {
+        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        // Older Android does not know -U.
+        return uids.Count > 0
+            ? uids
+            : AndroidOutputParser.ParsePackageDumpUids(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
+    }
 
     public async Task ReinstallAsync(string serial, string packageName, CancellationToken ct = default)
     {
@@ -210,22 +237,27 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     public Task<string> RunShellAsync(string serial, string command, CancellationToken ct = default)
         => _adb.ShellAsync(serial, command, ct);
 
-    public async Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default)
-    {
-        var output = await _adb.ShellAsync(serial,
-            $"find {Shell.Quote(directory.TrimEnd('/'))}/ -type f -not -path '*/.*' -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct);
-        return AndroidOutputParser.ParseStatLines(output)
-            .Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified))
-            .ToList();
-    }
+    public Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default)
+        => FindFilesAsync(serial, directory.TrimEnd('/'), "-type f -not -path '*/.*'", "-lR", ct);
 
-    public async Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
+    public Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
+        => FindFilesAsync(serial, directory.TrimEnd('/'), "-maxdepth 1 -type f -not -name '.*'", "-l", ct);
+
+    private async Task<IReadOnlyList<RemoteFileStat>> FindFilesAsync(
+        string serial, string directory, string findFilter, string lsFlags, CancellationToken ct)
     {
-        var output = await _adb.ShellAsync(serial,
-            $"find {Shell.Quote(directory.TrimEnd('/'))}/ -maxdepth 1 -type f -not -name '.*' -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct);
-        return AndroidOutputParser.ParseStatLines(output)
-            .Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified))
-            .ToList();
+        var quoted = Shell.Quote(directory + "/");
+        var files = AndroidOutputParser.ParseStatLines(
+            await _adb.ShellAsync(serial, $"find {quoted} {findFilter} -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct));
+        if (files.Count == 0)
+        {
+            // Android 4 has neither find nor stat, which looks just like an empty folder. Its ls gives
+            // times in the phone's own zone, so that is printed first.
+            var listing = await _adb.ShellAsync(serial,
+                $"type find >/dev/null 2>&1 || {{ getprop persist.sys.timezone; ls {lsFlags} {quoted} 2>/dev/null; }}", ct);
+            files = AndroidOutputParser.ParseToolboxListing(listing, directory);
+        }
+        return files.Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified)).ToList();
     }
 
     public async Task RestoreFileDetailsAsync(string serial, string remotePath, DateTimeOffset modified, CancellationToken ct = default)
@@ -299,7 +331,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     public async Task<DataUsage> GetDataUsageAsync(string serial, DateTimeOffset since, CancellationToken ct = default)
     {
         var traffic = AndroidOutputParser.ParseNetstatsUid(await _adb.ShellAsync(serial, "dumpsys netstats --full --uid", ct), since);
-        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var uids = await GetPackageUidsAsync(serial, ct);
         var restricted = AndroidOutputParser.ParseUidList(
             await _adb.ShellAsync(serial, "cmd netpolicy list restrict-background-blacklist", ct));
         return new DataUsage(since, traffic) { PackagesByUid = uids, BackgroundRestricted = restricted };
@@ -308,7 +340,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     public async Task SetBackgroundDataRestrictedAsync(string serial, string packageName, bool restricted, CancellationToken ct = default)
     {
         // The uid is looked up now rather than stored: reinstalling an app can give it a new one.
-        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var uids = await GetPackageUidsAsync(serial, ct);
         var uid = uids.Where(kv => kv.Value.Contains(packageName)).Select(kv => (int?)kv.Key).Min()
                   ?? throw new AdbException($"{packageName} is not installed.");
 
@@ -343,7 +375,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
 
         // Only an app that asks for the permission can be given the op, so only those are queried:
         // a few dozen `appops get` calls instead of one per app and op.
-        var permissions = PackageDumpParser.ParseAll(await Run("dumpsys package packages"));
+        var permissions = PackageDumpParser.ParseAll(await DumpPackagesAsync(serial, ct));
         var candidates = (
             from package in wanted
             let details = permissions.GetValueOrDefault(package)
@@ -354,12 +386,10 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             select (Package: package, Kind: entry.Key, Op: entry.Value.AppOp, permission.Granted)).ToList();
 
         var states = new Dictionary<(string Package, string Op), AppOpState>();
-        // Batched to keep each command line short; older shells cap its length.
-        foreach (var batch in candidates.Chunk(40))
+        var queries = candidates.Select(c => $"echo '@{Shell.Package(c.Package)} {c.Op}'; appops get {c.Package} {c.Op} 2>&1");
+        foreach (var batch in Shell.Batches(queries, q => q))
         {
-            var script = string.Concat(batch.Select(c =>
-                $"echo '@{Shell.Package(c.Package)} {c.Op}'; appops get {c.Package} {c.Op} 2>&1; "));
-            foreach (var (key, state) in AndroidOutputParser.ParseAppOpQueries(await Run(script)))
+            foreach (var (key, state) in AndroidOutputParser.ParseAppOpQueries(await Run(string.Join("; ", batch))))
                 states[key] = state;
         }
 
@@ -386,6 +416,8 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             throw new ArgumentException($"Not an app op and mode: \"{appOp} {mode}\".");
         var uid = forUid ? "--uid " : "";
         var output = (await _adb.ShellAsync(serial, $"appops set {uid}{Shell.Package(packageName)} {appOp} {mode}", ct)).Trim();
+        if (output.Contains("appops: not found", StringComparison.Ordinal))
+            throw new AdbException("This Android version does not let a computer change this access.");
         // Prints nothing on success; anything else is an error or usage text.
         if (output.Length > 0)
             throw new AdbException($"Could not change {appOp} for {packageName}: {ExceptionMessage(output)}");
@@ -397,6 +429,8 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         var output = await _adb.ShellAsync(serial,
             "cmd package query-receivers --brief -a android.intent.action.BOOT_COMPLETED 2>&1; " +
             "cmd package query-receivers --brief -a android.intent.action.LOCKED_BOOT_COMPLETED 2>&1", ct);
+        if (output.Contains("cmd: not found", StringComparison.Ordinal))
+            output = AndroidOutputParser.ReceiversInDump(await _adb.ShellAsync(serial, "dumpsys package r", ct), "android.intent.action.BOOT_COMPLETED");
         return AndroidOutputParser.ParseReceivers(output)
             .ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal);
     }
@@ -455,8 +489,11 @@ internal sealed partial class AndroidDeviceService : IDeviceService
 
     public async Task<BatteryUsage> GetBatteryUsageAsync(string serial, CancellationToken ct = default)
     {
+        // Android 4 measures times but does not estimate what each app drained.
+        if (await GetSdkAsync(serial, ct) < 21)
+            throw new AdbException("this Android version does not record battery use per app.");
         var usage = AndroidOutputParser.ParseBatteryStats(await _adb.ShellAsync(serial, "dumpsys batterystats --charged", ct));
-        var uids = AndroidOutputParser.ParsePackageUids(await _adb.ShellAsync(serial, "pm list packages -U", ct));
+        var uids = await GetPackageUidsAsync(serial, ct);
         var exemptions = AndroidOutputParser.ParseUserDozeExemptions(await _adb.ShellAsync(serial, "dumpsys deviceidle whitelist", ct));
         return usage with { PackagesByUid = uids, UserDozeExemptions = exemptions };
     }
@@ -466,7 +503,9 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         var sinceLastUse = AndroidOutputParser.ParseAppIdle(await _adb.ShellAsync(serial, "dumpsys usagestats", ct));
         var launchable = AndroidOutputParser.ParseLauncherPackages(await _adb.ShellAsync(serial,
             "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1", ct));
-        var packages = PackageDumpParser.ParseAll(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
+        if (sinceLastUse.Count == 0 && launchable is null)
+            throw new AdbException("this Android version does not record when apps were last used.");
+        var packages = PackageDumpParser.ParseAll(await DumpPackagesAsync(serial, ct));
         return new AppActivity(sinceLastUse)
         {
             Launchable = launchable,
@@ -490,6 +529,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     private const string SharedStorage = "/sdcard/";
     private const string ThumbnailCache = "/sdcard/DCIM/.thumbnails";
     private const string LargeFileThreshold = "+25M";
+    private const long LargeFileBytes = 25L * 1024 * 1024;
 
     public async Task<CleanupReport> GetCleanupReportAsync(string serial, CancellationToken ct = default)
     {
@@ -508,6 +548,17 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             await Shell($"find {SharedStorage} -type f -iname '*.apk' {outsideAppFolders} {stat}"));
         var large = AndroidOutputParser.ParseStatLines(
             await Shell($"find {SharedStorage} -type f -size {LargeFileThreshold} {outsideAppFolders} {stat}"));
+
+        // Without find (Android 4) both searches come back empty, so everything is listed and filtered here.
+        if ((await Shell("type find >/dev/null 2>&1 || echo missing")).Contains("missing", StringComparison.Ordinal))
+        {
+            var all = (await ListFilesAsync(serial, SharedStorage, ct))
+                .Where(f => !f.Path.StartsWith($"{SharedStorage}Android/", StringComparison.Ordinal))
+                .Select(f => (f.Path, f.Bytes, f.Modified))
+                .ToList();
+            installers = all.Where(f => f.Path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)).ToList();
+            large = all.Where(f => f.Bytes > LargeFileBytes).ToList();
+        }
 
         var installed = AndroidOutputParser.ParsePackageNames(await Shell("pm list packages")).ToHashSet(StringComparer.Ordinal);
         var installerCandidates = new List<CleanupCandidate>();
@@ -570,10 +621,15 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         var props = AndroidOutputParser.ParseGetProp(await _adb.ShellAsync(serial, "getprop", ct));
         var resolution = AndroidOutputParser.ValueAfterColon(await _adb.ShellAsync(serial, "wm size", ct));
         var density = AndroidOutputParser.ValueAfterColon(await _adb.ShellAsync(serial, "wm density", ct));
+        // Android 4 has neither uname nor nproc.
         var kernel = (await _adb.ShellAsync(serial, "uname -r", ct)).Trim();
+        if (kernel.Contains("not found", StringComparison.Ordinal))
+            kernel = AndroidOutputParser.ParseKernel(await _adb.ShellAsync(serial, "cat /proc/version", ct)) ?? "";
         var uptime = AndroidOutputParser.ParseUptimeSeconds(await _adb.ShellAsync(serial, "cat /proc/uptime", ct));
         var selinux = (await _adb.ShellAsync(serial, "getenforce", ct)).Trim();
-        var cores = (await _adb.ShellAsync(serial, "nproc", ct)).Trim();
+        int? cores = int.TryParse((await _adb.ShellAsync(serial, "nproc", ct)).Trim(), out var n) && n > 0
+            ? n
+            : AndroidOutputParser.ParseCpuCount(await _adb.ShellAsync(serial, "cat /sys/devices/system/cpu/present", ct));
         var batteryDump = await _adb.ShellAsync(serial, "dumpsys battery", ct);
 
         string? BatteryField(string key)
@@ -638,8 +694,8 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         Add("Build", Prop("ro.build.display.id", "ro.build.id"));
         Add("Chipset", soc);
         Add("CPU ABI", Prop("ro.product.cpu.abi"));
-        Add("CPU cores", int.TryParse(cores, out var n) && n > 0 ? cores : null);
-        Add("Kernel", kernel.Length > 0 ? kernel : null);
+        Add("CPU cores", cores?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Add("Kernel", kernel);
         Add("Baseband", Prop("gsm.version.baseband"));
         Add("Resolution", resolution);
         Add("Density", density is { } d ? $"{d} dpi" : null);
@@ -911,7 +967,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             DeviceAdmins = AndroidOutputParser.ParseDeviceAdmins(await Shell("dumpsys device_policy")),
             LauncherPackages = AndroidOutputParser.ParseLauncherPackages(await Shell(
                 "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1")),
-            Packages = PackageDumpParser.ParseAll(await Shell("dumpsys package packages"))
+            Packages = PackageDumpParser.ParseAll(await DumpPackagesAsync(serial, ct))
         };
 
         static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) || value == "null" ? null : value.Trim();
@@ -919,7 +975,7 @@ internal sealed partial class AndroidDeviceService : IDeviceService
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<AppPermission>>> GetAllPermissionsAsync(string serial, CancellationToken ct = default)
     {
-        var all = PackageDumpParser.ParseAll(await _adb.ShellAsync(serial, "dumpsys package packages", ct));
+        var all = PackageDumpParser.ParseAll(await DumpPackagesAsync(serial, ct));
         return all.ToDictionary(p => p.Key, p => p.Value.Permissions, StringComparer.Ordinal);
     }
 
@@ -983,7 +1039,12 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         var output = await _adb.ShellAsync(serial, $"ls -1Ap {Shell.Quote(normalized)}", ct);
         var basePath = normalized == "/" ? string.Empty : normalized.TrimEnd('/');
 
-        return AndroidOutputParser.ParseLsNames(output)
+        // Android 4's ls knows neither -1 nor -p. The slash makes it list /sdcard, a link, not name it.
+        var entries = output.StartsWith("ls: Unknown option", StringComparison.Ordinal)
+            ? AndroidOutputParser.ParseToolboxNames(await _adb.ShellAsync(serial, $"ls -l -a {Shell.Quote(basePath + "/")}", ct))
+            : AndroidOutputParser.ParseLsNames(output);
+
+        return entries
             .Select(e => new RemoteFile
             {
                 Name = e.Name,

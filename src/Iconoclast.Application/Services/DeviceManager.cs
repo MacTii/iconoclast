@@ -306,6 +306,9 @@ public sealed class DeviceManager
     public Task<IReadOnlyList<RemoteFileStat>> ListFolderFilesAsync(string serial, string directory, CancellationToken ct = default)
         => _device.ListFolderFilesAsync(serial, directory, ct);
 
+    public Task<IReadOnlyList<RemoteFileStat>> ListFilesAsync(string serial, string directory, CancellationToken ct = default)
+        => _device.ListFilesAsync(serial, directory, ct);
+
     // Each file is copied to the PC before anything is deleted, and nothing is deleted unless every
     // copy arrived whole, so undo can always put the files back. The copies stay in the change
     // log's folder until the user removes them.

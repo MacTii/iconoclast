@@ -41,8 +41,8 @@ internal sealed class RemoteApkArchive : IApkArchive
 
     public static async Task<RemoteApkArchive?> OpenAsync(IAdb adb, string serial, string path, CancellationToken ct = default)
     {
-        var sizeText = await adb.ShellAsync(serial, $"stat -c %s {Shell.Quote(path)}", ct);
-        if (!long.TryParse(sizeText.Trim(), out var size) || size < 22)
+        var size = await ReadSizeAsync(adb, serial, path, ct);
+        if (size < 22)
             return null;
 
         // APKs carry no ZIP comment, so the End Of Central Directory record is in the last
@@ -59,6 +59,17 @@ internal sealed class RemoteApkArchive : IApkArchive
             : await ReadRangeAsync(adb, serial, path, cdOffset, (int)cdSize, ct);
 
         return new RemoteApkArchive(adb, serial, path, size, ReadCentralDirectory(directory));
+    }
+
+    private static async Task<long> ReadSizeAsync(IAdb adb, string serial, string path, CancellationToken ct)
+    {
+        var output = await adb.ShellAsync(serial, $"stat -c %s {Shell.Quote(path)}", ct);
+        if (long.TryParse(output.Trim(), out var size))
+            return size;
+
+        // Android 4 has no stat.
+        var listing = await adb.ShellAsync(serial, $"ls -l {Shell.Quote(path)}", ct);
+        return AndroidOutputParser.ParseToolboxSizes(listing, [path]).FirstOrDefault().Size;
     }
 
     public async Task<byte[]?> ReadAsync(string name, CancellationToken ct = default)
@@ -149,19 +160,19 @@ internal sealed class RemoteApkArchive : IApkArchive
         return false;
     }
 
-    // dd seeks to the block holding `start`, and tail/head trim it to the exact bytes. A bare
+    // dd seeks to the block holding `start`, and the exact bytes are cut out here. A bare
     // `tail -c +N` reads everything before N, which on shared storage took 1.2 s per read near the
     // end of a 100 MB APK against 0.17 s this way; toybox dd lacks iflag=skip_bytes, hence blocks.
     private const int RangeBlock = 4096;
 
-    private static Task<byte[]> ReadRangeAsync(IAdb adb, string serial, string path, long start, int length, CancellationToken ct)
+    private static async Task<byte[]> ReadRangeAsync(IAdb adb, string serial, string path, long start, int length, CancellationToken ct)
     {
         var skip = start / RangeBlock;
-        var offset = start - skip * RangeBlock;
+        var offset = (int)(start - skip * RangeBlock);
         var count = (offset + length + RangeBlock - 1) / RangeBlock;
-        // tail -c +N is 1-based, so dropping `offset` bytes needs +(offset+1).
-        return adb.ExecOutAsync(serial,
-            $"dd if={Shell.Quote(path)} bs={RangeBlock} skip={skip} count={count} 2>/dev/null | tail -c +{offset + 1} | head -c {length}", ct);
+        var blocks = await adb.ExecOutAsync(serial,
+            $"dd if={Shell.Quote(path)} bs={RangeBlock} skip={skip} count={count} 2>/dev/null", ct);
+        return blocks.Length <= offset ? [] : blocks[offset..Math.Min(blocks.Length, offset + length)];
     }
 
     private sealed record Entry(long LocalHeaderOffset, uint CompressedSize, ushort Method);
