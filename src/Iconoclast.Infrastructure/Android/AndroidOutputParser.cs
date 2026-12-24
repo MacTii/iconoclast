@@ -456,21 +456,19 @@ internal static partial class AndroidOutputParser
         return result;
     }
 
-    // Android 4's `ls -l` / `ls -lR` after a line with the phone's time zone. Sizes are whole bytes and
-    // times whole minutes; with -R each folder's files follow a "<folder>:" line.
+    // Android 4's `ls -l` / `ls -lR` run with TZ=UTC. Sizes are whole bytes and times whole minutes;
+    // with -R each folder's files follow a "<folder>:" line.
     public static List<(string Path, long Bytes, DateTimeOffset Modified)> ParseToolboxListing(string output, string directory)
     {
         var result = new List<(string, long, DateTimeOffset)>();
-        var lines = output.Replace("\r\n", "\n").Split('\n');
-        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(lines[0].Trim(), out var found) ? found : TimeZoneInfo.Local;
         var folder = directory;
-        foreach (var line in lines.Skip(1))
+        foreach (var line in output.Replace("\r\n", "\n").Split('\n'))
         {
             if (ToolboxFilePattern().Match(line) is { Success: true } m)
             {
-                var local = DateTime.ParseExact(m.Groups["time"].Value, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                var modified = DateTime.ParseExact(m.Groups["time"].Value, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
                 result.Add(($"{folder}/{m.Groups["name"].Value}", long.Parse(m.Groups["size"].Value, CultureInfo.InvariantCulture),
-                    new DateTimeOffset(local, zone.GetUtcOffset(local))));
+                    new DateTimeOffset(modified, TimeSpan.Zero)));
             }
             else if (line.StartsWith(directory, StringComparison.Ordinal) && line.EndsWith(':'))
             {

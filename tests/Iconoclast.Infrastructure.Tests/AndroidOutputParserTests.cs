@@ -35,16 +35,16 @@ public class AndroidOutputParserTests
     }
 
     [Fact]
-    public void ParseToolboxListing_ReadsFilesPerFolderInThePhonesTimeZone()
+    public void ParseToolboxListing_ReadsFilesPerFolderInUtc()
     {
-        const string output = "Europe/Warsaw\r\n\r\n/sdcard/DCIM/:\r\ndrwxrwx--- root     sdcard_r          2026-12-24 15:41 100ANDRO\r\n"
+        const string output = "\r\n/sdcard/DCIM/:\r\ndrwxrwx--- root     sdcard_r          2026-12-24 15:41 100ANDRO\r\n"
             + "\r\n/sdcard/DCIM//100ANDRO:\r\n-rw-rw---- root     sdcard_r   123456 2015-07-01 14:05 DSC 0001.JPG\r\n";
 
         var file = Assert.Single(AndroidOutputParser.ParseToolboxListing(output, "/sdcard/DCIM"));
 
         Assert.Equal("/sdcard/DCIM/100ANDRO/DSC 0001.JPG", file.Path);
         Assert.Equal(123456, file.Bytes);
-        Assert.Equal(new DateTimeOffset(2015, 7, 1, 12, 5, 0, TimeSpan.Zero), file.Modified);
+        Assert.Equal(new DateTimeOffset(2015, 7, 1, 14, 5, 0, TimeSpan.Zero), file.Modified);
     }
 
     [Fact]

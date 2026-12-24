@@ -251,10 +251,10 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             await _adb.ShellAsync(serial, $"find {quoted} {findFilter} -exec stat -c '%s|%Y|%n' {{}} + 2>/dev/null", ct));
         if (files.Count == 0)
         {
-            // Android 4 has neither find nor stat, which looks just like an empty folder. Its ls gives
-            // times in the phone's own zone, so that is printed first.
+            // Android 4 has neither find nor stat, which looks just like an empty folder. Its ls
+            // prints local times without saying which zone, hence TZ.
             var listing = await _adb.ShellAsync(serial,
-                $"type find >/dev/null 2>&1 || {{ getprop persist.sys.timezone; ls {lsFlags} {quoted} 2>/dev/null; }}", ct);
+                $"type find >/dev/null 2>&1 || TZ=UTC ls {lsFlags} {quoted} 2>/dev/null", ct);
             files = AndroidOutputParser.ParseToolboxListing(listing, directory);
         }
         return files.Select(f => new RemoteFileStat(f.Path, f.Bytes, f.Modified)).ToList();
