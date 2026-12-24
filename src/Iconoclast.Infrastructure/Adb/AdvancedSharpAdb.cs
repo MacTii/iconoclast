@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
+using Iconoclast.Infrastructure.Android;
 
 namespace Iconoclast.Infrastructure.Adb;
 
@@ -29,6 +30,10 @@ internal sealed class AdvancedSharpAdb : IAdb
     {
         await EnsureServerAsync(ct);
         var device = new DeviceData { Serial = serial };
+
+        if (Encoding.UTF8.GetByteCount(command) > Shell.MaxCommandBytes &&
+            int.TryParse(await ShellAsync(serial, "getprop ro.build.version.sdk", ct), out var sdk) && sdk < 24)
+            throw new AdbException("The command is too long for this phone's Android version.");
 
         // ExecuteRemoteEnumerable is synchronous and ignores the token, and a stalled USB link can
         // leave it waiting forever. WaitAsync lets a cancelled caller move on; the blocked worker is
@@ -77,6 +82,9 @@ internal sealed class AdvancedSharpAdb : IAdb
 
     public Task PushAsync(string serial, string localPath, string remotePath, CancellationToken ct = default)
         => RunAdbAsync("push", ct, "-s", serial, "push", localPath, remotePath);
+
+    public Task PushManyAsync(string serial, IReadOnlyList<string> localPaths, string remoteDirectory, CancellationToken ct = default)
+        => RunAdbAsync("push", ct, ["-s", serial, "push", .. localPaths, remoteDirectory]);
 
     public async Task StartScreenRecordAsync(string serial, string remotePath, CancellationToken ct = default)
     {

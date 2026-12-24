@@ -30,6 +30,8 @@ public sealed class ChangeActionToTextConverter : IValueConverter
         ChangeAction.RestoreSpecialAccess => "Restore special access",
         ChangeAction.BlockBootStart => "Stop starting with phone",
         ChangeAction.AllowBootStart => "Start with phone again",
+        ChangeAction.AddPhotos => "Add photos",
+        ChangeAction.RemovePhotos => "Remove added photos",
         _ => action.ToString()
     };
 

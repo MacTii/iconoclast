@@ -22,6 +22,8 @@ internal interface IAdb
     // copying a camera roll crawl.
     Task PullManyAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default);
 
+    Task PushManyAsync(string serial, IReadOnlyList<string> localPaths, string remoteDirectory, CancellationToken ct = default);
+
     // adb install (one APK) or install-multiple (base + splits), replacing an installed version.
     // Returns adb's combined output: success is reported in text ("Success"), not the exit code.
     Task<string> InstallAsync(string serial, IReadOnlyList<string> localApks, string? installer = null, CancellationToken ct = default);

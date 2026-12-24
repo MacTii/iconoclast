@@ -532,6 +532,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ? Backup.RunAsync(device.Serial, device.DisplayName, AppList.All.ToList(), root)
             : Task.CompletedTask;
 
+    public async Task RestorePhotosAsync(string folder)
+    {
+        if (SelectedDevice is not { } device)
+            return;
+        if (await Backup.RestorePhotosAsync(device.Serial, folder) && SelectedDevice?.Serial == device.Serial)
+            History.SetDevice(device.Serial);
+    }
+
     [RelayCommand]
     private Task TrimCachesAsync() => RunAsync(async () =>
     {

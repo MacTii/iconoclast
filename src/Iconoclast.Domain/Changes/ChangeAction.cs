@@ -47,7 +47,13 @@ public enum ChangeAction
     BlockBootStart,
 
     // Enables the receivers a BlockBootStart entry disabled. Only ever run as its undo.
-    AllowBootStart
+    AllowBootStart,
+
+    // Photos of a backup copied to the phone; the target lists them with the PC files they came from.
+    AddPhotos,
+
+    // Deletes exactly the photos an AddPhotos entry added. Only ever run as its undo.
+    RemovePhotos
 }
 
 public static class ChangeActions
@@ -56,5 +62,5 @@ public static class ChangeActions
         ChangeAction.UninstallForUser or ChangeAction.Reinstall or ChangeAction.Disable or ChangeAction.Enable
         or ChangeAction.RevokePermission or ChangeAction.GrantPermission or ChangeAction.Install
         or ChangeAction.RestrictBackgroundData or ChangeAction.AllowBackgroundData or ChangeAction.AddContacts or ChangeAction.DeleteFiles
-        or ChangeAction.DenySpecialAccess or ChangeAction.BlockBootStart;
+        or ChangeAction.DenySpecialAccess or ChangeAction.BlockBootStart or ChangeAction.AddPhotos;
 }

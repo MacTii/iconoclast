@@ -70,6 +70,10 @@ public interface IDeviceService
 
     Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default);
 
+    // Copies files into one folder with a single transfer, creating it if needed, keeping their dates
+    // and letting the gallery index them. A file of the same name is overwritten.
+    Task PushFilesAsync(string serial, IReadOnlyList<string> localPaths, string remoteDirectory, CancellationToken ct = default);
+
     // Delete a file or directory on the device. Irreversible — callers confirm first.
     Task DeleteAsync(string serial, string remotePath, bool isDirectory, CancellationToken ct = default);
 

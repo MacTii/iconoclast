@@ -180,7 +180,19 @@ internal sealed class DemoDeviceService : IDeviceService
                 .ToList(),
             _ => []
         };
-        return Task.FromResult(files);
+        var root = directory.TrimEnd('/') + "/";
+        var pushed = _addedFiles.SelectMany(folder => folder.Value
+            .Where(f => !f.IsDir)
+            .Select(f => new RemoteFileStat($"{folder.Key}/{f.Name}", f.Size ?? 0, start)))
+            .Where(f => f.Path.StartsWith(root, StringComparison.Ordinal));
+        return Task.FromResult<IReadOnlyList<RemoteFileStat>>(
+            files.Concat(pushed).DistinctBy(f => f.Path).Where(f => !_deletedFiles.Contains(f.Path)).ToList());
+    }
+
+    public async Task PushFilesAsync(string serial, IReadOnlyList<string> localPaths, string remoteDirectory, CancellationToken ct = default)
+    {
+        foreach (var path in localPaths)
+            await PushAsync(serial, path, remoteDirectory, ct);
     }
 
     public Task PullFilesAsync(string serial, IReadOnlyList<string> remotePaths, string localDirectory, CancellationToken ct = default)

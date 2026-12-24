@@ -163,6 +163,7 @@ Organized into tabs: **Dashboard · Apps · Privacy · Security · Contacts & Te
 - 🧹 **Safe cache trim** (`pm trim-caches`) — does not delete app data.
 - 🔋 **Battery report** (`dumpsys battery`) and **storage report** (`df /data`).
 - 💾 **Back up to PC** — one click on the Dashboard copies photos and screenshots (`DCIM`, `Pictures`), contacts (vCard), texts (CSV, where the phone allows it) and the list of installed apps into a folder per phone. Running it again only fetches new photos; copied photos keep the date they were taken. Phone file names that Windows cannot store are cleaned, and nothing can be written outside the chosen folder.
+- 🖼️ **Photos from a backup to another phone** — copies the photos of a *Back up to PC* folder onto the connected phone, into the same folders and with their dates kept. One cable is enough: back up the old phone, plug in the new one. Photos already there are skipped, a different photo with the same name gets a number instead of overwriting, and every copy is checked by size. Undo removes exactly the added photos, and only while the backup still has them.
 - 📶 **Data use per app** — the last 30 days of mobile and Wi-Fi traffic per app on the Dashboard, flagging apps that spend mobile data in the background. One click restricts an app's background data (Android's own per-app switch: it stays off mobile data unless it is on screen); the change is logged and can be undone from History.
 - 💤 **Apps you don't use** — the apps in the app drawer that were not opened for a month or more, longest first, from Android's own app-standby records (`dumpsys usagestats`), so it works on phones that keep only days of usage history. System apps are listed only when the catalog rates them safe to remove, and an app is never called unused for longer than it has been installed. One click disables an app, logged and undoable from History.
 - 🧠 **Memory in use** — on request, what each app holds in RAM right now (`dumpsys meminfo`, its processes added up) and why Android keeps it: on screen, a background service, or merely cached. Cached apps are labelled as such, since Android frees that memory by itself; a *Stop* button appears only for user-installed apps that run in the background on their own.
@@ -256,6 +257,7 @@ Invariants:
 - [x] Storage cleanup (leftover installers, large files, thumbnail cache)
 - [x] Battery use per app since the last full charge
 - [x] One-click, incremental backup of photos, contacts, texts and the app list
+- [x] Copy a backup's photos to another phone (undoable)
 - [x] Data use per app, with a reversible background-data restriction
 - [x] Privacy review shows when each app last used location, microphone, camera, contacts and the rest
 - [x] Apps you don't use, memory in use per app, photo preview with undoable delete

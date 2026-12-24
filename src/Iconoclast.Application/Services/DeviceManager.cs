@@ -237,6 +237,49 @@ public sealed class DeviceManager
         BackupOptions options, IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
         => new PhoneBackup(_device).RunAsync(serial, deviceName, apps, root, options, progress, ct);
 
+    // Null when every photo was already on the phone. Photos copied before a failure or a stop still
+    // count, so they can be undone.
+    public async Task<(PhotoRestoreResult Result, ChangeRecord? Record)> RestorePhotosAsync(string serial, string backupFolder,
+        IProgress<BackupProgress>? progress = null, CancellationToken ct = default)
+    {
+        var result = await new PhotoRestore(_device).RunAsync(serial, backupFolder, progress, ct);
+        if (result.Added.Count == 0)
+            return (result, null);
+
+        var record = new ChangeRecord
+        {
+            DeviceSerial = await PhoneIdAsync(serial, CancellationToken.None),
+            PackageName = result.Added.Count == 1 ? Path.GetFileName(result.Added[0].Remote) : $"{result.Added.Count} photos",
+            Action = ChangeAction.AddPhotos,
+            Target = System.Text.Json.JsonSerializer.Serialize(result.Added),
+            PreviousState = AppState.Unknown,
+            TimestampUtc = DateTimeOffset.UtcNow,
+            Succeeded = true,
+            Detail = result.Added.Count == result.Planned ? null
+                : $"Copied {result.Added.Count} of {result.Planned}: {result.Error ?? "stopped"}"
+        };
+        var id = await _log.AppendAsync(record, CancellationToken.None);
+        return (result, record with { Id = id });
+    }
+
+    private async Task RemovePhotosAsync(string serial, string target, CancellationToken ct)
+    {
+        var photos = System.Text.Json.JsonSerializer.Deserialize<List<RestoredPhoto>>(target) ?? [];
+        // The backup may have been deleted since, which makes the phone's copy the only one left.
+        var orphaned = photos.Count(p => !File.Exists(p.Local) || new FileInfo(p.Local).Length != p.Bytes);
+        if (orphaned > 0)
+            throw new IOException($"{orphaned} of these photos are no longer in the backup on this PC, so nothing was deleted from the phone.");
+
+        var onPhone = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var folder in photos.Select(p => p.Remote[..p.Remote.LastIndexOf('/')]).Distinct())
+            foreach (var file in await _device.ListFolderFilesAsync(serial, folder, ct))
+                onPhone[file.Path] = file.Bytes;
+
+        // A photo edited on the phone since has another size and stays.
+        foreach (var photo in photos.Where(p => onPhone.TryGetValue(p.Remote, out var size) && size == p.Bytes))
+            await _device.DeleteAsync(serial, photo.Remote, isDirectory: false, ct);
+    }
+
     public async Task<BatteryUseReport> GetBatteryUseAsync(
         string serial, IEnumerable<InstalledApp> apps, CancellationToken ct = default)
         => BatteryAnalyzer.Analyze(await _device.GetBatteryUsageAsync(serial, ct), apps);
@@ -526,6 +569,7 @@ public sealed class DeviceManager
         ChangeAction.RestrictBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, true, ct),
         ChangeAction.AllowBackgroundData => _device.SetBackgroundDataRestrictedAsync(serial, packageName, false, ct),
         ChangeAction.RemoveContacts => _device.RemoveContactsAsync(serial, RawContactIds(target), ct),
+        ChangeAction.RemovePhotos => RemovePhotosAsync(serial, RequireTarget(target), ct),
         ChangeAction.RestoreFiles => RestoreFilesAsync(serial, RequireTarget(target), ct),
         ChangeAction.DenySpecialAccess => SetSpecialAccessAsync(serial, packageName, RequireTarget(target), restore: false, ct),
         ChangeAction.RestoreSpecialAccess => SetSpecialAccessAsync(serial, packageName, RequireTarget(target), restore: true, ct),
@@ -556,6 +600,7 @@ public sealed class DeviceManager
         ChangeAction.AllowBackgroundData => ChangeAction.RestrictBackgroundData,
         ChangeAction.AddContacts => ChangeAction.RemoveContacts,
         ChangeAction.DeleteFiles => ChangeAction.RestoreFiles,
+        ChangeAction.AddPhotos => ChangeAction.RemovePhotos,
         ChangeAction.DenySpecialAccess => ChangeAction.RestoreSpecialAccess,
         ChangeAction.BlockBootStart => ChangeAction.AllowBootStart,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action cannot be undone.")

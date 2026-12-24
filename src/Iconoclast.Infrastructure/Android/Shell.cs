@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Iconoclast.Infrastructure.Android;
@@ -9,6 +10,34 @@ internal static partial class Shell
 {
     // An embedded single quote is closed, escaped and reopened: it's -> 'it'\''s'.
     public static string Quote(string value) => "'" + value.Replace("'", "'\\''") + "'";
+
+    // Phones before Android 7 take at most 4096 bytes per command, and a longer one crashes the adb
+    // server on the PC, which cuts off every connected phone.
+    public const int MaxCommandBytes = 4000;
+
+    // Leaves room for whatever the caller puts around the batch.
+    private const int BatchBytes = 3500;
+    private const int SeparatorBytes = 2;
+
+    public static IEnumerable<IReadOnlyList<T>> Batches<T>(IEnumerable<T> items, Func<T, string> toCommandText)
+    {
+        var batch = new List<T>();
+        var size = 0;
+        foreach (var item in items)
+        {
+            var bytes = Encoding.UTF8.GetByteCount(toCommandText(item)) + SeparatorBytes;
+            if (batch.Count > 0 && size + bytes > BatchBytes)
+            {
+                yield return batch;
+                batch = [];
+                size = 0;
+            }
+            batch.Add(item);
+            size += bytes;
+        }
+        if (batch.Count > 0)
+            yield return batch;
+    }
 
     // Package names are interpolated unquoted into pm commands, and some arrive from outside
     // the device (the change log on disk), so anything outside Android's own package-name

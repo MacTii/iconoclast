@@ -22,7 +22,7 @@ public sealed class ChangeDetailsConverter : IValueConverter
     // receiver class names. Those are shown as what they mean to the user.
     private static string? Target(ChangeRecord record) => record.Action switch
     {
-        ChangeAction.AddContacts or ChangeAction.RemoveContacts => null,
+        ChangeAction.AddContacts or ChangeAction.RemoveContacts or ChangeAction.AddPhotos or ChangeAction.RemovePhotos => null,
         ChangeAction.DenySpecialAccess or ChangeAction.RestoreSpecialAccess => SpecialAccessTitle(record.Target),
         ChangeAction.BlockBootStart or ChangeAction.AllowBootStart when record.Target is { } t =>
             t.Split(',').Length is var n && n == 1 ? "1 start-up receiver" : $"{n} start-up receivers",

@@ -247,6 +247,32 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     public Task PushAsync(string serial, string localPath, string remoteDirectory, CancellationToken ct = default)
         => _adb.PushAsync(serial, localPath, remoteDirectory, ct);
 
+    public async Task PushFilesAsync(string serial, IReadOnlyList<string> localPaths, string remoteDirectory, CancellationToken ct = default)
+    {
+        var directory = remoteDirectory.TrimEnd('/');
+        // Without the folder, adb would write a single file under the folder's name.
+        var output = (await _adb.ShellAsync(serial, $"mkdir -p {Shell.Quote(directory)}", ct)).Trim();
+        if (output.Length > 0)
+            throw new AdbException($"Could not create {directory} on the phone: {FirstLine(output)}");
+
+        await _adb.PushManyAsync(serial, localPaths, directory + "/", ct);
+
+        await UpdateGalleryAsync(serial, localPaths.Select(p => $"{directory}/{Path.GetFileName(p)}"), ct);
+    }
+
+    // Android 11 and later notice files added or deleted over adb by themselves; older versions must be
+    // told about each one, or new photos stay out of the gallery and deleted ones linger as blanks.
+    private async Task UpdateGalleryAsync(string serial, IEnumerable<string> remotePaths, CancellationToken ct)
+    {
+        if (await GetSdkAsync(serial, ct) >= 30)
+            return;
+        foreach (var batch in Shell.Batches(remotePaths, ScanCommand))
+            await _adb.ShellAsync(serial, string.Join("; ", batch.Select(ScanCommand)), ct);
+
+        static string ScanCommand(string path) => "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "
+            + Shell.Quote("file://" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString))) + " >/dev/null 2>&1";
+    }
+
     private const string ScreenshotRemote = "/sdcard/iconoclast_screen.png";
     private const string RecordingRemote = "/sdcard/iconoclast_rec.mp4";
 
@@ -534,6 +560,9 @@ internal sealed partial class AndroidDeviceService : IDeviceService
         // rm is silent on success; any output here signals a failure (permission, read-only, …).
         if (output.Length > 0)
             throw new AdbException($"Delete failed: {output}");
+
+        if (!isDirectory)
+            await UpdateGalleryAsync(serial, [trimmed], ct);
     }
 
     public async Task<IReadOnlyList<DeviceSpec>> GetSpecificationAsync(string serial, CancellationToken ct = default)
@@ -636,6 +665,9 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             ? $"{(int)span.TotalDays}d {span.Hours}h {span.Minutes}m"
             : $"{span.Hours}h {span.Minutes}m";
     }
+
+    private async Task<int> GetSdkAsync(string serial, CancellationToken ct) =>
+        int.TryParse((await _adb.ShellAsync(serial, "getprop ro.build.version.sdk", ct)).Trim(), out var sdk) ? sdk : int.MaxValue;
 
     private const int WifiPort = 5555;
 
