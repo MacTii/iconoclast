@@ -767,12 +767,19 @@ internal sealed partial class AndroidDeviceService : IDeviceService
 
     public async Task<long> AddContactAsync(string serial, NewContact contact, CancellationToken ct = default)
     {
-        // A null account is the phone's own address book; Samsung files it under its "Phone" account.
-        // The new row's id is read back in the same shell call, as the largest one, so nothing can
-        // slip in between; it is printed first, so a contact that fails halfway can still be found.
+        // No account binds the phone's own address book; Samsung files it under "Phone", LG under its
+        // own sync account. `content insert` wants at least one binding, hence starred=0. The null
+        // type ("account_type:n:") would be clearer but Android 8 rejects it.
+        // The new row's id is read back in the same shell call, as the largest one, and compared with
+        // the largest before: `content insert` exits 0 even when it fails, and without the check the
+        // name and numbers were attached to whichever contact happened to be newest. The id is printed
+        // first, so a contact that fails halfway can still be found.
+        const string newestId = $"content query --uri {RawContactsUri} --projection _id --sort '_id DESC' | head -n 1 | sed 's/.*_id=//'";
         var script = new StringBuilder()
-            .Append($"content insert --uri {RawContactsUri} --bind account_type:n: --bind account_name:n: && ")
-            .Append($"id=$(content query --uri {RawContactsUri} --projection _id --sort '_id DESC' | head -n 1 | sed 's/.*_id=//') && ")
+            .Append($"before=$({newestId}); ")
+            .Append($"content insert --uri {RawContactsUri} --bind starred:i:0; ")
+            .Append($"id=$({newestId}); ")
+            .Append("[ -n \"$id\" ] && [ \"$id\" != \"$before\" ] && ")
             .Append("echo RAW=$id && ")
             .Append(InsertData("vnd.android.cursor.item/name", contact.Name, extra: ""));
         foreach (var number in contact.Numbers)
@@ -780,7 +787,19 @@ internal sealed partial class AndroidDeviceService : IDeviceService
             script.Append(" && ").Append(InsertData("vnd.android.cursor.item/phone_v2", number, extra: " --bind data2:i:2"));
         script.Append(" && echo DONE");
 
-        var output = await _adb.ShellAsync(serial, script.ToString(), ct);
+        string output;
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            timeout.CancelAfter(ContactInsertTimeout);
+            try
+            {
+                output = await _adb.ShellAsync(serial, script.ToString(), timeout.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new AdbException($"The phone stopped answering while adding {contact.Name}. Import again to add the rest.");
+            }
+        }
         var raw = ContactIdPattern.Match(output);
         if (!raw.Success)
             throw new AdbException($"The phone did not accept the contact {contact.Name}: {FirstLine(output.Trim())}");
@@ -812,6 +831,10 @@ internal sealed partial class AndroidDeviceService : IDeviceService
     }
 
     private static readonly System.Text.RegularExpressions.Regex ContactIdPattern = new(@"RAW=(?<id>\d+)");
+
+    // One contact takes about a second even on an old phone. On an LG K10 a single insert once
+    // never returned, which hung a long import halfway with no error and nothing to undo.
+    private static readonly TimeSpan ContactInsertTimeout = TimeSpan.FromSeconds(30);
 
     private async Task<List<Dictionary<string, string?>>?> QueryContentAsync(
         string serial, string uri, IReadOnlyList<string> projection, CancellationToken ct)

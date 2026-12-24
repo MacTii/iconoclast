@@ -30,11 +30,12 @@ internal sealed class AdvancedSharpAdb : IAdb
         await EnsureServerAsync(ct);
         var device = new DeviceData { Serial = serial };
 
-        // ExecuteRemoteEnumerable is synchronous and blocks until the command finishes;
-        // we move it off the UI thread with Task.Run.
+        // ExecuteRemoteEnumerable is synchronous and ignores the token, and a stalled USB link can
+        // leave it waiting forever. WaitAsync lets a cancelled caller move on; the blocked worker is
+        // abandoned and ends when adb drops the connection.
         return await Task.Run(
             () => string.Join('\n', _client.ExecuteRemoteEnumerable(command, device, Encoding.UTF8)),
-            ct);
+            ct).WaitAsync(ct);
     }
 
     public async Task<byte[]> ExecOutAsync(string serial, string command, CancellationToken ct = default)
